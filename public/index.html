@@ -332,7 +332,10 @@ async function joinVoice() {
   if (!navigator.mediaDevices || !window.RTCPeerConnection) return tg.showAlert('Голос не поддерживается на этом устройстве');
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (e) { return tg.showAlert('Нет доступа к микрофону. Разрешите его для Telegram в настройках телефона.'); }
+  } catch (e) {
+    return tg.showAlert('Микрофон не включился. Код ошибки: ' + (e && e.name) + (e && e.message ? ' / ' + e.message : '') +
+      '. Если разрешение в настройках телефона уже есть, значит окно Telegram не отдаёт микрофон мини-приложениям.');
+  }
   voiceOn = true; voiceUi();
   sock.emit('vjoin', (ids) => ids.forEach(callPeer));
 }
@@ -361,4 +364,5 @@ $('invite').onclick = () => {
 };
 </script>
 </body>
-</html>
+  </html>
+  
