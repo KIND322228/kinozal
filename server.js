@@ -1,0 +1,133 @@
+const express = require('express');
+const http = require('http');
+const crypto = require('crypto');
+const { Server } = require('socket.io');
+const { Bot, InlineKeyboard, webhookCallback } = require('grammy');
+
+const { BOT_TOKEN, WEBAPP_URL, APP_LINK = '', PORT = 3000 } = process.env;
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
+app.use(express.static('public'));
+app.get('/health', (q, r) => r.send('ok'));
+app.get('/config', (q, r) => r.json({ link: APP_LINK }));
+
+// ---------- Бот ----------
+if (BOT_TOKEN) {
+  const bot = new Bot(BOT_TOKEN);
+  bot.command('start', (c) =>
+    c.reply('🎬 Смотрите кино вместе с друзьями!', {
+      reply_markup: new InlineKeyboard().webApp('Открыть кинозал', WEBAPP_URL),
+    })
+  );
+  app.use('/bot', express.json(), webhookCallback(bot, 'express'));
+  server.on('listening', () => {
+    if (WEBAPP_URL) bot.api.setWebhook(WEBAPP_URL.replace(/\/$/, '') + '/bot').catch(console.error);
+  });
+}
+
+// ---------- Проверка пользователя Telegram ----------
+function checkInitData(init) {
+  try {
+    const p = new URLSearchParams(init);
+    const hash = p.get('hash');
+    p.delete('hash');
+    const str = [...p].map(([k, v]) => k + '=' + v).sort().join('\n');
+    const key = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
+    if (crypto.createHmac('sha256', key).update(str).digest('hex') !== hash) return null;
+    return JSON.parse(p.get('user'));
+  } catch (e) {
+    return null;
+  }
+}
+
+io.use((s, next) => {
+  const u = checkInitData(s.handshake.auth.initData || '');
+  if (!u) return next(new Error('auth'));
+  s.user = { id: u.id, name: u.first_name || 'Гость' };
+  next();
+});
+
+// ---------- Комнаты ----------
+const rooms = new Map();
+const validUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u) && u.length < 2000;
+const curPos = (r) => r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0);
+const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: curPos(r) });
+const members = (r) => [...r.members.values()];
+const full = (r) => ({
+  id: r.id, host: r.host, everyone: r.everyone,
+  members: members(r), chat: r.chat, ...stateOf(r),
+});
+const REACTIONS = ['😂', '😱', '❤️', '🔥', '👏', '😢'];
+
+io.on('connection', (s) => {
+  const enter = (r, cb) => {
+    clearTimeout(r.timer);
+    s.join(r.id);
+    s.roomId = r.id;
+    r.members.set(s.id, s.user);
+    cb({ ok: true, room: full(r) });
+    s.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
+  };
+
+  s.on('create', (url, cb) => {
+    if (!validUrl(url)) return cb({ ok: false });
+    const id = crypto.randomBytes(4).toString('hex');
+    const r = { id, url, host: s.user.id, everyone: false, playing: false, pos: 0, at: Date.now(), members: new Map(), chat: [] };
+    rooms.set(id, r);
+    enter(r, cb);
+  });
+
+  s.on('join', (id, cb) => {
+    const r = rooms.get(String(id));
+    if (!r) return cb({ ok: false });
+    enter(r, cb);
+  });
+
+  s.on('ctl', (m) => {
+    const r = rooms.get(s.roomId);
+    if (!r || !m) return;
+    if (r.host !== s.user.id && !r.everyone) return;
+    const t = Number(m.t) || 0;
+    if (m.a === 'play' || m.a === 'pause') { r.playing = m.a === 'play'; r.pos = t; r.at = Date.now(); }
+    else if (m.a === 'seek') { r.pos = t; r.at = Date.now(); }
+    else if (m.a === 'load' && validUrl(m.url)) { r.url = m.url; r.pos = 0; r.playing = false; r.at = Date.now(); }
+    else return;
+    s.to(r.id).emit('state', stateOf(r));
+  });
+
+  s.on('everyone', (v) => {
+    const r = rooms.get(s.roomId);
+    if (!r || r.host !== s.user.id) return;
+    r.everyone = !!v;
+    io.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
+  });
+
+  s.on('chat', (text) => {
+    const r = rooms.get(s.roomId);
+    if (!r || typeof text !== 'string' || !text.trim()) return;
+    const m = { name: s.user.name, text: text.slice(0, 300) };
+    r.chat.push(m);
+    if (r.chat.length > 100) r.chat.shift();
+    io.to(r.id).emit('chat', m);
+  });
+
+  s.on('react', (e) => {
+    if (s.roomId && REACTIONS.includes(e)) io.to(s.roomId).emit('react', e);
+  });
+
+  s.on('disconnect', () => {
+    const r = rooms.get(s.roomId);
+    if (!r) return;
+    r.members.delete(s.id);
+    if (r.members.size === 0) {
+      r.timer = setTimeout(() => rooms.delete(r.id), 30 * 60 * 1000);
+      return;
+    }
+    if (!members(r).some((u) => u.id === r.host)) r.host = members(r)[0].id;
+    io.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
+  });
+});
+
+server.listen(PORT, () => console.log('Кинозал запущен на порту ' + PORT));
