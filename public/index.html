@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -20,6 +21,9 @@ button.sec{background:#2a2a2a}
 #room{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
 #player{aspect-ratio:16/9;background:#000;width:100%}
 #player video,#player iframe{width:100%;height:100%}
+#tap{position:absolute;top:0;left:0;right:0;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);font-size:18px;z-index:5}
+#nv{display:flex;gap:8px;padding:0 8px 8px}
+#nv input{flex:1}
 #bar{display:flex;gap:8px;padding:8px;align-items:center}
 #bar span{flex:1;font-size:14px;opacity:.8}
 #bar button{padding:8px 12px;font-size:14px}
@@ -46,12 +50,14 @@ button.sec{background:#2a2a2a}
 
 <div id="room" class="hide">
   <div id="player"></div>
+  <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
   <div id="bar">
     <span id="info"></span>
     <button id="mode" class="sec hide"></button>
     <button id="newv" class="sec">Видео</button>
     <button id="invite">Позвать</button>
   </div>
+  <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка"><button id="nvb">OK</button></div>
   <div id="chat"></div>
   <div id="react"></div>
   <div id="send"><input id="msg" placeholder="Сообщение"><button id="sendBtn">➤</button></div>
@@ -60,22 +66,41 @@ button.sec{background:#2a2a2a}
 <script>
 const tg = Telegram.WebApp; tg.ready(); tg.expand();
 const $ = (id) => document.getElementById(id);
-let cfg = { link: '' }, room = null, kind = '', yt = null, vid = null;
-let curUrl = '', applying = false, st = { pos: 0, playing: false, at: Date.now() };
-let me = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : 0;
+let cfg = { link: '' }, room = null, kind = '', curUrl = '';
+let yt = null, ytOk = false, vid = null, rt = null, rtTime = 0;
+let st = { pos: 0, at: 0, playing: false, v: 0 }, off = 0, stuck = 0, lastEvt = 0;
+const me = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : 0;
+const sNow = () => Date.now() + off;                       // время сервера
+const expected = () => st.pos + (st.playing ? (sNow() - st.at) / 1000 : 0);
+const can = () => room && (room.host === me || room.everyone);
 
 fetch('/config').then((r) => r.json()).then((c) => (cfg = c));
 const sock = io({ auth: { initData: tg.initData } });
+
+// Синхронизация часов с сервером (берём замер с минимальной задержкой)
+async function syncClock() {
+  let best = null;
+  for (let i = 0; i < 4; i++) {
+    const t0 = Date.now();
+    const ts = await new Promise((r) => sock.emit('ts', r));
+    const t1 = Date.now(), rtt = t1 - t0;
+    if (!best || rtt < best.rtt) best = { rtt, off: ts + rtt / 2 - t1 };
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  off = best.off;
+}
+setInterval(() => sock.connected && syncClock().catch(() => {}), 60000);
+
 sock.on('connect_error', (e) => {
   $('err').textContent = e && e.message === 'auth'
     ? 'Ошибка входа: откройте приложение кнопкой из Telegram и проверьте BOT_TOKEN на Render'
     : 'Нет связи с сервером, пробую снова… (бесплатный сервер может просыпаться до минуты)';
 });
-sock.on('connect', () => {
+sock.on('connect', async () => {
   $('err').textContent = '';
+  try { await syncClock(); } catch (e) {}
   const sp = tg.initDataUnsafe.start_param || '';
-  if (room) join(room.id);
-  else if (sp.startsWith('room_')) join(sp.slice(5));
+  if (room) join(room.id); else if (sp.startsWith('room_')) join(sp.slice(5));
 });
 
 function join(id) {
@@ -94,15 +119,14 @@ $('create').onclick = () => {
 $('joinBtn').onclick = () => join($('code').value.trim());
 
 function enter(r) {
+  const first = !room;
   room = r;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
   $('chat').innerHTML = ''; r.chat.forEach(addMsg);
   setMembers(r);
-  st = { pos: r.pos, playing: r.playing, at: Date.now() };
-  setup(r.url, r.pos, r.playing);
+  st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
+  if (!first && r.url === curUrl && kind) apply(expected(), st.playing); else setup(r.url);
 }
-const can = () => room && (room.host === me || room.everyone);
-
 function setMembers(m) {
   room.host = m.host; room.everyone = m.everyone;
   $('info').textContent = '👥 ' + m.members.length + ' · код: ' + room.id;
@@ -113,47 +137,34 @@ function setMembers(m) {
 sock.on('members', setMembers);
 $('mode').onclick = () => sock.emit('everyone', !room.everyone);
 
-// ---------- Плеер ----------
+// ---------- Плееры ----------
 const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m && m[1]; };
 const rtId = (u) => { const m = u.match(/rutube\.ru\/(?:video\/(?:private\/)?|play\/embed\/)([0-9a-f]{32})/i); return m && m[1]; };
 const rtKey = (u) => { const m = u.match(/[?&]p=([\w-]+)/); return m ? '&p=' + m[1] : ''; };
-let rt = null, rtTime = 0;
 const rtCmd = (type, data) => rt && rt.contentWindow && rt.contentWindow.postMessage(JSON.stringify({ type, data: data || {} }), '*');
-window.addEventListener('message', (e) => {
-  if (kind !== 'rt' || !rt || e.source !== rt.contentWindow) return;
-  let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
-  if (!m || !m.type) return;
-  if (m.type === 'player:currentTime') rtTime = Number((m.data && m.data.time !== undefined) ? m.data.time : m.data) || rtTime;
-  if (m.type === 'player:changeState' && !applying) {
-    const v = m.data && m.data.state;
-    if (v === 'playing') send('play'); else if (v === 'pause' || v === 'paused') send('pause');
-  }
-});
 let ytLoading = null;
 const loadYT = () => ytLoading || (ytLoading = new Promise((res) => {
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(s); window.onYouTubeIframeAPIReady = res;
 }));
 
-async function setup(url, pos, playing) {
-  curUrl = url; yt = null; vid = null; rt = null; $('player').innerHTML = '';
-  const id = ytId(url), rid = rtId(url);
+async function setup(url) {
+  curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
+  $('player').innerHTML = ''; $('tap').classList.add('hide');
+  const rid = rtId(url), id = ytId(url), p0 = Math.floor(expected());
   if (rid) {
-    kind = 'rt'; rtTime = pos;
+    kind = 'rt'; rtTime = p0;
     rt = document.createElement('iframe');
-    rt.src = 'https://rutube.ru/play/embed/' + rid + '/?bmstart=' + Math.floor(pos) + rtKey(url);
+    rt.src = 'https://rutube.ru/play/embed/' + rid + '/?bmstart=' + p0 + rtKey(url);
     rt.allow = 'clipboard-write; autoplay; fullscreen'; rt.allowFullscreen = true; rt.style.border = '0';
     $('player').appendChild(rt);
-    rt.onload = () => setTimeout(() => apply(pos, playing), 1500);
+    rt.onload = () => setTimeout(() => apply(expected(), st.playing), 1500);
   } else if (id) {
-    kind = 'yt'; await loadYT();
+    kind = 'yt'; await loadYT(); if (curUrl !== url) return;
     const d = document.createElement('div'); d.id = 'ytp'; $('player').appendChild(d);
     yt = new YT.Player('ytp', {
-      videoId: id, playerVars: { playsinline: 1, start: Math.floor(pos) },
-      events: {
-        onReady: () => apply(pos, playing),
-        onStateChange: (e) => { if (applying) return; if (e.data === 1) send('play'); else if (e.data === 2) send('pause'); },
-      },
+      videoId: id, playerVars: { playsinline: 1, start: p0 },
+      events: { onReady: () => { ytOk = true; apply(expected(), st.playing); }, onStateChange: ytEvt },
     });
   } else {
     kind = 'v';
@@ -161,53 +172,87 @@ async function setup(url, pos, playing) {
     $('player').appendChild(vid);
     if (/\.m3u8/.test(url) && window.Hls && Hls.isSupported()) { const h = new Hls(); h.loadSource(url); h.attachMedia(vid); }
     else vid.src = url;
-    vid.onplay = () => !applying && send('play');
-    vid.onpause = () => !applying && send('pause');
-    vid.onseeked = () => !applying && send('seek');
-    vid.onloadedmetadata = () => apply(pos, playing);
+    vid.onplay = () => { lastEvt = Date.now(); if (!st.playing) send('play'); };
+    vid.onpause = () => { lastEvt = Date.now(); if (st.playing && !vid.seeking && !vid.ended) send('pause'); };
+    vid.onseeked = () => { lastEvt = Date.now(); if (Math.abs(vid.currentTime - expected()) > 1.5) send('seek'); };
+    vid.onloadedmetadata = () => apply(expected(), st.playing);
   }
 }
-const now = () => (kind === 'rt' ? rtTime : kind === 'yt' ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : vid ? vid.currentTime : 0);
-const expected = () => st.pos + (st.playing ? (Date.now() - st.at) / 1000 : 0);
+
+const now = () => (kind === 'rt' ? rtTime : kind === 'yt' ? (ytOk ? yt.getCurrentTime() : 0) : vid ? vid.currentTime : 0);
+
+// Реакция на действия пользователя в YouTube. Эхо наших команд отсекается сравнением с состоянием комнаты.
+function ytEvt(e) {
+  lastEvt = Date.now();
+  const s = e.data, d = Math.abs(now() - expected());
+  if (s === 1) { if (!st.playing) send('play'); else if (d > 1.5) send('seek'); }
+  else if (s === 2) { if (st.playing) send('pause'); else if (d > 1.5) send('seek'); }
+}
+
+// Rutube присылает события через postMessage
+window.addEventListener('message', (e) => {
+  if (kind !== 'rt' || !rt || e.source !== rt.contentWindow) return;
+  let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
+  if (!m || !m.type) return;
+  if (m.type === 'player:currentTime') rtTime = Number((m.data && m.data.time !== undefined) ? m.data.time : m.data) || rtTime;
+  if (m.type === 'player:changeState') {
+    const v = m.data && m.data.state;
+    if (v === 'playing' && !st.playing) send('play');
+    else if ((v === 'pause' || v === 'paused') && st.playing) send('pause');
+  }
+});
 
 function apply(p, pl) {
-  applying = true;
-  try {
-    if (kind === 'yt') {
-      if (!yt || !yt.seekTo) return;
-      if (Math.abs(yt.getCurrentTime() - p) > 1.5) yt.seekTo(p, true);
-      pl ? yt.playVideo() : yt.pauseVideo();
-    } else if (kind === 'rt' && rt) {
-      if (Math.abs(rtTime - p) > 1.5) { rtCmd('player:setCurrentTime', { time: p }); rtTime = p; }
-      rtCmd(pl ? 'player:play' : 'player:pause');
-    } else if (vid) {
-      if (Math.abs(vid.currentTime - p) > 1.5) vid.currentTime = p;
-      pl ? vid.play().catch(() => {}) : vid.pause();
-    }
-  } finally { setTimeout(() => (applying = false), 800); }
+  lastEvt = Date.now();
+  if (kind === 'yt') {
+    if (!ytOk) return;
+    if (Math.abs(yt.getCurrentTime() - p) > 1.5) yt.seekTo(p, true);
+    pl ? yt.playVideo() : yt.pauseVideo();
+  } else if (kind === 'rt' && rt) {
+    if (Math.abs(rtTime - p) > 2) { rtCmd('player:setCurrentTime', { time: p }); rtTime = p; }
+    rtCmd(pl ? 'player:play' : 'player:pause');
+  } else if (vid) {
+    if (Math.abs(vid.currentTime - p) > 1.5) vid.currentTime = p;
+    pl ? vid.play().catch(() => { stuck = 9; $('tap').classList.remove('hide'); }) : vid.pause();
+  }
 }
 
 function send(a) {
-  if (!can()) { apply(expected(), st.playing); return; }
+  if (!can()) { apply(expected(), st.playing); return; }   // нет прав: возвращаем как было
   const t = now();
-  st = { pos: t, playing: a === 'play' ? true : a === 'pause' ? false : st.playing, at: Date.now() };
+  st = { ...st, pos: t, at: sNow(), playing: a === 'play' ? true : a === 'pause' ? false : st.playing };
   sock.emit('ctl', { a, t });
 }
 sock.on('state', (s) => {
-  st = { pos: s.pos, playing: s.playing, at: Date.now() };
-  if (s.url !== curUrl) setup(s.url, s.pos, s.playing); else apply(s.pos, s.playing);
+  if (s.v < st.v) return;
+  st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
+  if (s.url !== curUrl) setup(s.url); else apply(expected(), st.playing);
 });
 
-// Ловим перемотку в YouTube и подтягиваем отстающих
+// Постоянная подстройка: раз в секунду сверяем плеер с «эталоном» сервера
 setInterval(() => {
-  if (!room || applying || kind !== 'yt' || !yt || !yt.getCurrentTime) return;
-  if (Math.abs(now() - expected()) > 2.5) { can() ? send('seek') : apply(expected(), st.playing); }
-}, 1500);
+  if (!room || !kind || kind === 'rt' || Date.now() - lastEvt < 1200) return;
+  if (kind === 'yt' ? !ytOk : !(vid && vid.readyState > 0)) return;
+  const yst = kind === 'yt' ? yt.getPlayerState() : 0;
+  const pl = kind === 'yt' ? yst === 1 : !vid.paused && !vid.ended;
+  const bf = kind === 'yt' ? yst === 3 : vid.readyState < 3;
+  const exp = expected(), d = now() - exp;
+  if (st.playing && !pl && !bf) { if (++stuck >= 2) $('tap').classList.remove('hide'); apply(exp, true); return; }
+  if (!st.playing && pl) { apply(exp, false); return; }
+  if (pl) { stuck = 0; $('tap').classList.add('hide'); }
+  if (Math.abs(d) > 1.5 && !bf) apply(exp, st.playing);
+  else if (kind === 'v' && st.playing && !bf) vid.playbackRate = Math.abs(d) > 0.3 ? (d > 0 ? 0.95 : 1.05) : 1;
+}, 1000);
+
+$('tap').onclick = () => { stuck = 0; $('tap').classList.add('hide'); apply(expected(), st.playing); };
 
 $('newv').onclick = () => {
   if (!can()) return tg.showAlert('Менять видео может только ведущий');
-  const u = prompt('Ссылка на новое видео:');
-  if (u && /^https?:\/\//.test(u)) { sock.emit('ctl', { a: 'load', url: u }); st = { pos: 0, playing: false, at: Date.now() }; setup(u, 0, false); }
+  $('nv').classList.toggle('hide');
+};
+$('nvb').onclick = () => {
+  const u = $('nvu').value.trim();
+  if (/^https?:\/\//.test(u)) { sock.emit('ctl', { a: 'load', url: u }); $('nvu').value = ''; $('nv').classList.add('hide'); }
 };
 
 // ---------- Чат и реакции ----------
@@ -228,12 +273,10 @@ sock.on('react', (e) => {
   s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2000);
 });
 
-// ---------- Приглашение ----------
 $('invite').onclick = () => {
   const link = (cfg.link || '') + '?startapp=room_' + room.id;
   tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Смотрим кино вместе 🎬'));
 };
 </script>
 </body>
-  </html>
-  
+</html>
