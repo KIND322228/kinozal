@@ -12,7 +12,12 @@ const io = new Server(server);
 app.use(express.static('public'));
 app.get('/health', (q, r) => r.send('ok'));
 let botName = '';
-app.get('/config', (q, r) => r.json({ link: APP_LINK, bot: botName }));
+// STUN бесплатный. Для надёжной связи в мобильных сетях можно добавить TURN через переменные TURN_URL, TURN_USER, TURN_PASS
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+if (process.env.TURN_URL) {
+  ICE.push({ urls: process.env.TURN_URL.split(','), username: process.env.TURN_USER, credential: process.env.TURN_PASS });
+}
+app.get('/config', (q, r) => r.json({ link: APP_LINK, bot: botName, ice: ICE }));
 
 // ---------- Бот ----------
 if (BOT_TOKEN) {
@@ -75,6 +80,26 @@ io.on('connection', (s) => {
     s.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
   };
 
+  // ----- голосовая связь: сервер только передаёт сигналы, звук идёт напрямую между телефонами -----
+  const vleave = () => {
+    const r = rooms.get(s.roomId);
+    if (r && r.voice && r.voice.delete(s.id)) s.to(r.id).emit('vleft', s.id);
+  };
+  s.on('vjoin', (cb) => {
+    const r = rooms.get(s.roomId);
+    if (!r || typeof cb !== 'function') return;
+    r.voice = r.voice || new Set();
+    const others = [...r.voice].filter((id) => id !== s.id);
+    r.voice.add(s.id);
+    cb(others);
+  });
+  s.on('vsig', (m) => {
+    const r = rooms.get(s.roomId);
+    if (!r || !r.voice || !m || !r.voice.has(s.id) || !r.voice.has(m.to)) return;
+    io.to(m.to).emit('vsig', { from: s.id, data: m.data });
+  });
+  s.on('vleave', vleave);
+
   s.on('ts', (cb) => typeof cb === 'function' && cb(Date.now()));
 
   s.on('create', (url, cb) => {
@@ -125,6 +150,7 @@ io.on('connection', (s) => {
   });
 
   s.on('disconnect', () => {
+    vleave();
     const r = rooms.get(s.roomId);
     if (!r) return;
     r.members.delete(s.id);
@@ -138,4 +164,4 @@ io.on('connection', (s) => {
 });
 
 server.listen(PORT, () => console.log('Кинозал запущен на порту ' + PORT));
-         
+                         
