@@ -66,8 +66,13 @@ let me = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id
 
 fetch('/config').then((r) => r.json()).then((c) => (cfg = c));
 const sock = io({ auth: { initData: tg.initData } });
-sock.on('connect_error', () => ($('err').textContent = 'Откройте приложение из Telegram'));
+sock.on('connect_error', (e) => {
+  $('err').textContent = e && e.message === 'auth'
+    ? 'Ошибка входа: откройте приложение кнопкой из Telegram и проверьте BOT_TOKEN на Render'
+    : 'Нет связи с сервером, пробую снова… (бесплатный сервер может просыпаться до минуты)';
+});
 sock.on('connect', () => {
+  $('err').textContent = '';
   const sp = tg.initDataUnsafe.start_param || '';
   if (room) join(room.id);
   else if (sp.startsWith('room_')) join(sp.slice(5));
@@ -79,10 +84,13 @@ function join(id) {
     enter(r.room);
   });
 }
-$('create').onclick = () => sock.emit('create', $('url').value.trim(), (r) => {
-  if (!r.ok) { $('err').textContent = 'Нужна ссылка, начинающаяся с http'; return; }
-  enter(r.room);
-});
+$('create').onclick = () => {
+  if (!sock.connected) { $('err').textContent = 'Нет связи с сервером. Подождите и нажмите ещё раз.'; return; }
+  sock.emit('create', $('url').value.trim(), (r) => {
+    if (!r.ok) { $('err').textContent = 'Нужна ссылка, начинающаяся с http'; return; }
+    enter(r.room);
+  });
+};
 $('joinBtn').onclick = () => join($('code').value.trim());
 
 function enter(r) {
@@ -161,4 +169,71 @@ async function setup(url, pos, playing) {
 }
 const now = () => (kind === 'rt' ? rtTime : kind === 'yt' ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : vid ? vid.currentTime : 0);
 const expected = () => st.pos + (st.playing ? (Date.now() - st.at) / 1000 : 0);
-      
+
+function apply(p, pl) {
+  applying = true;
+  try {
+    if (kind === 'yt') {
+      if (!yt || !yt.seekTo) return;
+      if (Math.abs(yt.getCurrentTime() - p) > 1.5) yt.seekTo(p, true);
+      pl ? yt.playVideo() : yt.pauseVideo();
+    } else if (kind === 'rt' && rt) {
+      if (Math.abs(rtTime - p) > 1.5) { rtCmd('player:setCurrentTime', { time: p }); rtTime = p; }
+      rtCmd(pl ? 'player:play' : 'player:pause');
+    } else if (vid) {
+      if (Math.abs(vid.currentTime - p) > 1.5) vid.currentTime = p;
+      pl ? vid.play().catch(() => {}) : vid.pause();
+    }
+  } finally { setTimeout(() => (applying = false), 800); }
+}
+
+function send(a) {
+  if (!can()) { apply(expected(), st.playing); return; }
+  const t = now();
+  st = { pos: t, playing: a === 'play' ? true : a === 'pause' ? false : st.playing, at: Date.now() };
+  sock.emit('ctl', { a, t });
+}
+sock.on('state', (s) => {
+  st = { pos: s.pos, playing: s.playing, at: Date.now() };
+  if (s.url !== curUrl) setup(s.url, s.pos, s.playing); else apply(s.pos, s.playing);
+});
+
+// Ловим перемотку в YouTube и подтягиваем отстающих
+setInterval(() => {
+  if (!room || applying || kind !== 'yt' || !yt || !yt.getCurrentTime) return;
+  if (Math.abs(now() - expected()) > 2.5) { can() ? send('seek') : apply(expected(), st.playing); }
+}, 1500);
+
+$('newv').onclick = () => {
+  if (!can()) return tg.showAlert('Менять видео может только ведущий');
+  const u = prompt('Ссылка на новое видео:');
+  if (u && /^https?:\/\//.test(u)) { sock.emit('ctl', { a: 'load', url: u }); st = { pos: 0, playing: false, at: Date.now() }; setup(u, 0, false); }
+};
+
+// ---------- Чат и реакции ----------
+function addMsg(m) {
+  const p = document.createElement('p'), b = document.createElement('b');
+  b.textContent = m.name + ': '; p.appendChild(b); p.appendChild(document.createTextNode(m.text));
+  $('chat').appendChild(p); $('chat').scrollTop = 1e9;
+}
+sock.on('chat', addMsg);
+const sendMsg = () => { const v = $('msg').value.trim(); if (v) { sock.emit('chat', v); $('msg').value = ''; } };
+$('sendBtn').onclick = sendMsg;
+$('msg').onkeydown = (e) => e.key === 'Enter' && sendMsg();
+['😂', '😱', '❤️', '🔥', '👏', '😢'].forEach((e) => {
+  const b = document.createElement('button'); b.textContent = e; b.onclick = () => sock.emit('react', e); $('react').appendChild(b);
+});
+sock.on('react', (e) => {
+  const s = document.createElement('span'); s.className = 'fly'; s.textContent = e;
+  s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2000);
+});
+
+// ---------- Приглашение ----------
+$('invite').onclick = () => {
+  const link = (cfg.link || '') + '?startapp=room_' + room.id;
+  tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Смотрим кино вместе 🎬'));
+};
+</script>
+</body>
+  </html>
+  
