@@ -52,8 +52,7 @@ io.use((s, next) => {
 // ---------- Комнаты ----------
 const rooms = new Map();
 const validUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u) && u.length < 2000;
-const curPos = (r) => r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0);
-const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: curPos(r) });
+const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: r.pos, at: r.at, v: r.v });
 const members = (r) => [...r.members.values()];
 const full = (r) => ({
   id: r.id, host: r.host, everyone: r.everyone,
@@ -71,10 +70,12 @@ io.on('connection', (s) => {
     s.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
   };
 
+  s.on('ts', (cb) => typeof cb === 'function' && cb(Date.now()));
+
   s.on('create', (url, cb) => {
     if (!validUrl(url)) return cb({ ok: false });
     const id = crypto.randomBytes(4).toString('hex');
-    const r = { id, url, host: s.user.id, everyone: false, playing: false, pos: 0, at: Date.now(), members: new Map(), chat: [] };
+    const r = { id, url, host: s.user.id, everyone: false, playing: false, pos: 0, at: Date.now(), v: 0, members: new Map(), chat: [] };
     rooms.set(id, r);
     enter(r, cb);
   });
@@ -94,7 +95,8 @@ io.on('connection', (s) => {
     else if (m.a === 'seek') { r.pos = t; r.at = Date.now(); }
     else if (m.a === 'load' && validUrl(m.url)) { r.url = m.url; r.pos = 0; r.playing = false; r.at = Date.now(); }
     else return;
-    s.to(r.id).emit('state', stateOf(r));
+    r.v++;
+    io.to(r.id).emit('state', stateOf(r));
   });
 
   s.on('everyone', (v) => {
