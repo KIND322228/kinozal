@@ -29,8 +29,9 @@ button.sec{background:#2a2a2a}
 #chat{flex:1;overflow-y:auto;padding:8px 12px;font-size:15px}
 #chat p{margin:4px 0;word-break:break-word}
 #chat b{opacity:.7}
-#react{display:flex;gap:6px;padding:4px 8px}
+#react{display:flex;gap:6px;padding:4px 8px;flex-wrap:wrap}
 #react button{background:#2a2a2a;padding:6px 10px;font-size:20px}
+#react #micBtn,#react #muteBtn{font-size:14px}
 #send{display:flex;gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 #send input{flex:1}
 .fly{position:absolute;bottom:90px;font-size:34px;animation:fly 2s ease-out forwards;pointer-events:none}
@@ -101,6 +102,7 @@ sock.on('connect', async () => {
   const sp = tg.initDataUnsafe.start_param || '';
   const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
   if (room) join(room.id); else if (rid) join(rid);
+  if (voiceOn) { [...peers.keys()].forEach(closePeer); sock.emit('vjoin', (ids) => ids.forEach(callPeer)); }
 });
 
 function join(id) {
@@ -280,6 +282,75 @@ sock.on('react', (e) => {
   s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2000);
 });
 
+// ---------- Голосовая связь (WebRTC, напрямую между участниками) ----------
+let mic = null, voiceOn = false;
+const peers = new Map();
+const iceList = () => cfg.ice || [{ urls: 'stun:stun.l.google.com:19302' }];
+function mkPeer(id) {
+  const pc = new RTCPeerConnection({ iceServers: iceList() });
+  const a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a);
+  const o = { pc, a, q: [] }; peers.set(id, o);
+  mic.getTracks().forEach((t) => pc.addTrack(t, mic));
+  pc.onicecandidate = (e) => e.candidate && sock.emit('vsig', { to: id, data: { c: e.candidate } });
+  pc.ontrack = (e) => { a.srcObject = e.streams[0]; a.play().catch(() => {}); };
+  return o;
+}
+function closePeer(id) {
+  const o = peers.get(id); if (!o) return;
+  o.pc.close(); o.a.remove(); peers.delete(id);
+}
+const flush = async (o) => { for (const c of o.q) await o.pc.addIceCandidate(c).catch(() => {}); o.q = []; };
+async function callPeer(id) {
+  const o = mkPeer(id);
+  await o.pc.setLocalDescription(await o.pc.createOffer());
+  sock.emit('vsig', { to: id, data: { d: o.pc.localDescription } });
+}
+sock.on('vsig', async ({ from, data }) => {
+  if (!voiceOn || !data) return;
+  let o = peers.get(from);
+  if (data.d) {
+    if (data.d.type === 'offer') {
+      if (o) closePeer(from);
+      o = mkPeer(from);
+      await o.pc.setRemoteDescription(data.d); await flush(o);
+      await o.pc.setLocalDescription(await o.pc.createAnswer());
+      sock.emit('vsig', { to: from, data: { d: o.pc.localDescription } });
+    } else if (o) { await o.pc.setRemoteDescription(data.d); await flush(o); }
+  } else if (data.c && o) {
+    if (o.pc.remoteDescription) o.pc.addIceCandidate(data.c).catch(() => {}); else o.q.push(data.c);
+  }
+});
+sock.on('vleft', closePeer);
+
+function voiceUi() {
+  $('micBtn').textContent = voiceOn ? '🎤 Выйти из голоса' : '🎤 Голос';
+  $('muteBtn').classList.toggle('hide', !voiceOn);
+  const on = mic && mic.getAudioTracks()[0] && mic.getAudioTracks()[0].enabled;
+  $('muteBtn').textContent = on ? '🎙 Микрофон вкл' : '🔇 Микрофон выкл';
+}
+async function joinVoice() {
+  if (!navigator.mediaDevices || !window.RTCPeerConnection) return tg.showAlert('Голос не поддерживается на этом устройстве');
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) { return tg.showAlert('Нет доступа к микрофону. Разрешите его для Telegram в настройках телефона.'); }
+  voiceOn = true; voiceUi();
+  sock.emit('vjoin', (ids) => ids.forEach(callPeer));
+}
+function leaveVoice() {
+  voiceOn = false; sock.emit('vleave');
+  [...peers.keys()].forEach(closePeer);
+  if (mic) mic.getTracks().forEach((t) => t.stop());
+  mic = null; voiceUi();
+}
+function addVoiceButtons() {
+  const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'sec';
+  const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'sec hide';
+  m.onclick = () => (voiceOn ? leaveVoice() : joinVoice());
+  u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); } };
+  $('react').appendChild(m); $('react').appendChild(u); voiceUi();
+}
+addVoiceButtons();
+
 $('invite').onclick = () => {
   const base = (cfg.link || '').trim().replace(/\/+$/, '').split('?')[0];
   const link = base ? base + '?startapp=room_' + room.id
@@ -290,5 +361,4 @@ $('invite').onclick = () => {
 };
 </script>
 </body>
-  </html>
-  
+</html>
