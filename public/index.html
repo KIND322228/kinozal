@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -68,7 +67,7 @@ const tg = Telegram.WebApp; tg.ready(); tg.expand();
 const $ = (id) => document.getElementById(id);
 let cfg = { link: '' }, room = null, kind = '', curUrl = '';
 let yt = null, ytOk = false, vid = null, rt = null, rtTime = 0;
-let st = { pos: 0, at: 0, playing: false, v: 0 }, off = 0, stuck = 0, lastEvt = 0;
+let st = { pos: 0, at: 0, playing: false, v: 0 }, off = 0, stuck = 0, lastEvt = 0, drift = 0, adOn = false;
 const me = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : 0;
 const sNow = () => Date.now() + off;                       // время сервера
 const expected = () => st.pos + (st.playing ? (sNow() - st.at) / 1000 : 0);
@@ -100,7 +99,8 @@ sock.on('connect', async () => {
   $('err').textContent = '';
   try { await syncClock(); } catch (e) {}
   const sp = tg.initDataUnsafe.start_param || '';
-  if (room) join(room.id); else if (sp.startsWith('room_')) join(sp.slice(5));
+  const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
+  if (room) join(room.id); else if (rid) join(rid);
 });
 
 function join(id) {
@@ -194,8 +194,13 @@ window.addEventListener('message', (e) => {
   if (kind !== 'rt' || !rt || e.source !== rt.contentWindow) return;
   let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
   if (!m || !m.type) return;
-  if (m.type === 'player:currentTime') rtTime = Number((m.data && m.data.time !== undefined) ? m.data.time : m.data) || rtTime;
-  if (m.type === 'player:changeState') {
+  if (m.type === 'player:rollState') adOn = !!(m.data && m.data.state === 'play');
+  if (m.type === 'player:currentTime') {
+    rtTime = Number((m.data && m.data.time !== undefined) ? m.data.time : m.data) || rtTime;
+    // Перемотка пользователем: время резко ушло от «эталона»
+    if (!adOn && Date.now() - lastEvt > 1500 && Math.abs(rtTime - expected()) > 2.5) send('seek');
+  }
+  if (m.type === 'player:changeState' && !adOn) {
     const v = m.data && m.data.state;
     if (v === 'playing' && !st.playing) send('play');
     else if ((v === 'pause' || v === 'paused') && st.playing) send('pause');
@@ -240,7 +245,9 @@ setInterval(() => {
   if (st.playing && !pl && !bf) { if (++stuck >= 2) $('tap').classList.remove('hide'); apply(exp, true); return; }
   if (!st.playing && pl) { apply(exp, false); return; }
   if (pl) { stuck = 0; $('tap').classList.add('hide'); }
-  if (Math.abs(d) > 1.5 && !bf) apply(exp, st.playing);
+  if (Math.abs(d) <= 2.5) drift = 0;
+  if (Math.abs(d) > 2.5 && !bf && can()) { if (++drift >= 2) { drift = 0; send('seek'); } }  // своя перемотка, которую не поймали события
+  else if (Math.abs(d) > 1.5 && !bf) { drift = 0; apply(exp, st.playing); }
   else if (kind === 'v' && st.playing && !bf) vid.playbackRate = Math.abs(d) > 0.3 ? (d > 0 ? 0.95 : 1.05) : 1;
 }, 1000);
 
@@ -274,9 +281,14 @@ sock.on('react', (e) => {
 });
 
 $('invite').onclick = () => {
-  const link = (cfg.link || '') + '?startapp=room_' + room.id;
-  tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Смотрим кино вместе 🎬'));
+  const base = (cfg.link || '').trim().replace(/\/+$/, '').split('?')[0];
+  const link = base ? base + '?startapp=room_' + room.id
+    : cfg.bot ? 'https://t.me/' + cfg.bot + '?start=room_' + room.id : '';
+  if (!link) return tg.showAlert('Ссылка не готова. Код комнаты для друга: ' + room.id);
+  tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
+    '&text=' + encodeURIComponent('Смотрим кино вместе 🎬 Код комнаты: ' + room.id));
 };
 </script>
 </body>
-</html>
+  </html>
+  
