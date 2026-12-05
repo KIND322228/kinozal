@@ -11,16 +11,21 @@ const io = new Server(server);
 
 app.use(express.static('public'));
 app.get('/health', (q, r) => r.send('ok'));
-app.get('/config', (q, r) => r.json({ link: APP_LINK }));
+let botName = '';
+app.get('/config', (q, r) => r.json({ link: APP_LINK, bot: botName }));
 
 // ---------- Бот ----------
 if (BOT_TOKEN) {
   const bot = new Bot(BOT_TOKEN);
-  bot.command('start', (c) =>
-    c.reply('🎬 Смотрите кино вместе с друзьями!', {
-      reply_markup: new InlineKeyboard().webApp('Открыть кинозал', WEBAPP_URL),
-    })
-  );
+  bot.api.getMe().then((me) => (botName = me.username)).catch(console.error);
+  bot.command('start', (c) => {
+    // Приглашение вида t.me/бот?start=room_xxxx
+    const m = /^room_(\w+)$/.exec(c.match || '');
+    const url = WEBAPP_URL.replace(/\/$/, '') + (m ? '/?room=' + m[1] : '');
+    return c.reply(m ? '🎬 Вас пригласили в комнату! Нажмите кнопку, чтобы войти.' : '🎬 Смотрите кино вместе с друзьями!', {
+      reply_markup: new InlineKeyboard().webApp(m ? 'Войти в комнату' : 'Открыть кинозал', url),
+    });
+  });
   app.use('/bot', express.json(), webhookCallback(bot, 'express'));
   server.on('listening', () => {
     if (WEBAPP_URL) bot.api.setWebhook(WEBAPP_URL.replace(/\/$/, '') + '/bot').catch(console.error);
@@ -133,3 +138,4 @@ io.on('connection', (s) => {
 });
 
 server.listen(PORT, () => console.log('Кинозал запущен на порту ' + PORT));
+         
