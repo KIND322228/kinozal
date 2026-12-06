@@ -57,7 +57,7 @@ input, button {
   border: 1px solid rgba(255,255,255,.07);
   background: var(--bg2);
   color: var(--text);
-  transition: transform .15s cubic-bezier(.34,1.56,.64,1), background .2s ease, box-shadow .2s ease, border-color .2s ease;
+  transition: transform .15s cubic-bezier(.3,1.4,.6,1), background .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 input:focus {
   outline: none;
@@ -96,7 +96,7 @@ button.danger {
 .divider::after { right: 0; }
 
 /* ===== ROOM ===== */
-#room { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; }
 #left {
   position: relative; aspect-ratio: 16/9;
   background: #000; width: 100%;
@@ -105,7 +105,7 @@ button.danger {
 }
 #player { width: 100%; height: 100%; background: #000; }
 #player video, #player iframe { width: 100%; height: 100%; }
-#side { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; background: var(--bg); overflow: hidden; }
 #tap {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
@@ -115,35 +115,40 @@ button.danger {
 }
 #topbar {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 12px 16px; background: var(--bg2);
-  font-size: 14px; border-bottom: 1px solid rgba(255,255,255,.04);
+  padding: 8px 12px; background: var(--bg2);
+  font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.04);
+  flex-shrink: 0;
 }
 #info { font-weight: 600; }
 #net { font-size: 13px; font-weight: 500; }
 #controls {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 12px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 6px;
+  padding: 8px 10px;
   background: var(--bg);
+  flex-shrink: 0;
+  flex-grow: 0;
 }
 #controls button {
-  padding: 13px 6px;
-  font-size: 13px;
-  border-radius: 14px;
+  padding: 9px 4px;
+  font-size: 12px;
+  border-radius: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-height: 0;
 }
-#controls button.danger { grid-column: span 3; }
+#controls button.danger { grid-column: 1 / -1; padding: 10px; }
 #chat {
-  flex: 1; overflow-y: auto; padding: 14px 16px 8px;
-  font-size: 15px; display: flex; flex-direction: column; gap: 8px;
+  flex: 1 1 0; overflow-y: auto; padding: 10px 12px 6px;
+  font-size: 14px; display: flex; flex-direction: column; gap: 6px;
+  min-height: 0;
 }
 #chat p {
   margin: 0; max-width: 82%; padding: 10px 14px;
   border-radius: 18px; line-height: 1.4; word-break: break-word;
-  animation: msgIn .3s cubic-bezier(.22,.68,0,1.2);
+  animation: msgIn .3s cubic-bezier(.2,.7,0,1.15);
 }
 #chat p.me {
   align-self: flex-end;
@@ -159,8 +164,8 @@ button.danger {
 @keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
 #vstat { padding: 4px 16px; font-size: 13px; color: var(--hint); }
 #react {
-  display: flex; gap: 6px; padding: 8px 14px; flex-wrap: wrap;
-  background: var(--bg);
+  display: flex; gap: 4px; padding: 6px 10px; flex-wrap: wrap;
+  background: var(--bg); flex-shrink: 0;
 }
 #react button {
   background: var(--bg2); padding: 9px 13px; font-size: 22px;
@@ -247,7 +252,7 @@ body.fs:not(.chat) #float { display: block; }
   background: var(--bg2); border-radius: var(--radius);
   padding: 16px; margin: 10px 0;
   border: 1px solid rgba(255,255,255,.04);
-  transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s ease;
+  transition: transform .2s cubic-bezier(.3,1.4,.6,1), box-shadow .2s ease;
 }
 .wi:active { transform: scale(.98); }
 .wi.done .wt { opacity: .45; text-decoration: line-through; }
@@ -265,18 +270,15 @@ body.fs:not(.chat) #float { display: block; }
   text-shadow: 0 4px 30px rgba(0,0,0,.5);
 }
 
-@media (max-width: 380px) {
-  #controls { grid-template-columns: repeat(2, 1fr); }
-  #controls button.danger { grid-column: span 2; }
-  #home h1 { font-size: 32px; }
+@media (max-width: 420px) {
+  #controls { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+  #controls button.danger { grid-column: 1 / -1; }
+  #home h1 { font-size: 30px; }
 }
 
 
-/* Performance hints for frequent animations */
-.fly, #count, .wi, #chat p, button {
-  will-change: transform, opacity;
-}
-#chat p {
+/* Performance hints — only for elements that animate often */
+.fly, #count {
   will-change: transform, opacity;
 }
 /* ===== Micro-animations ===== */
@@ -287,24 +289,16 @@ button:active {
   transform: scale(.96);
 }
 #controls button, #home button, .wr button {
-  animation: btnIn .38s cubic-bezier(.22,.68,0,1.2) both;
+  animation: btnIn .38s cubic-bezier(.2,.7,0,1.15) both;
 }
-#controls button:nth-child(1) { animation-delay: .02s; }
-#controls button:nth-child(2) { animation-delay: .04s; }
-#controls button:nth-child(3) { animation-delay: .06s; }
-#controls button:nth-child(4) { animation-delay: .08s; }
-#controls button:nth-child(5) { animation-delay: .1s; }
-#controls button:nth-child(6) { animation-delay: .12s; }
-#controls button:nth-child(7) { animation-delay: .14s; }
-#controls button:nth-child(8) { animation-delay: .16s; }
-#controls button:nth-child(9) { animation-delay: .18s; }
+#controls button { animation-delay: calc(var(--i, 0) * .03s); }
 @keyframes btnIn {
   from { opacity: 0; transform: translateY(8px) scale(.96); }
   to { opacity: 1; transform: none; }
 }
 
 #wl, #bmPanel {
-  animation: panelIn .32s cubic-bezier(.22,.68,0,1.2);
+  animation: panelIn .32s cubic-bezier(.2,.7,0,1.15);
 }
 @keyframes panelIn {
   from { opacity: 0; transform: translateY(16px); }
@@ -312,7 +306,7 @@ button:active {
 }
 
 .wi {
-  animation: cardIn .34s cubic-bezier(.22,.68,0,1.2) both;
+  animation: cardIn .34s cubic-bezier(.2,.7,0,1.15) both;
 }
 .wi:nth-child(1) { animation-delay: .02s; }
 .wi:nth-child(2) { animation-delay: .04s; }
@@ -333,7 +327,7 @@ button:active {
 }
 
 #count {
-  animation: countPulse .45s cubic-bezier(.22,.68,0,1.2);
+  animation: countPulse .45s cubic-bezier(.2,.7,0,1.15);
 }
 @keyframes countPulse {
   0% { transform: scale(.8); opacity: .5; }
@@ -353,7 +347,7 @@ button:active {
 }
 
 #home h1 {
-  animation: titleIn .55s cubic-bezier(.22,.68,0,1.2);
+  animation: titleIn .55s cubic-bezier(.2,.7,0,1.15);
 }
 @keyframes titleIn {
   from { opacity: 0; transform: translateY(-12px); }
@@ -710,7 +704,7 @@ sock.on('state', (s) => {
 });
 
 setInterval(() => {
-  if (!room || !kind || kind === 'rt' || Date.now() - lastEvt < 1200) return;
+  if (!room || !kind || kind === 'rt' || !st.playing || Date.now() - lastEvt < 1200) return;
   if (kind === 'yt' ? !ytOk : !(vid && vid.readyState > 0)) return;
   const yst = kind === 'yt' ? yt.getPlayerState() : 0;
   const pl = kind === 'yt' ? yst === 1 : !vid.paused && !vid.ended;
