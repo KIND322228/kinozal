@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:var(--tg-theme-bg-color,#111);color:var(--tg-theme-text-color,#fff);height:100vh;display:flex;flex-direction:column}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--tg-theme-bg-color,#111);color:var(--tg-theme-text-color,#fff);height:100vh;height:100dvh;display:flex;flex-direction:column}
 .hide{display:none!important}
 #home{padding:20px;display:flex;flex-direction:column;gap:12px}
 h1{margin:0 0 4px}
@@ -18,29 +18,66 @@ button{background:var(--tg-theme-button-color,#2ea6ff);border:0;color:var(--tg-t
 button.sec{background:#2a2a2a}
 #err{color:#ff6b6b;min-height:20px}
 #room{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
-#player{aspect-ratio:16/9;background:#000;width:100%}
+#left{position:relative;aspect-ratio:16/9;background:#000;width:100%}
+#player{width:100%;height:100%;background:#000}
 #player video,#player iframe{width:100%;height:100%}
-#tap{position:absolute;top:0;left:0;right:0;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);font-size:18px;z-index:5}
+#side{flex:1;display:flex;flex-direction:column;min-height:0}
+#tap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);font-size:18px;z-index:5}
 #nv{display:flex;gap:8px;padding:0 8px 8px}
 #nv input{flex:1}
-#bar{display:flex;gap:8px;padding:8px;align-items:center}
+#bar{display:flex;gap:8px;padding:8px;align-items:center;flex-wrap:wrap}
 #bar span{flex:1;font-size:14px;opacity:.8}
+#bar #net{flex:none;opacity:1;font-size:13px;white-space:nowrap}
 #bar button{padding:8px 12px;font-size:14px}
 #chat{flex:1;overflow-y:auto;padding:8px 12px;font-size:15px}
 #chat p{margin:4px 0;word-break:break-word}
 #chat b{opacity:.7}
+#vstat{padding:0 12px;font-size:13px;opacity:.85;min-height:0}
 #react{display:flex;gap:6px;padding:4px 8px;flex-wrap:wrap}
 #react button{background:#2a2a2a;padding:6px 10px;font-size:20px}
 #react #micBtn,#react #muteBtn{font-size:14px}
 #send{display:flex;gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 #send input{flex:1}
-.fly{position:absolute;bottom:90px;font-size:34px;animation:fly 2s ease-out forwards;pointer-events:none}
+.fly{position:fixed;z-index:50;bottom:90px;font-size:34px;animation:fly 2s ease-out forwards;pointer-events:none}
 @keyframes fly{to{transform:translateY(-260px);opacity:0}}
+/* Альбомная ориентация: видео слева, чат справа */
+@media (orientation:landscape) and (max-height:520px){
+  #room{flex-direction:row}
+  #left{aspect-ratio:auto;height:100%;flex:1;width:auto}
+  #side{flex:none;width:38%}
+}
+/* Полноэкранный режим */
+body.fs #left{position:fixed;inset:0;z-index:20;aspect-ratio:auto;width:auto;height:auto;flex:none}
+body.fs #side{display:none}
+body.fs.chat #side{display:flex;position:fixed;z-index:30;right:0;bottom:0;width:min(100%,380px);height:60%;background:rgba(0,0,0,.85)}
+@media (orientation:landscape){body.fs.chat #side{top:0;height:auto;width:42%}}
+#fsCtl{display:none;position:fixed;z-index:40;top:calc(8px + env(safe-area-inset-top));right:8px;gap:8px}
+body.fs #fsCtl{display:flex}
+#fsCtl button{background:rgba(0,0,0,.55);padding:8px 12px}
+#float{display:none;position:fixed;z-index:35;left:10px;bottom:24px;max-width:60%;pointer-events:none}
+body.fs:not(.chat) #float{display:block}
+#float p{background:rgba(0,0,0,.6);color:#fff;margin:3px 0;padding:4px 8px;border-radius:8px;font-size:14px;animation:fade 6s forwards}
+@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
+#offline{position:fixed;z-index:60;top:0;left:0;right:0;padding:6px;text-align:center;font-size:14px;background:#c0392b;color:#fff;padding-top:calc(6px + env(safe-area-inset-top))}
+#home .row{display:flex;gap:8px}#home .row button{flex:1}
+.ph{display:flex;align-items:center;justify-content:center;height:100%;padding:16px;text-align:center;opacity:.8}
+#wl{position:fixed;inset:0;z-index:80;overflow-y:auto;padding:14px;padding-top:calc(14px + env(safe-area-inset-top));background:var(--tg-theme-bg-color,#111)}
+#wlHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:18px}
+#wlAdd{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+#wlMsg{color:#ff9f43;min-height:18px;font-size:14px}
+#wlPick{background:#2a2a2a;border-radius:12px;padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+.wi{background:#1c1c1c;border-radius:12px;padding:10px;margin:8px 0}
+.wi.done .wt{opacity:.5;text-decoration:line-through}
+.wt{word-break:break-word;margin-bottom:6px}.wt small{opacity:.6}
+.wr{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.wr button{padding:6px 10px;font-size:15px}
+#count{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;font-size:28vw;font-weight:700;color:#fff;background:rgba(0,0,0,.6);pointer-events:none}
 </style>
 </head>
 <body>
 <div id="home">
   <h1>🎬 Кинозал</h1>
+  <button id="homeBtn">🏠 Наш кинозал</button>
+  <button id="wlOpen" class="sec">📋 Посмотрим вместе</button>
   <input id="url" placeholder="Ссылка на YouTube или mp4/m3u8">
   <button id="create">Создать комнату</button>
   <input id="code" placeholder="Код комнаты">
@@ -49,19 +86,45 @@ button.sec{background:#2a2a2a}
 </div>
 
 <div id="room" class="hide">
-  <div id="player"></div>
-  <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
+  <div id="left">
+    <div id="player"></div>
+    <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
+  </div>
+  <div id="side">
   <div id="bar">
     <span id="info"></span>
+    <span id="net"></span>
     <button id="mode" class="sec hide"></button>
     <button id="newv" class="sec">Видео</button>
+    <button id="ready" class="sec">Готов?</button>
+    <button id="wlBtn" class="sec">📋</button>
+    <button id="fsBtn" class="sec">⛶</button>
     <button id="invite">Позвать</button>
   </div>
   <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка"><button id="nvb">OK</button></div>
   <div id="chat"></div>
   <div id="react"></div>
+  <div id="vstat"></div>
   <div id="send"><input id="msg" placeholder="Сообщение"><button id="sendBtn">➤</button></div>
+  </div>
 </div>
+
+<div id="wl" class="hide">
+  <div id="wlHead"><b>📋 Посмотрим вместе</b><button id="wlClose" class="sec">✕</button></div>
+  <div id="wlAdd">
+    <input id="wlTitle" placeholder="Название (необязательно)">
+    <input id="wlUrl" placeholder="Ссылка на видео">
+    <button id="wlAddBtn">Добавить</button>
+  </div>
+  <div id="wlMsg"></div>
+  <button id="wlRand" class="sec">🎲 Выбрать случайный</button>
+  <div id="wlPick" class="hide"></div>
+  <div id="wlList"></div>
+</div>
+<div id="count" class="hide"></div>
+<div id="offline" class="hide">Нет связи, переподключаюсь…</div>
+<div id="fsCtl"><button id="fsChat">💬</button><button id="fsExit">✕</button></div>
+<div id="float"></div>
 
 <script>
 const tg = Telegram.WebApp; tg.ready(); tg.expand();
@@ -87,23 +150,71 @@ async function syncClock() {
     if (!best || rtt < best.rtt) best = { rtt, off: ts + rtt / 2 - t1 };
     await new Promise((r) => setTimeout(r, 60));
   }
-  off = best.off;
+  off = best.off; ping = Math.round(best.rtt); setNet(sock.connected ? 'ok' : 'off');
 }
 setInterval(() => sock.connected && syncClock().catch(() => {}), 60000);
 
+let ping = 0;
+function setNet(state) {
+  const n = $('net');
+  n.style.color = state === 'ok' ? (ping < 150 ? '#2ecc71' : ping < 400 ? '#f1c40f' : '#e67e22') : state === 'wait' ? '#f1c40f' : '#e74c3c';
+  n.textContent = '● ' + (state === 'ok' ? (ping ? ping + ' мс' : 'онлайн') : state === 'wait' ? 'связь…' : 'нет связи');
+  $('offline').classList.toggle('hide', state === 'ok');
+}
+setNet('wait');
+sock.on('disconnect', () => setNet('off'));
+sock.io.on('reconnect_attempt', () => setNet('wait'));
 sock.on('connect_error', (e) => {
+  if (e && e.message === 'forbidden') { $('err').textContent = '🔒 Это личный кинозал: ваш Telegram ID не в списке доступа.'; setNet('off'); return; }
+  setNet('wait');
   $('err').textContent = e && e.message === 'auth'
     ? 'Ошибка входа: откройте приложение кнопкой из Telegram и проверьте BOT_TOKEN на Render'
     : 'Нет связи с сервером, пробую снова… (бесплатный сервер может просыпаться до минуты)';
 });
 sock.on('connect', async () => {
   $('err').textContent = '';
+  sock.emit('wl:get', (d) => { wlData = d; wlRender(); });
   try { await syncClock(); } catch (e) {}
   const sp = tg.initDataUnsafe.start_param || '';
   const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
   if (room) join(room.id); else if (rid) join(rid);
   if (voiceOn) { [...peers.keys()].forEach(closePeer); sock.emit('vjoin', (ids) => ids.forEach(callPeer)); }
 });
+
+let wl = null;
+async function keepAwake() {
+  try {
+    if (!navigator.wakeLock || wl || document.visibilityState !== 'visible') return;
+    wl = await navigator.wakeLock.request('screen');
+    wl.addEventListener('release', () => { wl = null; });
+  } catch (e) { wl = null; }
+}
+document.addEventListener('visibilitychange', () => { if (room) keepAwake(); });
+
+// Полноэкранный режим: видео на весь экран, чат поверх по кнопке 💬
+let fs = false;
+function setFs(on) {
+  fs = on;
+  document.body.classList.toggle('fs', on);
+  if (!on) document.body.classList.remove('chat');
+  try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) on ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (e) {}
+  try { on ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
+}
+try { tg.BackButton.onClick(() => fs && setFs(false)); } catch (e) {}
+function floatMsg(m) {
+  const f = $('float'), p = document.createElement('p');
+  p.textContent = m.name + ': ' + m.text; f.appendChild(p);
+  while (f.children.length > 4) f.firstChild.remove();
+  setTimeout(() => p.remove(), 6000);
+}
+
+// Вибрация при новом сообщении
+let vibOn = true;
+try { vibOn = localStorage.getItem('vib') !== '0'; } catch (e) {}
+function buzz() {
+  if (!vibOn) return;
+  try { if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); else if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+}
 
 function join(id) {
   sock.emit('join', id, (r) => {
@@ -118,14 +229,20 @@ $('create').onclick = () => {
     enter(r.room);
   });
 };
+$('homeBtn').onclick = () => {
+  if (!sock.connected) { $('err').textContent = 'Нет связи с сервером. Подождите и нажмите ещё раз.'; return; }
+  sock.emit('home', (r) => enter(r.room));
+};
 $('joinBtn').onclick = () => join($('code').value.trim());
 
 function enter(r) {
+  keepAwake();
   const first = !room;
   room = r;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
   $('chat').innerHTML = ''; r.chat.forEach(addMsg);
   setMembers(r);
+  updateReady(r.ready);
   st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
   if (!first && r.url === curUrl && kind) apply(expected(), st.playing); else setup(r.url);
 }
@@ -153,6 +270,7 @@ const loadYT = () => ytLoading || (ytLoading = new Promise((res) => {
 async function setup(url) {
   curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
   $('player').innerHTML = ''; $('tap').classList.add('hide');
+  if (!url) { $('player').innerHTML = '<div class="ph">Видео пока не выбрано. Откройте список 📋 или нажмите «Видео».</div>'; return; }
   const rid = rtId(url), id = ytId(url), p0 = Math.floor(expected());
   if (rid) {
     kind = 'rt'; rtTime = p0;
@@ -270,7 +388,10 @@ function addMsg(m) {
   b.textContent = m.name + ': '; p.appendChild(b); p.appendChild(document.createTextNode(m.text));
   $('chat').appendChild(p); $('chat').scrollTop = 1e9;
 }
-sock.on('chat', addMsg);
+sock.on('chat', (m) => {
+  addMsg(m);
+  if (m.uid !== me) { buzz(); if (fs && !document.body.classList.contains('chat')) floatMsg(m); }
+});
 const sendMsg = () => { const v = $('msg').value.trim(); if (v) { sock.emit('chat', v); $('msg').value = ''; } };
 $('sendBtn').onclick = sendMsg;
 $('msg').onkeydown = (e) => e.key === 'Enter' && sendMsg();
@@ -282,87 +403,4 @@ sock.on('react', (e) => {
   s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2000);
 });
 
-// ---------- Голосовая связь (WebRTC, напрямую между участниками) ----------
-let mic = null, voiceOn = false;
-const peers = new Map();
-const iceList = () => cfg.ice || [{ urls: 'stun:stun.l.google.com:19302' }];
-function mkPeer(id) {
-  const pc = new RTCPeerConnection({ iceServers: iceList() });
-  const a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a);
-  const o = { pc, a, q: [] }; peers.set(id, o);
-  mic.getTracks().forEach((t) => pc.addTrack(t, mic));
-  pc.onicecandidate = (e) => e.candidate && sock.emit('vsig', { to: id, data: { c: e.candidate } });
-  pc.ontrack = (e) => { a.srcObject = e.streams[0]; a.play().catch(() => {}); };
-  return o;
-}
-function closePeer(id) {
-  const o = peers.get(id); if (!o) return;
-  o.pc.close(); o.a.remove(); peers.delete(id);
-}
-const flush = async (o) => { for (const c of o.q) await o.pc.addIceCandidate(c).catch(() => {}); o.q = []; };
-async function callPeer(id) {
-  const o = mkPeer(id);
-  await o.pc.setLocalDescription(await o.pc.createOffer());
-  sock.emit('vsig', { to: id, data: { d: o.pc.localDescription } });
-}
-sock.on('vsig', async ({ from, data }) => {
-  if (!voiceOn || !data) return;
-  let o = peers.get(from);
-  if (data.d) {
-    if (data.d.type === 'offer') {
-      if (o) closePeer(from);
-      o = mkPeer(from);
-      await o.pc.setRemoteDescription(data.d); await flush(o);
-      await o.pc.setLocalDescription(await o.pc.createAnswer());
-      sock.emit('vsig', { to: from, data: { d: o.pc.localDescription } });
-    } else if (o) { await o.pc.setRemoteDescription(data.d); await flush(o); }
-  } else if (data.c && o) {
-    if (o.pc.remoteDescription) o.pc.addIceCandidate(data.c).catch(() => {}); else o.q.push(data.c);
-  }
-});
-sock.on('vleft', closePeer);
-
-function voiceUi() {
-  $('micBtn').textContent = voiceOn ? '🎤 Выйти из голоса' : '🎤 Голос';
-  $('muteBtn').classList.toggle('hide', !voiceOn);
-  const on = mic && mic.getAudioTracks()[0] && mic.getAudioTracks()[0].enabled;
-  $('muteBtn').textContent = on ? '🎙 Микрофон вкл' : '🔇 Микрофон выкл';
-}
-async function joinVoice() {
-  if (!navigator.mediaDevices || !window.RTCPeerConnection) return tg.showAlert('Голос не поддерживается на этом устройстве');
-  try {
-    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (e) {
-    return tg.showAlert('Микрофон не включился. Код ошибки: ' + (e && e.name) + (e && e.message ? ' / ' + e.message : '') +
-      '. Если разрешение в настройках телефона уже есть, значит окно Telegram не отдаёт микрофон мини-приложениям.');
-  }
-  voiceOn = true; voiceUi();
-  sock.emit('vjoin', (ids) => ids.forEach(callPeer));
-}
-function leaveVoice() {
-  voiceOn = false; sock.emit('vleave');
-  [...peers.keys()].forEach(closePeer);
-  if (mic) mic.getTracks().forEach((t) => t.stop());
-  mic = null; voiceUi();
-}
-function addVoiceButtons() {
-  const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'sec';
-  const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'sec hide';
-  m.onclick = () => (voiceOn ? leaveVoice() : joinVoice());
-  u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); } };
-  $('react').appendChild(m); $('react').appendChild(u); voiceUi();
-}
-addVoiceButtons();
-
-$('invite').onclick = () => {
-  const base = (cfg.link || '').trim().replace(/\/+$/, '').split('?')[0];
-  const link = base ? base + '?startapp=room_' + room.id
-    : cfg.bot ? 'https://t.me/' + cfg.bot + '?start=room_' + room.id : '';
-  if (!link) return tg.showAlert('Ссылка не готова. Код комнаты для друга: ' + room.id);
-  tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
-    '&text=' + encodeURIComponent('Смотрим кино вместе 🎬 Код комнаты: ' + room.id));
-};
-</script>
-</body>
-  </html>
-  
+// ---------- Голосовая связь (WebRTC
