@@ -20,32 +20,37 @@ const YT_KEY = process.env.YOUTUBE_KEY || '';
 
 app.get('/search', async (q, r) => {
   const query = (q.query.q || '').trim();
-  const type = q.query.type || 'multi'; // movie, tv, multi
-  if (!query || query.length < 2) return r.json({ results: [] });
+  const type = q.query.type || 'multi';
+  if (!query || query.length < 2) return r.json({ results: [], debug: 'short query' });
 
   const results = [];
+  const debug = { tmdb: !!TMDB_KEY, yt: !!YT_KEY };
 
   // TMDB
   if (TMDB_KEY) {
     try {
-      const url = 'https://api.themoviedb.org/3/search/' + (type === 'multi' ? 'multi' : type) +
-        '?api_key=' + TMDB_KEY + '&query=' + encodeURIComponent(query) + '&language=ru-RU';
+      const url = 'https://api.themoviedb.org/3/search/multi?api_key=' + TMDB_KEY +
+        '&query=' + encodeURIComponent(query) + '&language=ru-RU&include_adult=false';
       const res = await fetch(url);
       const data = await res.json();
-      (data.results || []).slice(0, 8).forEach((item) => {
+      if (data.status_code) debug.tmdbErr = data.status_message;
+      (data.results || []).slice(0, 10).forEach((item) => {
         if (item.media_type === 'person') return;
-        const isTv = item.media_type === 'tv' || type === 'tv';
+        const isTv = item.media_type === 'tv';
         results.push({
           source: 'tmdb',
           id: item.id,
-          title: item.title || item.name,
+          title: item.title || item.name || 'Без названия',
           year: (item.release_date || item.first_air_date || '').slice(0, 4),
           type: isTv ? 'tv' : 'movie',
           poster: item.poster_path ? 'https://image.tmdb.org/t/p/w200' + item.poster_path : '',
           overview: (item.overview || '').slice(0, 120)
         });
       });
-    } catch (e) { console.error('tmdb', e.message); }
+      debug.tmdbCount = (data.results || []).length;
+    } catch (e) { debug.tmdbErr = e.message; console.error('tmdb', e.message); }
+  } else {
+    debug.tmdbErr = 'TMDB_KEY not set';
   }
 
   // YouTube
@@ -89,7 +94,7 @@ app.get('/search', async (q, r) => {
     }
   } catch (e) { console.error('rt', e.message); }
 
-  r.json({ results });
+  r.json({ results, debug: process.env.NODE_ENV !== 'production' ? debug : undefined });
 });
 
 app.get('/tmdb/seasons', async (q, r) => {
