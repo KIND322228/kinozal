@@ -74,33 +74,43 @@ app.get('/search', async (q, r) => {
     } catch (e) { console.error('yt', e.message); }
   }
 
-  // Rutube
+  // Rutube — пробуем несколько вариантов
   try {
-    const url = 'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query) + '&page=1&format=json';
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Accept': 'application/json'
-      }
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const items = data.results || data.video || [];
-      items.slice(0, 6).forEach((item) => {
-        if (!item.id && !item.video_id) return;
-        results.push({
-          source: 'rutube',
-          id: item.id || item.video_id,
-          title: item.title || item.name || 'Видео',
-          year: '',
-          type: 'video',
-          poster: item.thumbnail_url || item.preview_url || '',
-          overview: (item.author && item.author.name) || item.author_name || ''
-        });
+    const urls = [
+      'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query) + '&page=1',
+      'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query)
+    ];
+    for (const url of urls) {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'application/json, text/plain, */*',
+          'Referer': 'https://rutube.ru/'
+        }
       });
-      debug.rtCount = items.length;
-    } else {
-      debug.rtErr = 'status ' + res.status;
+      if (res.ok) {
+        const data = await res.json();
+        const items = data.results || data.video || data || [];
+        if (Array.isArray(items) && items.length) {
+          items.slice(0, 5).forEach((item) => {
+            const vid = item.id || item.video_id || item.pk;
+            if (!vid) return;
+            results.push({
+              source: 'rutube',
+              id: String(vid),
+              title: item.title || item.name || 'Видео',
+              year: '',
+              type: 'video',
+              poster: item.thumbnail_url || item.preview_url || '',
+              overview: (item.author && (item.author.name || item.author)) || ''
+            });
+          });
+          debug.rtCount = items.length;
+          break;
+        }
+      } else {
+        debug.rtErr = 'status ' + res.status;
+      }
     }
   } catch (e) { debug.rtErr = e.message; console.error('rt', e.message); }
 
