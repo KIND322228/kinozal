@@ -13,7 +13,10 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.static('public'));
-app.get('/health', (q, r) => r.send('ok'));
+app.get('/health', (q, r) => {
+  r.set('Cache-Control', 'no-store');
+  r.json({ ok: true, uptime: process.uptime(), rooms: rooms.size, ts: Date.now() });
+});
 
 let botName = '';
 const ICE = [
@@ -129,7 +132,12 @@ function save() {
 
 // ---------- Комнаты ----------
 const rooms = new Map();
-const validUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u) && u.length < 2000;
+const validUrl = (u) => {
+  if (typeof u !== 'string') return false;
+  const s = u.trim();
+  if (s.length < 8 || s.length > 2000) return false;
+  return /^https?:\/\//i.test(s);
+};
 const curPos = (r) => r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0);
 const uniq = (r) => new Set([...r.members.values()].map((u) => u.id));
 const readyInfo = (r) => ({ ids: [...r.ready], need: uniq(r).size });
@@ -163,6 +171,12 @@ function persistHome(r) {
   store.home = { url: r.url, pos: curPos(r) };
   save();
 }
+
+// Автосохранение позиции «Нашего кинозала» каждые 30 секунд, пока кто-то внутри
+setInterval(() => {
+  const r = rooms.get('home');
+  if (r && r.members.size > 0) persistHome(r);
+}, 30000);
 
 const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: r.pos, at: r.at, v: r.v });
 const members = (r) => [...r.members.values()];
@@ -288,7 +302,10 @@ io.on('connection', (s) => {
 
   s.on('wl:get', (cb) => typeof cb === 'function' && cb(store.watch));
   s.on('wl:add', (m) => {
-    if (!m || !validUrl(m.url) || store.watch.length >= 200) return;
+    if (!m || !validUrl(m.url) || store.watch.length >= 200) {
+      console.log('wl:add rejected', m && m.url);
+      return;
+    }
     const title = String(m.title || '').trim().slice(0, 100) || m.url.slice(0, 60);
     store.watch.push({
       id: crypto.randomBytes(4).toString('hex'),
@@ -391,6 +408,21 @@ io.on('connection', (s) => {
     r.v++;
     io.to(r.id).emit('state', stateOf(r));
     io.to(r.id).emit('chat', { uid: 0, name: 'Система', text: '🔄 Принудительная синхронизация' });
+  });
+
+  s.on('leave', () => {
+    const r = rooms.get(s.roomId);
+    if (!r) return;
+    vleave();
+    r.members.delete(s.id);
+    r.ready.delete(s.user.id);
+    s.leave(r.id);
+    s.roomId = null;
+    io.to(r.id).emit('ready', readyInfo(r));
+    io.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
+    if (r.members.size === 0 && r.id !== 'home') {
+      r.timer = setTimeout(() => rooms.delete(r.id), 30 * 60 * 1000);
+    }
   });
 
   s.on('disconnect', () => {
