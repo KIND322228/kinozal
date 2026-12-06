@@ -1062,9 +1062,14 @@ async function doSearch() {
   try {
     const res = await fetch('/search?q=' + encodeURIComponent(q));
     const data = await res.json();
-    renderSearch(data.results || []);
+    if (data.debug) console.log('search debug', data.debug);
+    if (!data.results || !data.results.length) {
+      $('searchResults').innerHTML = '<p>Ничего не найдено. Проверь ключи TMDB_KEY / YOUTUBE_KEY на Render и логи.</p>';
+    } else {
+      renderSearch(data.results);
+    }
   } catch (e) {
-    $('searchResults').innerHTML = '<p>Ошибка поиска</p>';
+    $('searchResults').innerHTML = '<p>Ошибка связи с сервером</p>';
   }
 }
 function renderSearch(items) {
