@@ -122,28 +122,29 @@ button.danger {
 #info { font-weight: 600; }
 #net { font-size: 13px; font-weight: 500; }
 #controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
-  gap: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   padding: 6px 8px;
   background: var(--bg);
   flex-shrink: 0;
-  flex-grow: 0;
 }
 #controls button {
-  padding: 9px 4px;
-  font-size: 12px;
-  border-radius: 12px;
+  padding: 6px 8px;
+  font-size: 11px;
+  border-radius: 10px;
+  flex: 0 0 auto;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-height: 0;
 }
-#controls button.danger { grid-column: 1 / -1; padding: 10px; }
+#controls button.danger {
+  flex: 1 1 100%;
+  padding: 8px;
+  margin-top: 2px;
+}
 #chat {
   flex: 1 1 auto; overflow-y: auto; padding: 8px 10px 4px;
   font-size: 14px; display: flex; flex-direction: column; gap: 5px;
-  min-height: 100px;
+  min-height: 120px;
 }
 #chat p {
   margin: 0; max-width: 82%; padding: 10px 14px;
@@ -168,9 +169,9 @@ button.danger {
   background: var(--bg); flex-shrink: 0;
 }
 #react button {
-  background: var(--bg2); padding: 3px 6px; font-size: 15px;
-  border-radius: 9px; border: 1px solid rgba(255,255,255,.05);
-  box-shadow: none; min-width: 32px; min-height: 32px;
+  background: var(--bg2); padding: 2px 5px; font-size: 14px;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,.05);
+  box-shadow: none; min-width: 28px; min-height: 28px;
 }
 #send {
   display: flex; gap: 8px; padding: 10px 14px;
@@ -188,14 +189,15 @@ button.danger {
 /* Landscape */
 @media (orientation: landscape) and (max-height: 540px) {
   #room { flex-direction: row; }
-  #left { aspect-ratio: auto; height: 100%; flex: 1.4; width: auto; border-radius: 0; }
-  #side { flex: 1; width: auto; min-width: 280px; max-width: 42%; display: flex; flex-direction: column; }
-  #controls { grid-template-columns: repeat(3, 1fr); padding: 6px; }
-  #controls button { padding: 7px 4px; font-size: 11px; }
-  #controls button.danger { grid-column: 1 / -1; }
-  #chat { min-height: 60px; flex: 1 1 auto; }
-  #react { padding: 4px 6px; }
-  #send { padding: 6px 8px; }
+  #left { aspect-ratio: auto; height: 100%; flex: 1.6; width: auto; border-radius: 0; }
+  #side { flex: 1; width: auto; min-width: 240px; max-width: 38%; display: flex; flex-direction: column; }
+  #controls { padding: 4px 6px; gap: 3px; }
+  #controls button { padding: 5px 6px; font-size: 10px; }
+  #chat { min-height: 80px; flex: 1 1 auto; font-size: 13px; }
+  #react { padding: 3px 4px; }
+  #react button { padding: 2px 5px; font-size: 14px; }
+  #send { padding: 4px 6px; }
+  #topbar { padding: 4px 8px; font-size: 12px; }
 }
 
 /* Fullscreen */
