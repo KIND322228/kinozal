@@ -1191,9 +1191,9 @@ function playSearch(it, season, episode) {
   if (it.source === 'tmdb') {
     // Несколько вариантов embed, apiplayer часто блокируется
     if (it.type === 'tv' && season && episode) {
-      url = 'https://autoembed.me/tv/tmdb/' + it.id + '-' + season + '-' + episode;
+      url = 'https://vidsrc.to/embed/tv/' + it.id + '/' + season + '/' + episode;
     } else {
-      url = 'https://autoembed.me/movie/tmdb/' + it.id;
+      url = 'https://vidsrc.to/embed/movie/' + it.id;
     }
   } else if (it.source === 'youtube') {
     url = 'https://www.youtube.com/watch?v=' + it.id;
