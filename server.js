@@ -13,6 +13,100 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.static('public'));
+
+// ---------- Поиск ----------
+const TMDB_KEY = process.env.TMDB_KEY || '';
+const YT_KEY = process.env.YOUTUBE_KEY || '';
+
+app.get('/search', async (q, r) => {
+  const query = (q.query.q || '').trim();
+  const type = q.query.type || 'multi'; // movie, tv, multi
+  if (!query || query.length < 2) return r.json({ results: [] });
+
+  const results = [];
+
+  // TMDB
+  if (TMDB_KEY) {
+    try {
+      const url = 'https://api.themoviedb.org/3/search/' + (type === 'multi' ? 'multi' : type) +
+        '?api_key=' + TMDB_KEY + '&query=' + encodeURIComponent(query) + '&language=ru-RU';
+      const res = await fetch(url);
+      const data = await res.json();
+      (data.results || []).slice(0, 8).forEach((item) => {
+        if (item.media_type === 'person') return;
+        const isTv = item.media_type === 'tv' || type === 'tv';
+        results.push({
+          source: 'tmdb',
+          id: item.id,
+          title: item.title || item.name,
+          year: (item.release_date || item.first_air_date || '').slice(0, 4),
+          type: isTv ? 'tv' : 'movie',
+          poster: item.poster_path ? 'https://image.tmdb.org/t/p/w200' + item.poster_path : '',
+          overview: (item.overview || '').slice(0, 120)
+        });
+      });
+    } catch (e) { console.error('tmdb', e.message); }
+  }
+
+  // YouTube
+  if (YT_KEY) {
+    try {
+      const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&q=' +
+        encodeURIComponent(query) + '&key=' + YT_KEY;
+      const res = await fetch(url);
+      const data = await res.json();
+      (data.items || []).forEach((item) => {
+        results.push({
+          source: 'youtube',
+          id: item.id.videoId,
+          title: item.snippet.title,
+          year: (item.snippet.publishedAt || '').slice(0, 4),
+          type: 'video',
+          poster: item.snippet.thumbnails?.medium?.url || '',
+          overview: item.snippet.channelTitle
+        });
+      });
+    } catch (e) { console.error('yt', e.message); }
+  }
+
+  // Rutube (простой поиск)
+  try {
+    const url = 'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query) + '&page=1';
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (res.ok) {
+      const data = await res.json();
+      (data.results || []).slice(0, 5).forEach((item) => {
+        results.push({
+          source: 'rutube',
+          id: item.id,
+          title: item.title,
+          year: '',
+          type: 'video',
+          poster: item.thumbnail_url || '',
+          overview: item.author?.name || ''
+        });
+      });
+    }
+  } catch (e) { console.error('rt', e.message); }
+
+  r.json({ results });
+});
+
+app.get('/tmdb/seasons', async (q, r) => {
+  const id = q.query.id;
+  if (!TMDB_KEY || !id) return r.json({ seasons: [] });
+  try {
+    const res = await fetch('https://api.themoviedb.org/3/tv/' + id + '?api_key=' + TMDB_KEY + '&language=ru-RU');
+    const data = await res.json();
+    const seasons = (data.seasons || [])
+      .filter((s) => s.season_number > 0)
+      .map((s) => ({ number: s.season_number, name: s.name, episodes: s.episode_count }));
+    r.json({ seasons, name: data.name });
+  } catch (e) {
+    r.json({ seasons: [] });
+  }
+});
+
 app.get('/health', (q, r) => {
   r.set('Cache-Control', 'no-store');
   r.json({ ok: true, uptime: process.uptime(), rooms: rooms.size, ts: Date.now() });
