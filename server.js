@@ -94,7 +94,7 @@ const sbHead = String(SUPABASE_KEY || '').startsWith('sb_')
   ? { apikey: SUPABASE_KEY }
   : { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
 
-let store = { watch: [], home: { url: '', pos: 0 } };
+let store = { watch: [], home: { url: '', pos: 0 }, bookmarks: {} };
 
 async function loadStore() {
   if (!sbOn) {
@@ -342,6 +342,55 @@ io.on('connection', (s) => {
 
   s.on('react', (e) => {
     if (s.roomId && REACTIONS.includes(e)) io.to(s.roomId).emit('react', e);
+  });
+
+  // Закладки моментов
+  s.on('bm:add', (m) => {
+    const r = rooms.get(s.roomId);
+    if (!r || !m) return;
+    const t = Math.max(0, Number(m.t) || 0);
+    const note = String(m.note || '').trim().slice(0, 80) || 'Момент';
+    if (!store.bookmarks[r.id]) store.bookmarks[r.id] = [];
+    const list = store.bookmarks[r.id];
+    list.push({ id: crypto.randomBytes(3).toString('hex'), t, note, by: s.user.name, at: Date.now() });
+    if (list.length > 30) list.shift();
+    save();
+    io.to(r.id).emit('bm', list);
+  });
+  s.on('bm:get', (cb) => {
+    const r = rooms.get(s.roomId);
+    if (r && typeof cb === 'function') cb(store.bookmarks[r.id] || []);
+  });
+  s.on('bm:del', (id) => {
+    const r = rooms.get(s.roomId);
+    if (!r) return;
+    const list = store.bookmarks[r.id] || [];
+    store.bookmarks[r.id] = list.filter((x) => x.id !== id);
+    save();
+    io.to(r.id).emit('bm', store.bookmarks[r.id]);
+  });
+  s.on('bm:jump', (id) => {
+    const r = rooms.get(s.roomId);
+    if (!r) return;
+    const b = (store.bookmarks[r.id] || []).find((x) => x.id === id);
+    if (!b) return;
+    if (r.host !== s.user.id && !r.everyone) return;
+    r.pos = b.t;
+    r.at = Date.now();
+    r.v++;
+    persistHome(r);
+    io.to(r.id).emit('state', stateOf(r));
+  });
+
+  // Принудительная синхронизация
+  s.on('forceSync', () => {
+    const r = rooms.get(s.roomId);
+    if (!r || (r.host !== s.user.id && !r.everyone)) return;
+    r.pos = curPos(r);
+    r.at = Date.now();
+    r.v++;
+    io.to(r.id).emit('state', stateOf(r));
+    io.to(r.id).emit('chat', { uid: 0, name: 'Система', text: '🔄 Принудительная синхронизация' });
   });
 
   s.on('disconnect', () => {
