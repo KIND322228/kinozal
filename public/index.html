@@ -9,77 +9,374 @@
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:var(--tg-theme-bg-color,#111);color:var(--tg-theme-text-color,#fff);height:100vh;height:100dvh;display:flex;flex-direction:column}
-.hide{display:none!important}
-#home{padding:20px;display:flex;flex-direction:column;gap:12px}
-h1{margin:0 0 4px}
-input,button{font-size:16px;padding:12px;border-radius:10px;border:1px solid #444;background:#222;color:#fff}
-button{background:var(--tg-theme-button-color,#2ea6ff);border:0;color:var(--tg-theme-button-text-color,#fff)}
-button.sec{background:#2a2a2a}
-#err{color:#ff6b6b;min-height:20px}
-#room{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
-#left{position:relative;aspect-ratio:16/9;background:#000;width:100%}
-#player{width:100%;height:100%;background:#000}
-#player video,#player iframe{width:100%;height:100%}
-#side{flex:1;display:flex;flex-direction:column;min-height:0}
-#tap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);font-size:18px;z-index:5}
-#nv{display:flex;gap:8px;padding:0 8px 8px}
-#nv input{flex:1}
-#bar{display:flex;gap:8px;padding:8px;align-items:center;flex-wrap:wrap}
-#bar span{flex:1;font-size:14px;opacity:.8}
-#bar #net{flex:none;opacity:1;font-size:13px;white-space:nowrap}
-#bar button{padding:8px 12px;font-size:14px}
-#chat{flex:1;overflow-y:auto;padding:8px 12px;font-size:15px}
-#chat p{margin:4px 0;word-break:break-word}
-#chat b{opacity:.7}
-#vstat{padding:0 12px;font-size:13px;opacity:.85;min-height:0}
-#react{display:flex;gap:6px;padding:4px 8px;flex-wrap:wrap}
-#react button{background:#2a2a2a;padding:6px 10px;font-size:20px}
-#react #micBtn,#react #muteBtn{font-size:14px}
-#send{display:flex;gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
-#send input{flex:1}
-.fly{position:fixed;z-index:50;bottom:90px;font-size:34px;animation:fly 2s ease-out forwards;pointer-events:none}
-@keyframes fly{to{transform:translateY(-260px);opacity:0}}
-@media (orientation:landscape) and (max-height:520px){
-  #room{flex-direction:row}
-  #left{aspect-ratio:auto;height:100%;flex:1;width:auto}
-  #side{flex:none;width:38%}
+:root {
+  --bg: var(--tg-theme-bg-color, #0c0c0f);
+  --bg2: var(--tg-theme-secondary-bg-color, #16161a);
+  --bg3: #1e1e24;
+  --text: var(--tg-theme-text-color, #f5f5f7);
+  --hint: var(--tg-theme-hint-color, #8a8a93);
+  --accent: #6d8cff;
+  --accent2: #a78bfa;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 8px 32px rgba(0,0,0,.35);
+  --shadow-sm: 0 2px 12px rgba(0,0,0,.2);
 }
-body.fs #left{position:fixed;inset:0;z-index:20;aspect-ratio:auto;width:auto;height:auto;flex:none}
-body.fs #side{display:none}
-body.fs.chat #side{display:flex;position:fixed;z-index:30;right:0;bottom:0;width:min(100%,380px);height:60%;background:rgba(0,0,0,.85)}
-@media (orientation:landscape){body.fs.chat #side{top:0;height:auto;width:42%}}
-#fsCtl{display:none;position:fixed;z-index:40;top:calc(8px + env(safe-area-inset-top));right:8px;gap:8px}
-body.fs #fsCtl{display:flex}
-#fsCtl button{background:rgba(0,0,0,.55);padding:8px 12px}
-#float{display:none;position:fixed;z-index:35;left:10px;bottom:24px;max-width:60%;pointer-events:none}
-body.fs:not(.chat) #float{display:block}
-#float p{background:rgba(0,0,0,.6);color:#fff;margin:3px 0;padding:4px 8px;border-radius:8px;font-size:14px;animation:fade 6s forwards}
-@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
-#offline{position:fixed;z-index:60;top:0;left:0;right:0;padding:6px;text-align:center;font-size:14px;background:#c0392b;color:#fff;padding-top:calc(6px + env(safe-area-inset-top))}
-#home .row{display:flex;gap:8px}#home .row button{flex:1}
-.ph{display:flex;align-items:center;justify-content:center;height:100%;padding:16px;text-align:center;opacity:.8}
-#wl{position:fixed;inset:0;z-index:80;overflow-y:auto;padding:14px;padding-top:calc(14px + env(safe-area-inset-top));background:var(--tg-theme-bg-color,#111)}
-#wlHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:18px}
-#wlAdd{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
-#wlMsg{color:#ff9f43;min-height:18px;font-size:14px}
-#wlPick{background:#2a2a2a;border-radius:12px;padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
-.wi{background:#1c1c1c;border-radius:12px;padding:10px;margin:8px 0}
-.wi.done .wt{opacity:.5;text-decoration:line-through}
-.wt{word-break:break-word;margin-bottom:6px}.wt small{opacity:.6}
-.wr{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.wr button{padding:6px 10px;font-size:15px}
-#count{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;font-size:28vw;font-weight:700;color:#fff;background:rgba(0,0,0,.6);pointer-events:none}
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh; height: 100dvh;
+  display: flex; flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+.hide { display: none !important; }
+
+/* ===== HOME ===== */
+#home {
+  padding: 32px 20px 40px;
+  display: flex; flex-direction: column; gap: 14px;
+  max-width: 440px; margin: 0 auto; width: 100%;
+  overflow-y: auto;
+}
+#home h1 {
+  margin: 0;
+  font-size: 36px; font-weight: 800; letter-spacing: -1px;
+  background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.subtitle {
+  margin: -8px 0 12px;
+  font-size: 15px; color: var(--hint); text-align: center;
+}
+input, button {
+  font-size: 16px; padding: 15px 18px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255,255,255,.07);
+  background: var(--bg2);
+  color: var(--text);
+  transition: transform .15s cubic-bezier(.34,1.56,.64,1), background .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(109,140,255,.18);
+}
+button {
+  background: linear-gradient(135deg, var(--accent), #5a7cff);
+  border: none;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+button:active { transform: scale(.975); }
+button.sec {
+  background: var(--bg2);
+  color: var(--text);
+  box-shadow: none;
+  border: 1px solid rgba(255,255,255,.06);
+}
+button.danger {
+  background: linear-gradient(135deg, #3d1f1f, #2a1515);
+  color: #ff7a7a;
+}
+#err { color: #ff6b6b; min-height: 22px; font-size: 14px; text-align: center; }
+.divider {
+  text-align: center; font-size: 13px; color: var(--hint);
+  margin: 6px 0; position: relative;
+}
+.divider::before, .divider::after {
+  content: ""; position: absolute; top: 50%; width: 26%; height: 1px;
+  background: rgba(255,255,255,.1);
+}
+.divider::before { left: 0; }
+.divider::after { right: 0; }
+
+/* ===== ROOM ===== */
+#room { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#left {
+  position: relative; aspect-ratio: 16/9;
+  background: #000; width: 100%;
+  border-radius: 0 0 24px 24px; overflow: hidden;
+  box-shadow: var(--shadow);
+}
+#player { width: 100%; height: 100%; background: #000; }
+#player video, #player iframe { width: 100%; height: 100%; }
+#side { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+#tap {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.72); backdrop-filter: blur(6px);
+  font-size: 18px; font-weight: 500; z-index: 5;
+  letter-spacing: .3px;
+}
+#topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; background: var(--bg2);
+  font-size: 14px; border-bottom: 1px solid rgba(255,255,255,.04);
+}
+#info { font-weight: 600; }
+#net { font-size: 13px; font-weight: 500; }
+#controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--bg);
+}
+#controls button {
+  padding: 13px 6px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#controls button.danger { grid-column: span 3; }
+#chat {
+  flex: 1; overflow-y: auto; padding: 14px 16px 8px;
+  font-size: 15px; display: flex; flex-direction: column; gap: 8px;
+}
+#chat p {
+  margin: 0; max-width: 82%; padding: 10px 14px;
+  border-radius: 18px; line-height: 1.4; word-break: break-word;
+  animation: msgIn .3s cubic-bezier(.22,.68,0,1.2);
+}
+#chat p.me {
+  align-self: flex-end;
+  background: linear-gradient(135deg, var(--accent), #5a7cff);
+  color: #fff; border-bottom-right-radius: 6px;
+}
+#chat p.other {
+  align-self: flex-start;
+  background: var(--bg3);
+  border-bottom-left-radius: 6px;
+}
+#chat b { font-weight: 600; opacity: .85; display: block; font-size: 13px; margin-bottom: 2px; }
+@keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+#vstat { padding: 4px 16px; font-size: 13px; color: var(--hint); }
+#react {
+  display: flex; gap: 6px; padding: 8px 14px; flex-wrap: wrap;
+  background: var(--bg);
+}
+#react button {
+  background: var(--bg2); padding: 9px 13px; font-size: 22px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,.05);
+  box-shadow: none;
+}
+#send {
+  display: flex; gap: 8px; padding: 10px 14px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg2);
+}
+#send input { flex: 1; border-radius: 20px; }
+.fly {
+  position: fixed; z-index: 50; bottom: 110px;
+  font-size: 40px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards;
+  pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4));
+}
+@keyframes fly { 0% { opacity: 1; transform: translateY(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-280px) scale(1.15); } }
+
+/* Landscape */
+@media (orientation: landscape) and (max-height: 540px) {
+  #room { flex-direction: row; }
+  #left { aspect-ratio: auto; height: 100%; flex: 1; width: auto; border-radius: 0; }
+  #side { flex: none; width: 36%; }
+  #controls { grid-template-columns: repeat(2, 1fr); }
+  #controls button.danger { grid-column: span 2; }
+}
+
+/* Fullscreen */
+body.fs #left { position: fixed; inset: 0; z-index: 20; aspect-ratio: auto; width: auto; height: auto; border-radius: 0; }
+body.fs #side { display: none; }
+body.fs.chat #side {
+  display: flex; position: fixed; z-index: 30;
+  right: 0; bottom: 0; width: min(100%, 400px); height: 64%;
+  background: rgba(12,12,15,.94); backdrop-filter: blur(16px);
+  border-radius: 24px 0 0 0;
+}
+@media (orientation: landscape) { body.fs.chat #side { top: 0; height: auto; width: 40%; border-radius: 0; } }
+#fsCtl { display: none; position: fixed; z-index: 40; top: calc(14px + env(safe-area-inset-top)); right: 14px; gap: 8px; }
+body.fs #fsCtl { display: flex; }
+#fsCtl button {
+  background: rgba(0,0,0,.55); backdrop-filter: blur(10px);
+  padding: 11px 16px; border-radius: 16px; font-size: 16px;
+}
+#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: 32px; max-width: 64%; pointer-events: none; }
+body.fs:not(.chat) #float { display: block; }
+#float p {
+  background: rgba(0,0,0,.7); backdrop-filter: blur(10px);
+  color: #fff; margin: 5px 0; padding: 8px 14px;
+  border-radius: 14px; font-size: 14px; animation: fade 6.5s forwards;
+}
+@keyframes fade { 0%,70% { opacity: 1; } 100% { opacity: 0; } }
+
+#offline {
+  position: fixed; z-index: 60; top: 0; left: 0; right: 0;
+  padding: 10px; text-align: center; font-size: 14px; font-weight: 500;
+  background: #e74c3c; color: #fff;
+  padding-top: calc(10px + env(safe-area-inset-top));
+}
+.ph {
+  display: flex; align-items: center; justify-content: center;
+  height: 100%; padding: 24px; text-align: center;
+  opacity: .7; font-size: 15px; line-height: 1.5;
+}
+
+/* Watchlist & Bookmarks */
+#wl, #bmPanel {
+  position: fixed; inset: 0; z-index: 80; overflow-y: auto;
+  padding: 18px; padding-top: calc(18px + env(safe-area-inset-top));
+  background: var(--bg);
+}
+#wlHead, #bmPanel > div:first-child {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 18px; font-size: 22px; font-weight: 700;
+}
+#wlAdd { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+#wlMsg { color: #ff9f43; min-height: 20px; font-size: 14px; }
+#wlPick {
+  background: var(--bg2); border-radius: var(--radius);
+  padding: 18px; margin: 14px 0; display: flex; flex-direction: column; gap: 12px;
+  border: 1px solid rgba(255,255,255,.05);
+}
+.wi {
+  background: var(--bg2); border-radius: var(--radius);
+  padding: 16px; margin: 10px 0;
+  border: 1px solid rgba(255,255,255,.04);
+  transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s ease;
+}
+.wi:active { transform: scale(.98); }
+.wi.done .wt { opacity: .45; text-decoration: line-through; }
+.wt { word-break: break-word; margin-bottom: 10px; font-weight: 600; font-size: 16px; }
+.wt small { opacity: .5; font-weight: 400; font-size: 13px; }
+.wr { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.wr button { padding: 8px 12px; font-size: 14px; border-radius: 11px; }
+
+#count {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32vw; font-weight: 800; color: #fff;
+  background: rgba(0,0,0,.68); backdrop-filter: blur(8px);
+  pointer-events: none; letter-spacing: -4px;
+  text-shadow: 0 4px 30px rgba(0,0,0,.5);
+}
+
+@media (max-width: 380px) {
+  #controls { grid-template-columns: repeat(2, 1fr); }
+  #controls button.danger { grid-column: span 2; }
+  #home h1 { font-size: 32px; }
+}
+
+
+/* Performance hints for frequent animations */
+.fly, #count, .wi, #chat p, button {
+  will-change: transform, opacity;
+}
+#chat p {
+  will-change: transform, opacity;
+}
+/* ===== Micro-animations ===== */
+button {
+  transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s, background .15s;
+}
+button:active {
+  transform: scale(.96);
+}
+#controls button, #home button, .wr button {
+  animation: btnIn .38s cubic-bezier(.22,.68,0,1.2) both;
+}
+#controls button:nth-child(1) { animation-delay: .02s; }
+#controls button:nth-child(2) { animation-delay: .04s; }
+#controls button:nth-child(3) { animation-delay: .06s; }
+#controls button:nth-child(4) { animation-delay: .08s; }
+#controls button:nth-child(5) { animation-delay: .1s; }
+#controls button:nth-child(6) { animation-delay: .12s; }
+#controls button:nth-child(7) { animation-delay: .14s; }
+#controls button:nth-child(8) { animation-delay: .16s; }
+#controls button:nth-child(9) { animation-delay: .18s; }
+@keyframes btnIn {
+  from { opacity: 0; transform: translateY(8px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
+#wl, #bmPanel {
+  animation: panelIn .32s cubic-bezier(.22,.68,0,1.2);
+}
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+.wi {
+  animation: cardIn .34s cubic-bezier(.22,.68,0,1.2) both;
+}
+.wi:nth-child(1) { animation-delay: .02s; }
+.wi:nth-child(2) { animation-delay: .04s; }
+.wi:nth-child(3) { animation-delay: .06s; }
+.wi:nth-child(4) { animation-delay: .08s; }
+.wi:nth-child(5) { animation-delay: .1s; }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(12px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+#nv:not(.hide) {
+  animation: slideDown .25s cubic-bezier(.25,.8,.25,1);
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: none; }
+}
+
+#count {
+  animation: countPulse .45s cubic-bezier(.22,.68,0,1.2);
+}
+@keyframes countPulse {
+  0% { transform: scale(.8); opacity: .5; }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+#net {
+  transition: color .4s ease, opacity .4s ease;
+}
+#tap:not(.hide) {
+  animation: fadeIn .28s cubic-bezier(.25,.8,.25,1);
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#home h1 {
+  animation: titleIn .55s cubic-bezier(.22,.68,0,1.2);
+}
+@keyframes titleIn {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+#sendBtn:active {
+  transform: scale(.9);
+}
 </style>
 </head>
 <body>
 <div id="home">
   <h1>🎬 Кинозал</h1>
+  <p class="subtitle">Смотрите вместе в реальном времени</p>
   <button id="homeBtn">🏠 Наш кинозал</button>
   <button id="wlOpen" class="sec">📋 Посмотрим вместе</button>
-  <input id="url" placeholder="Ссылка на YouTube, Rutube или mp4/m3u8">
+  <div class="divider">или создать комнату</div>
+  <input id="url" placeholder="Ссылка на YouTube, Rutube, VK или mp4">
   <button id="create">Создать комнату</button>
+  <div class="divider">или войти по коду</div>
   <input id="code" placeholder="Код комнаты">
-  <button id="joinBtn" class="sec">Войти по коду</button>
+  <button id="joinBtn" class="sec">Войти</button>
   <div id="err"></div>
 </div>
 
@@ -89,24 +386,26 @@ body.fs:not(.chat) #float{display:block}
     <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
   </div>
   <div id="side">
-    <div id="bar">
-      <span id="info"></span>
-      <span id="net"></span>
-      <button id="mode" class="sec hide"></button>
-      <button id="newv" class="sec">Видео</button>
-      <button id="ready" class="sec">Готов?</button>
-      <button id="wlBtn" class="sec">📋</button>
-      <button id="fsBtn" class="sec">⛶</button>
-      <button id="invite">Позвать</button>
-      <button id="leave" class="sec">Выйти</button>
-      <button id="force" class="sec" title="Принудительная синхронизация">🔄</button>
-      <button id="bmBtn" class="sec" title="Закладки">★</button>
+    <div id="topbar">
+      <div id="info"></div>
+      <div id="net"></div>
     </div>
-    <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка"><button id="nvb">OK</button></div>
+    <div id="controls">
+      <button id="mode" class="sec hide"></button>
+      <button id="newv" class="sec">🎬 Видео</button>
+      <button id="ready" class="sec">✅ Готов?</button>
+      <button id="wlBtn" class="sec">📋 Список</button>
+      <button id="bmBtn" class="sec">★ Закладки</button>
+      <button id="force" class="sec">🔄 Синхр.</button>
+      <button id="fsBtn" class="sec">⛶ Экран</button>
+      <button id="invite">👥 Позвать</button>
+      <button id="leave" class="sec danger">Выйти</button>
+    </div>
+    <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка на видео"><button id="nvb">Загрузить</button></div>
     <div id="chat"></div>
     <div id="react"></div>
     <div id="vstat"></div>
-    <div id="send"><input id="msg" placeholder="Сообщение"><button id="sendBtn">➤</button></div>
+    <div id="send"><input id="msg" placeholder="Написать сообщение…"><button id="sendBtn">➤</button></div>
   </div>
 </div>
 
@@ -157,6 +456,14 @@ const me = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.use
 const sNow = () => Date.now() + off;
 const expected = () => st.pos + (st.playing ? (sNow() - st.at) / 1000 : 0);
 const can = () => room && (room.host === me || room.everyone);
+
+function normalizeUrl(raw) {
+  let u = (raw || '').trim();
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try { new URL(u); return u; } catch (e) { return ''; }
+}
+
 const showMsg = (msg) => { $('err').textContent = msg; try { tg.showAlert && tg.showAlert(msg); } catch(e) {} };
 
 fetch('/config').then((r) => r.json()).then((c) => (cfg = c)).catch(() => {});
@@ -247,8 +554,10 @@ function join(id) {
 }
 $('create').onclick = () => {
   if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
-  sock.emit('create', $('url').value.trim(), (r) => {
-    if (!r.ok) { showMsg('Нужна ссылка, начинающаяся с http'); return; }
+  const u = normalizeUrl($('url').value);
+  if (!u) { showMsg('Введите ссылку на видео'); return; }
+  sock.emit('create', u, (r) => {
+    if (!r.ok) { showMsg('Не удалось создать комнату'); return; }
     enter(r.room);
   });
 };
@@ -304,11 +613,11 @@ async function setup(url) {
   curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
   $('player').innerHTML = ''; $('tap').classList.add('hide');
   if (!url) { $('player').innerHTML = '<div class="ph">Видео пока не выбрано. Откройте список 📋 или нажмите «Видео».</div>'; return; }
-  const rid = rtId(url), id = ytId(url), vid = vkId(url), kpid = kpId(url), p0 = Math.floor(expected());
-  if (vid) {
+  const rid = rtId(url), id = ytId(url), vk = vkId(url), kpid = kpId(url), p0 = Math.floor(expected());
+  if (vk) {
     kind = 'v';
     const iframe = document.createElement('iframe');
-    iframe.src = 'https://vk.com/video_ext.php?oid=' + vid.split('_')[0] + '&id=' + vid.split('_')[1] + '&hd=2';
+    iframe.src = 'https://vk.com/video_ext.php?oid=' + vk.split('_')[0] + '&id=' + vk.split('_')[1] + '&hd=2';
     iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     iframe.allowFullscreen = true;
     iframe.style.border = '0';
@@ -382,7 +691,7 @@ function apply(p, pl) {
   } else if (kind === 'rt' && rt) {
     if (Math.abs(rtTime - p) > 2) { rtCmd('player:setCurrentTime', { time: p }); rtTime = p; }
     rtCmd(pl ? 'player:play' : 'player:pause');
-  } else if (vid) {
+  } else if (vk) {
     if (Math.abs(vid.currentTime - p) > 1.5) vid.currentTime = p;
     pl ? vid.play().catch(() => { stuck = 9; $('tap').classList.remove('hide'); }) : vid.pause();
   }
@@ -423,14 +732,24 @@ $('newv').onclick = () => {
   $('nv').classList.toggle('hide');
 };
 $('nvb').onclick = () => {
-  const u = $('nvu').value.trim();
-  if (/^https?:\/\//.test(u)) { sock.emit('ctl', { a: 'load', url: u }); $('nvu').value = ''; $('nv').classList.add('hide'); }
+  const u = normalizeUrl($('nvu').value);
+  if (!u) { tg.showAlert('Введите нормальную ссылку'); return; }
+  sock.emit('ctl', { a: 'load', url: u });
+  $('nvu').value = '';
+  $('nv').classList.add('hide');
 };
 
 function addMsg(m) {
-  const p = document.createElement('p'), b = document.createElement('b');
-  b.textContent = m.name + ': '; p.appendChild(b); p.appendChild(document.createTextNode(m.text));
-  $('chat').appendChild(p); $('chat').scrollTop = 1e9;
+  const p = document.createElement('p');
+  p.className = (m.uid === me) ? 'me' : 'other';
+  if (m.uid !== me) {
+    const b = document.createElement('b');
+    b.textContent = m.name;
+    p.appendChild(b);
+  }
+  p.appendChild(document.createTextNode(m.text));
+  $('chat').appendChild(p);
+  $('chat').scrollTop = 1e9;
 }
 sock.on('chat', (m) => {
   addMsg(m);
@@ -578,10 +897,13 @@ function wlRender() {
   });
 }
 $('wlAddBtn').onclick = () => {
-  const u = $('wlUrl').value.trim(), t = $('wlTitle').value.trim();
-  if (!/^https?:\/\//.test(u)) { $('wlMsg').textContent = 'Нужна ссылка, начинающаяся с http'; return; }
-  $('wlMsg').textContent = ''; sock.emit('wl:add', { title: t, url: u });
+  const raw = $('wlUrl').value, t = $('wlTitle').value.trim();
+  const u = normalizeUrl(raw);
+  if (!u) { $('wlMsg').textContent = 'Введите нормальную ссылку (YouTube, Rutube, VK, mp4…)'; return; }
+  $('wlMsg').textContent = 'Добавляю…';
+  sock.emit('wl:add', { title: t, url: u });
   $('wlUrl').value = ''; $('wlTitle').value = '';
+  setTimeout(() => { if ($('wlMsg').textContent === 'Добавляю…') $('wlMsg').textContent = 'Добавлено ✓'; }, 400);
 };
 $('wlRand').onclick = () => {
   if (!wlData.some((x) => !x.watched)) { $('wlMsg').textContent = 'Все фильмы уже просмотрены 🎉'; return; }
@@ -630,12 +952,13 @@ $('invite').onclick = () => {
 $('leave').onclick = () => {
   if (!confirm('Выйти из комнаты?')) return;
   sock.emit('vleave');
-  if (room) sock.emit('join', ''); // leave
+  sock.emit('leave');
   room = null;
   $('room').classList.add('hide');
   $('home').classList.remove('hide');
   $('player').innerHTML = '';
   kind = '';
+  curUrl = '';
 };
 
 // ---------- Принудительная синхронизация ----------
