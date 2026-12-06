@@ -5,6 +5,8 @@ const { Server } = require('socket.io');
 const { Bot, InlineKeyboard, webhookCallback } = require('grammy');
 
 const { BOT_TOKEN, WEBAPP_URL, APP_LINK = '', PORT = 3000 } = process.env;
+const ALLOWED = (process.env.ALLOWED_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
+const isAllowed = (id) => !ALLOWED.length || ALLOWED.includes(String(id));
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
@@ -23,7 +25,9 @@ app.get('/config', (q, r) => r.json({ link: APP_LINK, bot: botName, ice: ICE }))
 if (BOT_TOKEN) {
   const bot = new Bot(BOT_TOKEN);
   bot.api.getMe().then((me) => (botName = me.username)).catch(console.error);
+  bot.command('id', (c) => c.reply('Ваш Telegram ID: ' + c.from.id));
   bot.command('start', (c) => {
+    if (!isAllowed(c.from.id)) return c.reply('🔒 Это личный кинозал.\nВаш Telegram ID: ' + c.from.id);
     // Приглашение вида t.me/бот?start=room_xxxx
     const m = /^room_(\w+)$/.exec(c.match || '');
     const url = WEBAPP_URL.replace(/\/$/, '') + (m ? '/?room=' + m[1] : '');
@@ -55,22 +59,78 @@ function checkInitData(init) {
 io.use((s, next) => {
   const u = checkInitData(s.handshake.auth.initData || '');
   if (!u) return next(new Error('auth'));
+  if (!isAllowed(u.id)) return next(new Error('forbidden'));
   s.user = { id: u.id, name: u.first_name || 'Гость' };
   next();
 });
 
+// ---------- Хранилище: список фильмов и «Наш кинозал» (Supabase, если заданы SUPABASE_URL и SUPABASE_KEY) ----------
+const { SUPABASE_URL, SUPABASE_KEY } = process.env;
+const sbOn = !!(SUPABASE_URL && SUPABASE_KEY);
+// Новые ключи (sb_secret_...) передаются только в apikey; старые JWT-ключи (service_role) ещё и в Authorization
+const sbHead = String(SUPABASE_KEY).startsWith('sb_') ? { apikey: SUPABASE_KEY } : { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+let store = { watch: [], home: { url: '', pos: 0 } };
+async function loadStore() {
+  if (!sbOn) return console.log('Supabase не настроен: список и «Наш кинозал» сбросятся при перезапуске');
+  try {
+    const r = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/kv?key=eq.state&select=value', { headers: sbHead });
+    const j = await r.json();
+    if (j[0] && j[0].value) store = { ...store, ...j[0].value };
+  } catch (e) { console.error('load store', e.message); }
+}
+let saveTimer = null;
+function save() {
+  if (!sbOn) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await fetch(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/kv?on_conflict=key', {
+        method: 'POST',
+        headers: { ...sbHead, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify({ key: 'state', value: store }),
+      });
+    } catch (e) { console.error('save store', e.message); }
+  }, 1500);
+}
+
 // ---------- Комнаты ----------
 const rooms = new Map();
 const validUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u) && u.length < 2000;
+const curPos = (r) => r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0);
+const uniq = (r) => new Set(members(r).map((u) => u.id));
+const readyInfo = (r) => ({ ids: [...r.ready], need: uniq(r).size });
+const newRoom = (id, o) => ({ id, url: '', host: 0, everyone: false, playing: false, pos: 0, at: Date.now(), v: 0, members: new Map(), chat: [], ready: new Set(), ...o });
+function getHome() {
+  let r = rooms.get('home');
+  if (!r) { r = newRoom('home', { url: store.home.url || '', pos: store.home.pos || 0, everyone: true }); rooms.set('home', r); }
+  return r;
+}
+function startCount(r) {
+  r.pos = curPos(r); r.playing = false; r.at = Date.now(); r.v++;
+  io.to(r.id).emit('state', stateOf(r));
+  io.to(r.id).emit('count', { at: Date.now() + 3500 });
+  r.ready = new Set();
+  io.to(r.id).emit('ready', readyInfo(r));
+  r.counting = setTimeout(() => {
+    r.counting = null; r.playing = true; r.at = Date.now(); r.v++;
+    io.to(r.id).emit('state', stateOf(r));
+  }, 3500);
+}
+function persistHome(r) {
+  if (r.id !== 'home') return;
+  store.home = { url: r.url, pos: curPos(r) }; save();
+}
 const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: r.pos, at: r.at, v: r.v });
 const members = (r) => [...r.members.values()];
 const full = (r) => ({
   id: r.id, host: r.host, everyone: r.everyone,
-  members: members(r), chat: r.chat, ...stateOf(r),
+  members: members(r), chat: r.chat, ready: readyInfo(r), ...stateOf(r),
 });
 const REACTIONS = ['😂', '😱', '❤️', '🔥', '👏', '😢'];
 
+const REACT_OK = 5;
 io.on('connection', (s) => {
+  s.join('all');
   const enter = (r, cb) => {
     clearTimeout(r.timer);
     s.join(r.id);
@@ -105,13 +165,15 @@ io.on('connection', (s) => {
   s.on('create', (url, cb) => {
     if (!validUrl(url)) return cb({ ok: false });
     const id = crypto.randomBytes(4).toString('hex');
-    const r = { id, url, host: s.user.id, everyone: false, playing: false, pos: 0, at: Date.now(), v: 0, members: new Map(), chat: [] };
+    const r = newRoom(id, { url, host: s.user.id });
     rooms.set(id, r);
     enter(r, cb);
   });
 
+  s.on('home', (cb) => enter(getHome(), cb));
+
   s.on('join', (id, cb) => {
-    const r = rooms.get(String(id));
+    const r = String(id) === 'home' ? getHome() : rooms.get(String(id));
     if (!r) return cb({ ok: false });
     enter(r, cb);
   });
@@ -126,7 +188,35 @@ io.on('connection', (s) => {
     else if (m.a === 'load' && validUrl(m.url)) { r.url = m.url; r.pos = 0; r.playing = false; r.at = Date.now(); }
     else return;
     r.v++;
+    persistHome(r);
     io.to(r.id).emit('state', stateOf(r));
+  });
+
+  // ----- «Готовы? 3-2-1» -----
+  s.on('ready', () => {
+    const r = rooms.get(s.roomId);
+    if (!r || r.counting) return;
+    if (r.ready.has(s.user.id)) r.ready.delete(s.user.id); else r.ready.add(s.user.id);
+    if (r.ready.size >= uniq(r).size) startCount(r);
+    else io.to(r.id).emit('ready', readyInfo(r));
+  });
+
+  // ----- Список «Посмотрим вместе» -----
+  const wlSend = () => { io.to('all').emit('wl', store.watch); save(); };
+  const wlFind = (id) => store.watch.find((x) => x.id === id);
+  s.on('wl:get', (cb) => typeof cb === 'function' && cb(store.watch));
+  s.on('wl:add', (m) => {
+    if (!m || !validUrl(m.url) || store.watch.length >= 200) return;
+    const title = String(m.title || '').trim().slice(0, 100) || m.url.slice(0, 60);
+    store.watch.push({ id: crypto.randomBytes(4).toString('hex'), title, url: m.url, by: s.user.name, watched: false, rate: {} });
+    wlSend();
+  });
+  s.on('wl:del', (id) => { store.watch = store.watch.filter((x) => x.id !== id); wlSend(); });
+  s.on('wl:watched', (m) => { const x = m && wlFind(m.id); if (x) { x.watched = !!m.v; wlSend(); } });
+  s.on('wl:rate', (m) => { const x = m && wlFind(m.id); const n = m && Number(m.n); if (x && n >= 1 && n <= REACT_OK) { x.rate[s.user.id] = n; wlSend(); } });
+  s.on('wl:pick', () => {
+    const c = store.watch.filter((x) => !x.watched);
+    if (c.length) io.to('all').emit('wl:picked', c[Math.floor(Math.random() * c.length)].id);
   });
 
   s.on('everyone', (v) => {
@@ -139,7 +229,7 @@ io.on('connection', (s) => {
   s.on('chat', (text) => {
     const r = rooms.get(s.roomId);
     if (!r || typeof text !== 'string' || !text.trim()) return;
-    const m = { name: s.user.name, text: text.slice(0, 300) };
+    const m = { uid: s.user.id, name: s.user.name, text: text.slice(0, 300) };
     r.chat.push(m);
     if (r.chat.length > 100) r.chat.shift();
     io.to(r.id).emit('chat', m);
@@ -154,7 +244,10 @@ io.on('connection', (s) => {
     const r = rooms.get(s.roomId);
     if (!r) return;
     r.members.delete(s.id);
+    r.ready.delete(s.user.id);
+    io.to(r.id).emit('ready', readyInfo(r));
     if (r.members.size === 0) {
+      if (r.id === 'home') return;
       r.timer = setTimeout(() => rooms.delete(r.id), 30 * 60 * 1000);
       return;
     }
@@ -163,5 +256,5 @@ io.on('connection', (s) => {
   });
 });
 
-server.listen(PORT, () => console.log('Кинозал запущен на порту ' + PORT));
-                         
+loadStore().finally(() => server.listen(PORT, () => console.log('Кинозал запущен на порту ' + PORT)));
+      
