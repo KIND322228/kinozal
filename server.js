@@ -74,25 +74,35 @@ app.get('/search', async (q, r) => {
     } catch (e) { console.error('yt', e.message); }
   }
 
-  // Rutube (простой поиск)
+  // Rutube
   try {
-    const url = 'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query) + '&page=1';
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const url = 'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query) + '&page=1&format=json';
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': 'application/json'
+      }
+    });
     if (res.ok) {
       const data = await res.json();
-      (data.results || []).slice(0, 5).forEach((item) => {
+      const items = data.results || data.video || [];
+      items.slice(0, 6).forEach((item) => {
+        if (!item.id && !item.video_id) return;
         results.push({
           source: 'rutube',
-          id: item.id,
-          title: item.title,
+          id: item.id || item.video_id,
+          title: item.title || item.name || 'Видео',
           year: '',
           type: 'video',
-          poster: item.thumbnail_url || '',
-          overview: item.author?.name || ''
+          poster: item.thumbnail_url || item.preview_url || '',
+          overview: (item.author && item.author.name) || item.author_name || ''
         });
       });
+      debug.rtCount = items.length;
+    } else {
+      debug.rtErr = 'status ' + res.status;
     }
-  } catch (e) { console.error('rt', e.message); }
+  } catch (e) { debug.rtErr = e.message; console.error('rt', e.message); }
 
   r.json({ results, debug: process.env.NODE_ENV !== 'production' ? debug : undefined });
 });
@@ -197,6 +207,7 @@ const sbHead = String(SUPABASE_KEY || '').startsWith('sb_')
   : { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
 
 let store = { watch: [], home: { url: '', pos: 0 }, bookmarks: {} };
+let storeLoaded = false;
 
 async function loadStore() {
   if (!sbOn) {
@@ -206,7 +217,14 @@ async function loadStore() {
   try {
     const r = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/kv?key=eq.state&select=value', { headers: sbHead });
     const j = await r.json();
-    if (j[0]?.value) store = { ...store, ...j[0].value };
+    if (j[0]?.value) {
+      store = { ...store, ...j[0].value };
+      storeLoaded = true;
+      console.log('Store loaded:', (store.watch || []).length, 'items,', Object.keys(store.bookmarks || {}).length, 'bookmark rooms');
+    } else {
+      storeLoaded = true;
+      console.log('Store empty or not found');
+    }
   } catch (e) {
     console.error('load store', e.message);
   }
@@ -214,7 +232,7 @@ async function loadStore() {
 
 let saveTimer = null;
 function save() {
-  if (!sbOn) return;
+  if (!sbOn || !storeLoaded) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
@@ -223,6 +241,7 @@ function save() {
         headers: { ...sbHead, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
         body: JSON.stringify({ key: 'state', value: store })
       });
+      console.log('Store saved,', (store.watch || []).length, 'items');
     } catch (e) {
       console.error('save store', e.message);
     }
