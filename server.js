@@ -175,8 +175,8 @@ function persistHome(r) {
 // Автосохранение позиции «Нашего кинозала» каждые 30 секунд, пока кто-то внутри
 setInterval(() => {
   const r = rooms.get('home');
-  if (r && r.members.size > 0) persistHome(r);
-}, 30000);
+  if (r && r.members.size > 0 && r.playing) persistHome(r);
+}, 45000);
 
 const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: r.pos, at: r.at, v: r.v });
 const members = (r) => [...r.members.values()];
