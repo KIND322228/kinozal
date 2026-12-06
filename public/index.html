@@ -373,6 +373,24 @@ button:active {
 #sendBtn:active {
   transform: scale(.9);
 }
+
+#searchPanel {
+  position: fixed; inset: 0; z-index: 90; overflow-y: auto;
+  padding: 16px; padding-top: calc(16px + env(safe-area-inset-top));
+  background: var(--bg);
+}
+#searchHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 20px; font-weight: 600; }
+#searchResults { margin-top: 12px; }
+.sitem {
+  display: flex; gap: 10px; padding: 10px; margin: 6px 0;
+  background: var(--bg2); border-radius: 12px; cursor: pointer;
+}
+.sitem img { width: 50px; height: 75px; object-fit: cover; border-radius: 6px; background: #222; }
+.sitem .info { flex: 1; }
+.sitem .title { font-weight: 600; }
+.sitem .meta { font-size: 13px; opacity: .6; }
+#seasonList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#seasonList button { padding: 8px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -381,6 +399,7 @@ button:active {
   <p class="subtitle">Смотрите вместе в реальном времени</p>
   <button id="homeBtn">🏠 Наш кинозал</button>
   <button id="wlOpen" class="sec">📋 Посмотрим вместе</button>
+  <button id="searchOpen" class="sec">🔍 Поиск фильмов и сериалов</button>
   <div class="divider">или создать комнату</div>
   <input id="url" placeholder="Ссылка на YouTube, Rutube, VK или mp4">
   <button id="create">Создать комнату</button>
@@ -430,6 +449,16 @@ button:active {
   <button id="wlRand" class="sec">🎲 Выбрать случайный</button>
   <div id="wlPick" class="hide"></div>
   <div id="wlList"></div>
+</div>
+
+<div id="searchPanel" class="hide">
+  <div id="searchHead"><b>🔍 Поиск</b><button id="searchClose" class="sec">✕</button></div>
+  <input id="searchInput" placeholder="Название фильма или сериала">
+  <div id="searchResults"></div>
+  <div id="seasonPanel" class="hide">
+    <div id="seasonTitle"></div>
+    <div id="seasonList"></div>
+  </div>
 </div>
 <div id="count" class="hide"></div>
 <div id="offline" class="hide">Нет связи, переподключаюсь…</div>
@@ -1017,6 +1046,103 @@ $('bmAdd').onclick = () => {
   $('bmNote').value = '';
 };
 sock.on('bm', (d) => { bmData = d; if (!$('bmPanel').classList.contains('hide')) bmRender(); });
+
+// ---------- Поиск ----------
+$('searchOpen').onclick = () => $('searchPanel').classList.remove('hide');
+$('searchClose').onclick = () => { $('searchPanel').classList.add('hide'); $('seasonPanel').classList.add('hide'); };
+let searchTimer = null;
+$('searchInput').oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(doSearch, 400);
+};
+async function doSearch() {
+  const q = $('searchInput').value.trim();
+  if (q.length < 2) { $('searchResults').innerHTML = ''; return; }
+  $('searchResults').innerHTML = '<p>Ищу…</p>';
+  try {
+    const res = await fetch('/search?q=' + encodeURIComponent(q));
+    const data = await res.json();
+    renderSearch(data.results || []);
+  } catch (e) {
+    $('searchResults').innerHTML = '<p>Ошибка поиска</p>';
+  }
+}
+function renderSearch(items) {
+  const box = $('searchResults');
+  box.innerHTML = '';
+  if (!items.length) { box.innerHTML = '<p>Ничего не найдено</p>'; return; }
+  items.forEach((it) => {
+    const d = document.createElement('div');
+    d.className = 'sitem';
+    if (it.poster) {
+      const img = document.createElement('img');
+      img.src = it.poster;
+      d.appendChild(img);
+    }
+    const info = document.createElement('div');
+    info.className = 'info';
+    const t = document.createElement('div');
+    t.className = 'title';
+    t.textContent = it.title;
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = (it.year ? it.year + ' · ' : '') + it.source + (it.type === 'tv' ? ' · сериал' : '');
+    info.appendChild(t); info.appendChild(m);
+    d.appendChild(info);
+    d.onclick = () => selectSearch(it);
+    box.appendChild(d);
+  });
+}
+async function selectSearch(it) {
+  if (it.source === 'tmdb' && it.type === 'tv') {
+    // показать сезоны
+    $('seasonPanel').classList.remove('hide');
+    $('seasonTitle').textContent = it.title + ' — выберите сезон';
+    $('seasonList').innerHTML = 'Загрузка…';
+    try {
+      const res = await fetch('/tmdb/seasons?id=' + it.id);
+      const data = await res.json();
+      $('seasonList').innerHTML = '';
+      (data.seasons || []).forEach((s) => {
+        const b = document.createElement('button');
+        b.className = 'sec';
+        b.textContent = 'Сезон ' + s.number + ' (' + s.episodes + ')';
+        b.onclick = () => pickEpisode(it, s);
+        $('seasonList').appendChild(b);
+      });
+    } catch (e) { $('seasonList').innerHTML = 'Ошибка'; }
+  } else {
+    playSearch(it);
+  }
+}
+function pickEpisode(it, season) {
+  const ep = prompt('Номер серии (1–' + season.episodes + '):', '1');
+  if (!ep) return;
+  const n = parseInt(ep, 10);
+  if (n >= 1 && n <= season.episodes) {
+    playSearch(it, season.number, n);
+  }
+}
+function playSearch(it, season, episode) {
+  let url = '';
+  if (it.source === 'tmdb') {
+    if (it.type === 'tv' && season && episode) {
+      url = 'https://apiplayer.ru/embed/tv/' + it.id + '/' + season + '/' + episode;
+    } else {
+      url = 'https://apiplayer.ru/embed/movie/' + it.id;
+    }
+  } else if (it.source === 'youtube') {
+    url = 'https://www.youtube.com/watch?v=' + it.id;
+  } else if (it.source === 'rutube') {
+    url = 'https://rutube.ru/video/' + it.id + '/';
+  }
+  if (!url) return;
+  $('searchPanel').classList.add('hide');
+  $('seasonPanel').classList.add('hide');
+  const go = () => sock.emit('ctl', { a: 'load', url });
+  if (room) go();
+  else sock.emit('home', (r) => { enter(r.room); go(); });
+}
 </script>
 </body>
 </html>
