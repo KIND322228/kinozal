@@ -415,4 +415,179 @@ const vmsg = (t) => { $('vstat').textContent = t || ''; };
 const peers = new Map();
 const iceList = () => cfg.ice || [{ urls: 'stun:stun.l.google.com:19302' }];
 function mkPeer(id) {
-  co
+  const pc = new RTCPeerConnection({ iceServers: iceList() });
+  const a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a);
+  const o = { pc, a, q: [] }; peers.set(id, o);
+  if (mic) mic.getTracks().forEach((t) => pc.addTrack(t, mic));
+  pc.onicecandidate = (e) => e.candidate && sock.emit('vsig', { to: id, data: { c: e.candidate } });
+  pc.ontrack = (e) => {
+    a.srcObject = e.streams[0]; a.muted = true; a.play().catch(() => {});
+    try { if (actx) { actx.resume(); o.src = actx.createMediaStreamSource(e.streams[0]); o.src.connect(actx.destination); } } catch (x) { vmsg('Ошибка звука: ' + x.name); }
+  };
+  pc.oniceconnectionstatechange = () => {
+    const s = pc.iceConnectionState;
+    vmsg(s === 'connected' || s === 'completed' ? 'Голос: соединено ✅' : s === 'failed' ? 'Голос: не удалось соединиться (нужен TURN)' : 'Голос: ' + s + '…');
+  };
+  return o;
+}
+function closePeer(id) {
+  const o = peers.get(id); if (!o) return;
+  o.pc.close(); o.a.remove(); peers.delete(id);
+}
+const flush = async (o) => { for (const c of o.q) await o.pc.addIceCandidate(c).catch(() => {}); o.q = []; };
+async function callPeer(id) {
+  const o = mkPeer(id);
+  if (!mic) o.pc.addTransceiver('audio', { direction: 'recvonly' });
+  await o.pc.setLocalDescription(await o.pc.createOffer());
+  sock.emit('vsig', { to: id, data: { d: o.pc.localDescription } });
+}
+sock.on('vsig', async ({ from, data }) => {
+  if (!voiceOn || !data) return;
+  let o = peers.get(from);
+  if (data.d) {
+    if (data.d.type === 'offer') {
+      if (o) closePeer(from);
+      o = mkPeer(from);
+      await o.pc.setRemoteDescription(data.d); await flush(o);
+      await o.pc.setLocalDescription(await o.pc.createAnswer());
+      sock.emit('vsig', { to: from, data: { d: o.pc.localDescription } });
+    } else if (o) { await o.pc.setRemoteDescription(data.d); await flush(o); }
+  } else if (data.c && o) {
+    if (o.pc.remoteDescription) o.pc.addIceCandidate(data.c).catch(() => {}); else o.q.push(data.c);
+  }
+});
+sock.on('vleft', closePeer);
+
+function voiceUi() {
+  $('micBtn').textContent = voiceOn ? '🎤 Выйти из голоса' : '🎤 Голос';
+  $('muteBtn').classList.toggle('hide', !voiceOn || !mic);
+  const on = mic && mic.getAudioTracks()[0] && mic.getAudioTracks()[0].enabled;
+  $('muteBtn').textContent = on ? '🎙 Микрофон вкл' : '🔇 Микрофон выкл';
+}
+async function joinVoice() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { vmsg('Голос не поддерживается в этом окне'); return; }
+  let req;
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume();
+    vmsg('Запрашиваю микрофон…');
+    req = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    mic = await Promise.race([req, new Promise((_, rej) => setTimeout(() => rej(new Error('нет ответа 10 сек')), 10000))]);
+  } catch (e) {
+    if (req) req.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
+    mic = null;
+    vmsg('Микрофон не включился. Вы только слушаете.');
+  }
+  voiceOn = true; voiceUi();
+  if (mic) vmsg('Микрофон включён, жду собеседника…');
+  sock.emit('vjoin', (ids) => ids.forEach((id) => callPeer(id).catch((e) => vmsg('Ошибка вызова: ' + (e && e.name)))));
+}
+function leaveVoice() {
+  voiceOn = false; sock.emit('vleave');
+  [...peers.keys()].forEach(closePeer);
+  if (mic) mic.getTracks().forEach((t) => t.stop());
+  mic = null; if (actx) { actx.close().catch(() => {}); actx = null; } vmsg(''); voiceUi();
+}
+function addVoiceButtons() {
+  const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'sec';
+  const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'sec hide';
+  m.onclick = () => (voiceOn ? leaveVoice() : joinVoice());
+  u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); } };
+  $('react').appendChild(m); $('react').appendChild(u); voiceUi();
+}
+addVoiceButtons();
+$('fsBtn').onclick = () => setFs(true);
+$('fsExit').onclick = () => setFs(false);
+$('fsChat').onclick = () => { document.body.classList.toggle('chat'); $('chat').scrollTop = 1e9; };
+(function () {
+  const b = document.createElement('button'); b.className = 'sec'; b.style.fontSize = '16px';
+  const ui = () => (b.textContent = vibOn ? '🔔' : '🔕');
+  b.onclick = () => { vibOn = !vibOn; try { localStorage.setItem('vib', vibOn ? '1' : '0'); } catch (e) {} ui(); buzz(); };
+  ui(); $('react').appendChild(b);
+})();
+$('vstat').onclick = () => { if (actx) actx.resume(); peers.forEach((o) => o.a.play().catch(() => {})); };
+
+let wlData = [];
+const wlShow = () => { $('wl').classList.remove('hide'); };
+$('wlOpen').onclick = wlShow; $('wlBtn').onclick = wlShow;
+$('wlClose').onclick = () => $('wl').classList.add('hide');
+sock.on('wl', (d) => { wlData = d; wlRender(); });
+function playItem(it) {
+  $('wl').classList.add('hide');
+  const go = () => sock.emit('ctl', { a: 'load', url: it.url });
+  if (room) go(); else sock.emit('home', (r) => { enter(r.room); go(); });
+}
+function wlRender() {
+  const box = $('wlList'); box.innerHTML = '';
+  if (!wlData.length) { const p = document.createElement('p'); p.textContent = 'Пока пусто. Добавьте первый фильм выше.'; box.appendChild(p); return; }
+  [...wlData].sort((a, b) => a.watched - b.watched).forEach((it) => {
+    const d = document.createElement('div'); d.className = 'wi' + (it.watched ? ' done' : '');
+    const t = document.createElement('div'); t.className = 'wt'; t.textContent = it.title;
+    const by = document.createElement('small'); by.textContent = ' · ' + it.by; t.appendChild(by);
+    const row = document.createElement('div'); row.className = 'wr';
+    const btn = (txt, fn) => { const b = document.createElement('button'); b.className = 'sec'; b.textContent = txt; b.onclick = fn; row.appendChild(b); return b; };
+    btn('▶', () => playItem(it));
+    btn(it.watched ? '↩' : '✓', () => sock.emit('wl:watched', { id: it.id, v: !it.watched }));
+    const del = btn('🗑', () => {
+      if (del.dataset.s) sock.emit('wl:del', it.id);
+      else { del.dataset.s = '1'; del.textContent = 'Точно?'; setTimeout(() => { del.dataset.s = ''; del.textContent = '🗑'; }, 3000); }
+    });
+    if (it.watched) {
+      const mine = it.rate[me] || 0;
+      for (let n = 1; n <= 5; n++) btn(n <= mine ? '❤️' : '🤍', () => sock.emit('wl:rate', { id: it.id, n }));
+      const v = Object.values(it.rate);
+      if (v.length) { const a = document.createElement('small'); a.textContent = '★ ' + (v.reduce((x, y) => x + y, 0) / v.length).toFixed(1); row.appendChild(a); }
+    }
+    d.appendChild(t); d.appendChild(row); box.appendChild(d);
+  });
+}
+$('wlAddBtn').onclick = () => {
+  const u = $('wlUrl').value.trim(), t = $('wlTitle').value.trim();
+  if (!/^https?:\/\//.test(u)) { $('wlMsg').textContent = 'Нужна ссылка, начинающаяся с http'; return; }
+  $('wlMsg').textContent = ''; sock.emit('wl:add', { title: t, url: u });
+  $('wlUrl').value = ''; $('wlTitle').value = '';
+};
+$('wlRand').onclick = () => {
+  if (!wlData.some((x) => !x.watched)) { $('wlMsg').textContent = 'Все фильмы уже просмотрены 🎉'; return; }
+  $('wlMsg').textContent = ''; sock.emit('wl:pick');
+};
+sock.on('wl:picked', (id) => {
+  const it = wlData.find((x) => x.id === id); if (!it) return;
+  wlShow();
+  const b = $('wlPick'); b.classList.remove('hide'); b.innerHTML = '';
+  const s = document.createElement('div'); s.textContent = '🎲 Сегодня смотрим: ' + it.title;
+  const g = document.createElement('button'); g.textContent = '▶ Включить'; g.onclick = () => { b.classList.add('hide'); playItem(it); };
+  b.appendChild(s); b.appendChild(g);
+  try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+});
+
+function updateReady(r) {
+  if (!r) return;
+  $('ready').textContent = (r.ids.includes(me) ? '✅ Готов' : 'Готов?') + ' ' + r.ids.length + '/' + r.need;
+}
+sock.on('ready', updateReady);
+$('ready').onclick = () => sock.emit('ready');
+let cdTimer = null;
+sock.on('count', ({ at }) => {
+  clearInterval(cdTimer);
+  const c = $('count'); c.classList.remove('hide');
+  const tick = () => {
+    const left = at - sNow();
+    if (left <= -300) { clearInterval(cdTimer); c.classList.add('hide'); return; }
+    const n = Math.ceil((left - 500) / 1000);
+    c.textContent = n >= 1 ? n : '▶';
+  };
+  tick(); cdTimer = setInterval(tick, 100);
+  try { tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+});
+
+$('invite').onclick = () => {
+  const base = (cfg.link || '').trim().replace(/\/+$/, '').split('?')[0];
+  const link = base ? base + '?startapp=room_' + room.id
+    : cfg.bot ? 'https://t.me/' + cfg.bot + '?start=room_' + room.id : '';
+  if (!link) return tg.showAlert('Ссылка не готова. Код комнаты для друга: ' + room.id);
+  tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
+    '&text=' + encodeURIComponent('Смотрим кино вместе 🎬 Код комнаты: ' + room.id));
+};
+</script>
+</body>
+</html>
