@@ -98,6 +98,9 @@ body.fs:not(.chat) #float{display:block}
       <button id="wlBtn" class="sec">📋</button>
       <button id="fsBtn" class="sec">⛶</button>
       <button id="invite">Позвать</button>
+      <button id="leave" class="sec">Выйти</button>
+      <button id="force" class="sec" title="Принудительная синхронизация">🔄</button>
+      <button id="bmBtn" class="sec" title="Закладки">★</button>
     </div>
     <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка"><button id="nvb">OK</button></div>
     <div id="chat"></div>
@@ -123,6 +126,16 @@ body.fs:not(.chat) #float{display:block}
 <div id="offline" class="hide">Нет связи, переподключаюсь…</div>
 <div id="fsCtl"><button id="fsChat">💬</button><button id="fsExit">✕</button></div>
 <div id="float"></div>
+<div id="bmPanel" class="hide" style="position:fixed;inset:0;z-index:85;background:var(--tg-theme-bg-color,#111);overflow-y:auto;padding:14px;padding-top:calc(14px + env(safe-area-inset-top))">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:18px">
+    <b>★ Закладки моментов</b><button id="bmClose" class="sec">✕</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <input id="bmNote" placeholder="Заметка (необязательно)" style="flex:1">
+    <button id="bmAdd">Добавить сейчас</button>
+  </div>
+  <div id="bmList"></div>
+</div>
 
 <script>
 const tg = (window.Telegram && window.Telegram.WebApp) || {
@@ -271,6 +284,14 @@ $('mode').onclick = () => sock.emit('everyone', !room.everyone);
 
 const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m && m[1]; };
 const rtId = (u) => { const m = u.match(/rutube\.ru\/(?:video\/(?:private\/)?|play\/embed\/)([0-9a-f]{32})/i); return m && m[1]; };
+const vkId = (u) => {
+  const m = u.match(/vk\.com\/video(-?\d+_\d+)/i) || u.match(/vkvideo\.ru\/video(-?\d+_\d+)/i);
+  return m && m[1];
+};
+const kpId = (u) => {
+  const m = u.match(/kinopoisk\.ru\/(?:film|series)\/(\d+)/i);
+  return m && m[1];
+};
 const rtKey = (u) => { const m = u.match(/[?&]p=([\w-]+)/); return m ? '&p=' + m[1] : ''; };
 const rtCmd = (type, data) => rt && rt.contentWindow && rt.contentWindow.postMessage(JSON.stringify({ type, data: data || {} }), '*');
 let ytLoading = null;
@@ -283,7 +304,23 @@ async function setup(url) {
   curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
   $('player').innerHTML = ''; $('tap').classList.add('hide');
   if (!url) { $('player').innerHTML = '<div class="ph">Видео пока не выбрано. Откройте список 📋 или нажмите «Видео».</div>'; return; }
-  const rid = rtId(url), id = ytId(url), p0 = Math.floor(expected());
+  const rid = rtId(url), id = ytId(url), vid = vkId(url), kpid = kpId(url), p0 = Math.floor(expected());
+  if (vid) {
+    kind = 'v';
+    const iframe = document.createElement('iframe');
+    iframe.src = 'https://vk.com/video_ext.php?oid=' + vid.split('_')[0] + '&id=' + vid.split('_')[1] + '&hd=2';
+    iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+    iframe.allowFullscreen = true;
+    iframe.style.border = '0';
+    $('player').appendChild(iframe);
+    $('player').innerHTML += '<div class="ph" style="position:absolute;bottom:8px;left:0;right:0;font-size:13px;opacity:.7">VK Video (синхронизация ограничена)</div>';
+    return;
+  }
+  if (kpid) {
+    kind = 'v';
+    $('player').innerHTML = '<div class="ph">КиноПоиск не даёт прямое встраивание.<br>Откройте фильм в браузере или используйте ссылку на видео (YouTube/Rutube/mp4).</div>';
+    return;
+  }
   if (rid) {
     kind = 'rt'; rtTime = p0;
     rt = document.createElement('iframe');
@@ -588,6 +625,56 @@ $('invite').onclick = () => {
   tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
     '&text=' + encodeURIComponent('Смотрим кино вместе 🎬 Код комнаты: ' + room.id));
 };
+
+// ---------- Выйти из комнаты ----------
+$('leave').onclick = () => {
+  if (!confirm('Выйти из комнаты?')) return;
+  sock.emit('vleave');
+  if (room) sock.emit('join', ''); // leave
+  room = null;
+  $('room').classList.add('hide');
+  $('home').classList.remove('hide');
+  $('player').innerHTML = '';
+  kind = '';
+};
+
+// ---------- Принудительная синхронизация ----------
+$('force').onclick = () => {
+  if (!can()) return tg.showAlert('Только ведущий или в режиме «Все управляют»');
+  sock.emit('forceSync');
+};
+
+// ---------- Закладки ----------
+let bmData = [];
+function bmRender() {
+  const box = $('bmList'); box.innerHTML = '';
+  if (!bmData.length) { box.innerHTML = '<p>Пока нет закладок. Нажмите «Добавить сейчас».</p>'; return; }
+  bmData.forEach((b) => {
+    const d = document.createElement('div'); d.className = 'wi';
+    const t = document.createElement('div'); t.className = 'wt';
+    const min = Math.floor(b.t / 60), sec = Math.floor(b.t % 60);
+    t.textContent = b.note + ' · ' + min + ':' + (sec < 10 ? '0' : '') + sec;
+    const by = document.createElement('small'); by.textContent = ' · ' + b.by; t.appendChild(by);
+    const row = document.createElement('div'); row.className = 'wr';
+    const jump = document.createElement('button'); jump.className = 'sec'; jump.textContent = '▶';
+    jump.onclick = () => { sock.emit('bm:jump', b.id); $('bmPanel').classList.add('hide'); };
+    const del = document.createElement('button'); del.className = 'sec'; del.textContent = '🗑';
+    del.onclick = () => sock.emit('bm:del', b.id);
+    row.appendChild(jump); row.appendChild(del);
+    d.appendChild(t); d.appendChild(row); box.appendChild(d);
+  });
+}
+$('bmBtn').onclick = () => {
+  $('bmPanel').classList.remove('hide');
+  sock.emit('bm:get', (d) => { bmData = d; bmRender(); });
+};
+$('bmClose').onclick = () => $('bmPanel').classList.add('hide');
+$('bmAdd').onclick = () => {
+  const note = $('bmNote').value.trim();
+  sock.emit('bm:add', { t: expected(), note });
+  $('bmNote').value = '';
+};
+sock.on('bm', (d) => { bmData = d; if (!$('bmPanel').classList.contains('hide')) bmRender(); });
 </script>
 </body>
 </html>
