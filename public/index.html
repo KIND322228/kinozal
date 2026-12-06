@@ -40,13 +40,11 @@ button.sec{background:#2a2a2a}
 #send input{flex:1}
 .fly{position:fixed;z-index:50;bottom:90px;font-size:34px;animation:fly 2s ease-out forwards;pointer-events:none}
 @keyframes fly{to{transform:translateY(-260px);opacity:0}}
-/* Альбомная ориентация: видео слева, чат справа */
 @media (orientation:landscape) and (max-height:520px){
   #room{flex-direction:row}
   #left{aspect-ratio:auto;height:100%;flex:1;width:auto}
   #side{flex:none;width:38%}
 }
-/* Полноэкранный режим */
 body.fs #left{position:fixed;inset:0;z-index:20;aspect-ratio:auto;width:auto;height:auto;flex:none}
 body.fs #side{display:none}
 body.fs.chat #side{display:flex;position:fixed;z-index:30;right:0;bottom:0;width:min(100%,380px);height:60%;background:rgba(0,0,0,.85)}
@@ -78,7 +76,7 @@ body.fs:not(.chat) #float{display:block}
   <h1>🎬 Кинозал</h1>
   <button id="homeBtn">🏠 Наш кинозал</button>
   <button id="wlOpen" class="sec">📋 Посмотрим вместе</button>
-  <input id="url" placeholder="Ссылка на YouTube или mp4/m3u8">
+  <input id="url" placeholder="Ссылка на YouTube, Rutube или mp4/m3u8">
   <button id="create">Создать комнату</button>
   <input id="code" placeholder="Код комнаты">
   <button id="joinBtn" class="sec">Войти по коду</button>
@@ -91,21 +89,21 @@ body.fs:not(.chat) #float{display:block}
     <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
   </div>
   <div id="side">
-  <div id="bar">
-    <span id="info"></span>
-    <span id="net"></span>
-    <button id="mode" class="sec hide"></button>
-    <button id="newv" class="sec">Видео</button>
-    <button id="ready" class="sec">Готов?</button>
-    <button id="wlBtn" class="sec">📋</button>
-    <button id="fsBtn" class="sec">⛶</button>
-    <button id="invite">Позвать</button>
-  </div>
-  <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка"><button id="nvb">OK</button></div>
-  <div id="chat"></div>
-  <div id="react"></div>
-  <div id="vstat"></div>
-  <div id="send"><input id="msg" placeholder="Сообщение"><button id="sendBtn">➤</button></div>
+    <div id="bar">
+      <span id="info"></span>
+      <span id="net"></span>
+      <button id="mode" class="sec hide"></button>
+      <button id="newv" class="sec">Видео</button>
+      <button id="ready" class="sec">Готов?</button>
+      <button id="wlBtn" class="sec">📋</button>
+      <button id="fsBtn" class="sec">⛶</button>
+      <button id="invite">Позвать</button>
+    </div>
+    <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка"><button id="nvb">OK</button></div>
+    <div id="chat"></div>
+    <div id="react"></div>
+    <div id="vstat"></div>
+    <div id="send"><input id="msg" placeholder="Сообщение"><button id="sendBtn">➤</button></div>
   </div>
 </div>
 
@@ -127,20 +125,30 @@ body.fs:not(.chat) #float{display:block}
 <div id="float"></div>
 
 <script>
-const tg = Telegram.WebApp; tg.ready(); tg.expand();
+const tg = (window.Telegram && window.Telegram.WebApp) || {
+  ready() {}, expand() {}, initData: '', initDataUnsafe: {},
+  showAlert(msg) { alert(msg); },
+  HapticFeedback: null,
+  BackButton: { show(){}, hide(){}, onClick(){} },
+  openTelegramLink(url) { window.open(url, '_blank'); },
+  isVersionAtLeast() { return false; },
+  requestFullscreen(){}, exitFullscreen(){}
+};
+try { tg.ready(); tg.expand(); } catch (e) {}
+
 const $ = (id) => document.getElementById(id);
 let cfg = { link: '' }, room = null, kind = '', curUrl = '';
 let yt = null, ytOk = false, vid = null, rt = null, rtTime = 0;
 let st = { pos: 0, at: 0, playing: false, v: 0 }, off = 0, stuck = 0, lastEvt = 0, drift = 0, adOn = false;
-const me = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : 0;
-const sNow = () => Date.now() + off;                       // время сервера
+const me = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || 0;
+const sNow = () => Date.now() + off;
 const expected = () => st.pos + (st.playing ? (sNow() - st.at) / 1000 : 0);
 const can = () => room && (room.host === me || room.everyone);
+const showMsg = (msg) => { $('err').textContent = msg; try { tg.showAlert && tg.showAlert(msg); } catch(e) {} };
 
-fetch('/config').then((r) => r.json()).then((c) => (cfg = c));
-const sock = io({ auth: { initData: tg.initData } });
+fetch('/config').then((r) => r.json()).then((c) => (cfg = c)).catch(() => {});
+const sock = io({ auth: { initData: tg.initData || '' } });
 
-// Синхронизация часов с сервером (берём замер с минимальной задержкой)
 async function syncClock() {
   let best = null;
   for (let i = 0; i < 4; i++) {
@@ -165,17 +173,21 @@ setNet('wait');
 sock.on('disconnect', () => setNet('off'));
 sock.io.on('reconnect_attempt', () => setNet('wait'));
 sock.on('connect_error', (e) => {
-  if (e && e.message === 'forbidden') { $('err').textContent = '🔒 Это личный кинозал: ваш Telegram ID не в списке доступа.'; setNet('off'); return; }
+  if (e && e.message === 'forbidden') {
+    showMsg('🔒 Это личный кинозал: ваш Telegram ID не в списке доступа.');
+    setNet('off');
+    return;
+  }
   setNet('wait');
   $('err').textContent = e && e.message === 'auth'
-    ? 'Ошибка входа: откройте приложение кнопкой из Telegram и проверьте BOT_TOKEN на Render'
-    : 'Нет связи с сервером, пробую снова… (бесплатный сервер может просыпаться до минуты)';
+    ? 'Ошибка входа: откройте приложение кнопкой из Telegram и проверьте BOT_TOKEN'
+    : 'Нет связи с сервером, пробую снова…';
 });
 sock.on('connect', async () => {
   $('err').textContent = '';
   sock.emit('wl:get', (d) => { wlData = d; wlRender(); });
   try { await syncClock(); } catch (e) {}
-  const sp = tg.initDataUnsafe.start_param || '';
+  const sp = tg.initDataUnsafe?.start_param || '';
   const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
   if (room) join(room.id); else if (rid) join(rid);
   if (voiceOn) { [...peers.keys()].forEach(closePeer); sock.emit('vjoin', (ids) => ids.forEach(callPeer)); }
@@ -191,7 +203,6 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (room) keepAwake(); });
 
-// Полноэкранный режим: видео на весь экран, чат поверх по кнопке 💬
 let fs = false;
 function setFs(on) {
   fs = on;
@@ -208,7 +219,6 @@ function floatMsg(m) {
   setTimeout(() => p.remove(), 6000);
 }
 
-// Вибрация при новом сообщении
 let vibOn = true;
 try { vibOn = localStorage.getItem('vib') !== '0'; } catch (e) {}
 function buzz() {
@@ -218,22 +228,25 @@ function buzz() {
 
 function join(id) {
   sock.emit('join', id, (r) => {
-    if (!r.ok) { $('err').textContent = 'Комната не найдена'; return; }
+    if (!r.ok) { showMsg('Комната не найдена'); return; }
     enter(r.room);
   });
 }
 $('create').onclick = () => {
-  if (!sock.connected) { $('err').textContent = 'Нет связи с сервером. Подождите и нажмите ещё раз.'; return; }
+  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
   sock.emit('create', $('url').value.trim(), (r) => {
-    if (!r.ok) { $('err').textContent = 'Нужна ссылка, начинающаяся с http'; return; }
+    if (!r.ok) { showMsg('Нужна ссылка, начинающаяся с http'); return; }
     enter(r.room);
   });
 };
 $('homeBtn').onclick = () => {
-  if (!sock.connected) { $('err').textContent = 'Нет связи с сервером. Подождите и нажмите ещё раз.'; return; }
+  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
   sock.emit('home', (r) => enter(r.room));
 };
-$('joinBtn').onclick = () => join($('code').value.trim());
+$('joinBtn').onclick = () => {
+  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и попробуйте снова.'); return; }
+  join($('code').value.trim());
+};
 
 function enter(r) {
   keepAwake();
@@ -256,7 +269,6 @@ function setMembers(m) {
 sock.on('members', setMembers);
 $('mode').onclick = () => sock.emit('everyone', !room.everyone);
 
-// ---------- Плееры ----------
 const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m && m[1]; };
 const rtId = (u) => { const m = u.match(/rutube\.ru\/(?:video\/(?:private\/)?|play\/embed\/)([0-9a-f]{32})/i); return m && m[1]; };
 const rtKey = (u) => { const m = u.match(/[?&]p=([\w-]+)/); return m ? '&p=' + m[1] : ''; };
@@ -301,7 +313,6 @@ async function setup(url) {
 
 const now = () => (kind === 'rt' ? rtTime : kind === 'yt' ? (ytOk ? yt.getCurrentTime() : 0) : vid ? vid.currentTime : 0);
 
-// Реакция на действия пользователя в YouTube. Эхо наших команд отсекается сравнением с состоянием комнаты.
 function ytEvt(e) {
   lastEvt = Date.now();
   const s = e.data, d = Math.abs(now() - expected());
@@ -309,7 +320,6 @@ function ytEvt(e) {
   else if (s === 2) { if (st.playing) send('pause'); else if (d > 1.5) send('seek'); }
 }
 
-// Rutube присылает события через postMessage
 window.addEventListener('message', (e) => {
   if (kind !== 'rt' || !rt || e.source !== rt.contentWindow) return;
   let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
@@ -317,7 +327,6 @@ window.addEventListener('message', (e) => {
   if (m.type === 'player:rollState') adOn = !!(m.data && m.data.state === 'play');
   if (m.type === 'player:currentTime') {
     rtTime = Number((m.data && m.data.time !== undefined) ? m.data.time : m.data) || rtTime;
-    // Перемотка пользователем: время резко ушло от «эталона»
     if (!adOn && Date.now() - lastEvt > 1500 && Math.abs(rtTime - expected()) > 2.5) send('seek');
   }
   if (m.type === 'player:changeState' && !adOn) {
@@ -343,7 +352,7 @@ function apply(p, pl) {
 }
 
 function send(a) {
-  if (!can()) { apply(expected(), st.playing); return; }   // нет прав: возвращаем как было
+  if (!can()) { apply(expected(), st.playing); return; }
   const t = now();
   st = { ...st, pos: t, at: sNow(), playing: a === 'play' ? true : a === 'pause' ? false : st.playing };
   sock.emit('ctl', { a, t });
@@ -354,7 +363,6 @@ sock.on('state', (s) => {
   if (s.url !== curUrl) setup(s.url); else apply(expected(), st.playing);
 });
 
-// Постоянная подстройка: раз в секунду сверяем плеер с «эталоном» сервера
 setInterval(() => {
   if (!room || !kind || kind === 'rt' || Date.now() - lastEvt < 1200) return;
   if (kind === 'yt' ? !ytOk : !(vid && vid.readyState > 0)) return;
@@ -366,7 +374,7 @@ setInterval(() => {
   if (!st.playing && pl) { apply(exp, false); return; }
   if (pl) { stuck = 0; $('tap').classList.add('hide'); }
   if (Math.abs(d) <= 2.5) drift = 0;
-  if (Math.abs(d) > 2.5 && !bf && can()) { if (++drift >= 2) { drift = 0; send('seek'); } }  // своя перемотка, которую не поймали события
+  if (Math.abs(d) > 2.5 && !bf && can()) { if (++drift >= 2) { drift = 0; send('seek'); } }
   else if (Math.abs(d) > 1.5 && !bf) { drift = 0; apply(exp, st.playing); }
   else if (kind === 'v' && st.playing && !bf) vid.playbackRate = Math.abs(d) > 0.3 ? (d > 0 ? 0.95 : 1.05) : 1;
 }, 1000);
@@ -382,7 +390,6 @@ $('nvb').onclick = () => {
   if (/^https?:\/\//.test(u)) { sock.emit('ctl', { a: 'load', url: u }); $('nvu').value = ''; $('nv').classList.add('hide'); }
 };
 
-// ---------- Чат и реакции ----------
 function addMsg(m) {
   const p = document.createElement('p'), b = document.createElement('b');
   b.textContent = m.name + ': '; p.appendChild(b); p.appendChild(document.createTextNode(m.text));
@@ -403,4 +410,9 @@ sock.on('react', (e) => {
   s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2000);
 });
 
-// ---------- Голосовая связь (WebRTC
+let mic = null, voiceOn = false, actx = null;
+const vmsg = (t) => { $('vstat').textContent = t || ''; };
+const peers = new Map();
+const iceList = () => cfg.ice || [{ urls: 'stun:stun.l.google.com:19302' }];
+function mkPeer(id) {
+  co
