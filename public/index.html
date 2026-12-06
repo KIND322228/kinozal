@@ -96,7 +96,7 @@ button.danger {
 .divider::after { right: 0; }
 
 /* ===== ROOM ===== */
-#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; }
+#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; padding-top: env(safe-area-inset-top); }
 #left {
   position: relative; aspect-ratio: 16/9;
   background: #000; width: 100%;
@@ -168,9 +168,9 @@ button.danger {
   background: var(--bg); flex-shrink: 0;
 }
 #react button {
-  background: var(--bg2); padding: 4px 7px; font-size: 16px;
-  border-radius: 10px; border: 1px solid rgba(255,255,255,.05);
-  box-shadow: none; min-width: 0;
+  background: var(--bg2); padding: 3px 6px; font-size: 15px;
+  border-radius: 9px; border: 1px solid rgba(255,255,255,.05);
+  box-shadow: none; min-width: 32px; min-height: 32px;
 }
 #send {
   display: flex; gap: 8px; padding: 10px 14px;
@@ -180,7 +180,7 @@ button.danger {
 #send input { flex: 1; border-radius: 20px; }
 .fly {
   position: fixed; z-index: 50; bottom: 110px;
-  font-size: 28px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards;
+  font-size: 26px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards;
   pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4));
 }
 @keyframes fly { 0% { opacity: 1; transform: translateY(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-280px) scale(1.15); } }
@@ -199,23 +199,30 @@ button.danger {
 }
 
 /* Fullscreen */
-body.fs #left { position: fixed; inset: 0; z-index: 20; aspect-ratio: auto; width: auto; height: auto; border-radius: 0; }
+body.fs #left {
+  position: fixed; top: 0; left: 0; bottom: 0; right: 0;
+  z-index: 20; aspect-ratio: auto; width: auto; height: auto; border-radius: 0;
+}
 body.fs #side { display: none; }
 body.fs.chat #side {
   display: flex; position: fixed; z-index: 30;
-  right: 0; bottom: 0; width: min(100%, 340px); height: 58%;
-  background: rgba(12,12,15,.94); backdrop-filter: blur(16px);
+  right: 0; bottom: 0; width: min(92%, 360px); height: 55%;
+  background: rgba(12,12,15,.95); backdrop-filter: blur(16px);
   border-radius: 20px 0 0 0;
 }
 @media (orientation: landscape) {
-  body.fs #left { right: 38%; }
-  body.fs.chat #side { top: 0; height: 100%; width: 38%; border-radius: 0; }
+  body.fs.chat #left { right: 36%; }
+  body.fs.chat #side { top: 0; height: 100%; width: 36%; border-radius: 0; }
 }
-#fsCtl { display: none; position: fixed; z-index: 40; top: calc(14px + env(safe-area-inset-top)); left: 14px; gap: 8px; }
+#fsCtl {
+  display: none; position: fixed; z-index: 40;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  right: 14px; gap: 8px;
+}
 body.fs #fsCtl { display: flex; }
 #fsCtl button {
-  background: rgba(0,0,0,.55); backdrop-filter: blur(10px);
-  padding: 11px 16px; border-radius: 16px; font-size: 16px;
+  background: rgba(0,0,0,.6); backdrop-filter: blur(10px);
+  padding: 10px 14px; border-radius: 14px; font-size: 15px;
 }
 #float { display: none; position: fixed; z-index: 35; left: 14px; bottom: 32px; max-width: 64%; pointer-events: none; }
 body.fs:not(.chat) #float { display: block; }
