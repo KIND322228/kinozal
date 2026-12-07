@@ -103,7 +103,7 @@ button.danger {
   border-radius: 0 0 24px 24px; overflow: hidden;
   box-shadow: var(--shadow);
 }
-#player { width: 100%; height: 100%; background: #000; }
+#player { position: relative; width: 100%; height: 100%; background: #000; }
 #player video, #player iframe { width: 100%; height: 100%; }
 #side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; background: var(--bg); overflow: hidden; }
 #tap {
@@ -246,6 +246,7 @@ body.fs:not(.chat) #float { display: block; }
   height: 100%; padding: 24px; text-align: center;
   opacity: .7; font-size: 15px; line-height: 1.5;
 }
+.ph.note { position: absolute; bottom: 8px; left: 0; right: 0; height: auto; padding: 4px; font-size: 13px; pointer-events: none; }
 
 /* Watchlist & Bookmarks */
 #wl, #bmPanel {
@@ -287,8 +288,6 @@ body.fs:not(.chat) #float { display: block; }
 }
 
 @media (max-width: 420px) {
-  #controls { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
-  #controls button.danger { grid-column: 1 / -1; }
   #home h1 { font-size: 30px; }
 }
 
@@ -307,7 +306,6 @@ button:active {
 #controls button, #home button, .wr button {
   animation: btnIn .38s cubic-bezier(.2,.7,0,1.15) both;
 }
-#controls button { animation-delay: calc(var(--i, 0) * .03s); }
 @keyframes btnIn {
   from { opacity: 0; transform: translateY(8px) scale(.96); }
   to { opacity: 1; transform: none; }
@@ -488,19 +486,11 @@ const tg = (window.Telegram && window.Telegram.WebApp) || {
 try { tg.ready(); tg.expand(); } catch (e) {}
 
 
-// Lightweight performance check (only in dev)
-const perfMark = (name) => {
-  if (!window.__perf) return;
-  const t = performance.now();
-  if (window.__perfLast) console.log(name, (t - window.__perfLast).toFixed(1) + 'ms');
-  window.__perfLast = t;
-};
-
 const $ = (id) => document.getElementById(id);
 let cfg = { link: '' }, room = null, kind = '', curUrl = '';
 let yt = null, ytOk = false, vid = null, rt = null, rtTime = 0;
 let st = { pos: 0, at: 0, playing: false, v: 0 }, off = 0, stuck = 0, lastEvt = 0, drift = 0, adOn = false;
-const me = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || 0;
+let me = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || 0;
 const sNow = () => Date.now() + off;
 const expected = () => st.pos + (st.playing ? (sNow() - st.at) / 1000 : 0);
 const can = () => room && (room.host === me || room.everyone);
@@ -514,18 +504,25 @@ function normalizeUrl(raw) {
 
 const showMsg = (msg) => { $('err').textContent = msg; try { tg.showAlert && tg.showAlert(msg); } catch(e) {} };
 
-fetch('/config').then((r) => r.json()).then((c) => (cfg = c)).catch(() => {});
+// Все запросы к серверу подписываем данными Telegram — чужие их не получат
+const api = (url) => fetch(url, { headers: { 'x-init-data': tg.initData || '' } });
+const loadCfg = () => api('/config').then((r) => r.json()).then((c) => (cfg = c)).catch(() => {});
+loadCfg();
 const sock = io({ auth: { initData: tg.initData || '' } });
+// Сервер сообщает наш id (нужно и вне Telegram, при отладке)
+sock.on('hello', (u) => { me = u.id; });
 
 async function syncClock() {
   let best = null;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     const t0 = Date.now();
-    const ts = await new Promise((r) => sock.emit('ts', r));
+    // Без таймаута ожидание зависало навсегда, если связь моргнула
+    const ts = await new Promise((r) => sock.timeout(2000).emit('ts', (err, v) => r(err ? null : v)));
     const t1 = Date.now(), rtt = t1 - t0;
-    if (!best || rtt < best.rtt) best = { rtt, off: ts + rtt / 2 - t1 };
+    if (ts !== null && (!best || rtt < best.rtt)) best = { rtt, off: ts + rtt / 2 - t1 };
     await new Promise((r) => setTimeout(r, 60));
   }
+  if (!best) return;
   off = best.off; ping = Math.round(best.rtt); setNet(sock.connected ? 'ok' : 'off');
 }
 setInterval(() => sock.connected && syncClock().catch(() => {}), 60000);
@@ -553,22 +550,17 @@ sock.on('connect_error', (e) => {
 });
 sock.on('connect', async () => {
   $('err').textContent = '';
+  loadCfg();
   sock.emit('wl:get', (d) => {
     if (d && d.length) {
       wlData = d;
       try { localStorage.setItem('wl_backup', JSON.stringify(d)); } catch (e) {}
     } else {
       // восстановление из локального бэкапа
+      // Сервер сам решит, нужно ли восстанавливать (без дублей), и пришлёт актуальный список
       try {
-        const bak = localStorage.getItem('wl_backup');
-        if (bak) {
-          const arr = JSON.parse(bak);
-          if (Array.isArray(arr) && arr.length) {
-            wlData = arr;
-            // отправить на сервер
-            arr.forEach((it) => sock.emit('wl:add', { title: it.title, url: it.url }));
-          }
-        }
+        const arr = JSON.parse(localStorage.getItem('wl_backup') || '[]');
+        if (Array.isArray(arr) && arr.length) sock.emit('wl:restore', arr);
       } catch (e) {}
     }
     wlRender();
@@ -615,7 +607,11 @@ function buzz() {
 
 function join(id) {
   sock.emit('join', id, (r) => {
-    if (!r.ok) { showMsg('Комната не найдена'); return; }
+    if (!r || !r.ok) {
+      showMsg('Комната не найдена');
+      if (room) doLeave(false); // комната пропала, пока нас не было
+      return;
+    }
     enter(r.room);
   });
 }
@@ -624,17 +620,19 @@ $('create').onclick = () => {
   const u = normalizeUrl($('url').value);
   if (!u) { showMsg('Введите ссылку на видео'); return; }
   sock.emit('create', u, (r) => {
-    if (!r.ok) { showMsg('Не удалось создать комнату'); return; }
+    if (!r || !r.ok) { showMsg('Не удалось создать комнату'); return; }
     enter(r.room);
   });
 };
 $('homeBtn').onclick = () => {
   if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
-  sock.emit('home', (r) => enter(r.room));
+  sock.emit('home', (r) => { if (r && r.ok) enter(r.room); });
 };
 $('joinBtn').onclick = () => {
   if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и попробуйте снова.'); return; }
-  join($('code').value.trim());
+  const code = $('code').value.trim().toLowerCase();
+  if (!code) { showMsg('Введите код комнаты'); return; }
+  join(code);
 };
 
 function enter(r) {
@@ -655,10 +653,10 @@ function setMembers(m) {
   b.classList.toggle('hide', room.host !== me);
   b.textContent = room.everyone ? 'Все управляют' : 'Только я';
 }
-sock.on('members', setMembers);
+sock.on('members', (m) => room && setMembers(m));
 $('mode').onclick = () => sock.emit('everyone', !room.everyone);
 
-const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m && m[1]; };
+const ytId = (u) => { const m = u.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i); return m && m[1]; };
 const rtId = (u) => { const m = u.match(/rutube\.ru\/(?:video\/(?:private\/)?|play\/embed\/)([0-9a-f]{32})/i); return m && m[1]; };
 const vkId = (u) => {
   const m = u.match(/vk\.com\/video(-?\d+_\d+)/i) || u.match(/vkvideo\.ru\/video(-?\d+_\d+)/i);
@@ -669,67 +667,85 @@ const kpId = (u) => {
   return m && m[1];
 };
 const rtKey = (u) => { const m = u.match(/[?&]p=([\w-]+)/); return m ? '&p=' + m[1] : ''; };
-const rtCmd = (type, data) => rt && rt.contentWindow && rt.contentWindow.postMessage(JSON.stringify({ type, data: data || {} }), '*');
+const rtCmd = (type, data) => rt && rt.contentWindow && rt.contentWindow.postMessage(JSON.stringify({ type, data: data || {} }), 'https://rutube.ru');
 let ytLoading = null;
-const loadYT = () => ytLoading || (ytLoading = new Promise((res) => {
+const loadYT = () => ytLoading || (ytLoading = new Promise((res, rej) => {
+  if (window.YT && window.YT.Player) return res();
+  const fail = (m) => { ytLoading = null; rej(new Error(m)); };
+  const timer = setTimeout(() => fail('timeout'), 10000);
+  window.onYouTubeIframeAPIReady = () => { clearTimeout(timer); res(); };
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
-  document.head.appendChild(s); window.onYouTubeIframeAPIReady = res;
+  s.onerror = () => { clearTimeout(timer); fail('load'); };
+  document.head.appendChild(s);
 }));
+
+// Ссылка на страницу TMDB (из списка) превращается в ссылку на плеер
+const toPlayable = (u) => {
+  const m = u.match(/themoviedb\.org\/(movie|tv)\/(\d+)/i);
+  if (!m) return u;
+  return m[1] === 'tv' ? 'https://vidsrc.to/embed/tv/' + m[2] + '/1/1' : 'https://vidsrc.to/embed/movie/' + m[2];
+};
+const mkIframe = (src) => {
+  const f = document.createElement('iframe');
+  f.src = src;
+  f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+  f.allowFullscreen = true;
+  f.style.border = '0'; f.style.width = '100%'; f.style.height = '100%';
+  return f;
+};
+const ph = (html) => { $('player').innerHTML = '<div class="ph">' + html + '</div>'; };
+let hls = null;
 
 async function setup(url) {
   curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
+  if (hls) { hls.destroy(); hls = null; }
   $('player').innerHTML = ''; $('tap').classList.add('hide');
-  if (!url) { $('player').innerHTML = '<div class="ph">Видео пока не выбрано. Откройте список 📋 или нажмите «Видео».</div>'; return; }
-  const rid = rtId(url), id = ytId(url), vk = vkId(url), kpid = kpId(url), p0 = Math.floor(expected());
-  const isEmbed = /vidsrc|apiplayer|embed\/|frembed|autoembed|\/movie\/|\/tv\//i.test(url);
-  if (isEmbed) {
-    kind = 'v';
-    const iframe = document.createElement('iframe');
-    iframe.src = url;
-    iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-    iframe.allowFullscreen = true;
-    iframe.style.border = '0';
-    iframe.style.width = '100%';
-    iframe.style.height = '100%';
-    $('player').appendChild(iframe);
-    return;
-  }
+  if (!url) { ph('Видео пока не выбрано. Откройте список 📋 или нажмите «Видео».'); return; }
+  const src = toPlayable(url);
+  const rid = rtId(src), id = ytId(src), vk = vkId(src), kpid = kpId(src), p0 = Math.floor(expected());
+  const isFile = /\.(mp4|webm|m3u8|mov|m4v|ogv)(\?|#|$)/i.test(src);
+  const isEmbed = !isFile && /vidsrc|apiplayer|frembed|autoembed|2embed|\/embed\//i.test(src);
   if (vk) {
     kind = 'v';
-    const iframe = document.createElement('iframe');
-    iframe.src = 'https://vk.com/video_ext.php?oid=' + vk.split('_')[0] + '&id=' + vk.split('_')[1] + '&hd=2';
-    iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-    iframe.allowFullscreen = true;
-    iframe.style.border = '0';
-    $('player').appendChild(iframe);
-    $('player').innerHTML += '<div class="ph" style="position:absolute;bottom:8px;left:0;right:0;font-size:13px;opacity:.7">VK Video (синхронизация ограничена)</div>';
-    return;
-  }
-  if (kpid) {
+    $('player').appendChild(mkIframe('https://vk.com/video_ext.php?oid=' + vk.split('_')[0] + '&id=' + vk.split('_')[1] + '&hd=2'));
+    const n = document.createElement('div'); n.className = 'ph note'; n.textContent = 'VK Video (синхронизация ограничена)';
+    $('player').appendChild(n);
+  } else if (kpid) {
     kind = 'v';
-    $('player').innerHTML = '<div class="ph">КиноПоиск не даёт прямое встраивание.<br>Откройте фильм в браузере или используйте ссылку на видео (YouTube/Rutube/mp4).</div>';
-    return;
-  }
-  if (rid) {
+    ph('КиноПоиск не даёт прямое встраивание.<br>Откройте фильм в браузере или используйте ссылку на видео (YouTube/Rutube/mp4).');
+  } else if (rid) {
     kind = 'rt'; rtTime = p0;
     rt = document.createElement('iframe');
-    rt.src = 'https://rutube.ru/play/embed/' + rid + '/?bmstart=' + p0 + rtKey(url);
+    rt.src = 'https://rutube.ru/play/embed/' + rid + '/?bmstart=' + p0 + rtKey(src);
     rt.allow = 'clipboard-write; autoplay; fullscreen'; rt.allowFullscreen = true; rt.style.border = '0';
     $('player').appendChild(rt);
     rt.onload = () => setTimeout(() => apply(expected(), st.playing), 1500);
   } else if (id) {
-    kind = 'yt'; await loadYT(); if (curUrl !== url) return;
+    kind = 'yt';
+    try { await loadYT(); } catch (e) {
+      if (curUrl === url) { kind = ''; ph('YouTube недоступен на этом устройстве или в этой сети.<br>Попробуйте Rutube или mp4.'); }
+      return;
+    }
+    if (curUrl !== url) return;
     const d = document.createElement('div'); d.id = 'ytp'; $('player').appendChild(d);
     yt = new YT.Player('ytp', {
       videoId: id, playerVars: { playsinline: 1, start: p0 },
-      events: { onReady: () => { ytOk = true; apply(expected(), st.playing); }, onStateChange: ytEvt },
+      events: {
+        onReady: () => { ytOk = true; apply(expected(), st.playing); },
+        onStateChange: ytEvt,
+        onError: (e) => tg.showAlert('YouTube не может показать это видео (код ' + e.data + '). Возможно, автор запретил встраивание.')
+      },
     });
+  } else if (isEmbed) {
+    kind = 'v';
+    $('player').appendChild(mkIframe(src));
   } else {
     kind = 'v';
     vid = document.createElement('video'); vid.controls = true; vid.playsInline = true;
     $('player').appendChild(vid);
-    if (/\.m3u8/.test(url) && window.Hls && Hls.isSupported()) { const h = new Hls(); h.loadSource(url); h.attachMedia(vid); }
-    else vid.src = url;
+    if (/\.m3u8/i.test(src) && window.Hls && Hls.isSupported()) { hls = new Hls(); hls.loadSource(src); hls.attachMedia(vid); }
+    else vid.src = src;
+    vid.onerror = () => { if (curUrl === url) tg.showAlert('Не удалось загрузить видео. Проверьте ссылку.'); };
     vid.onplay = () => { lastEvt = Date.now(); if (!st.playing) send('play'); };
     vid.onpause = () => { lastEvt = Date.now(); if (st.playing && !vid.seeking && !vid.ended) send('pause'); };
     vid.onseeked = () => { lastEvt = Date.now(); if (Math.abs(vid.currentTime - expected()) > 1.5) send('seek'); };
@@ -771,7 +787,7 @@ function apply(p, pl) {
   } else if (kind === 'rt' && rt) {
     if (Math.abs(rtTime - p) > 2) { rtCmd('player:setCurrentTime', { time: p }); rtTime = p; }
     rtCmd(pl ? 'player:play' : 'player:pause');
-  } else if (vk) {
+  } else if (kind === 'v' && vid) {
     if (Math.abs(vid.currentTime - p) > 1.5) vid.currentTime = p;
     pl ? vid.play().catch(() => { stuck = 9; $('tap').classList.remove('hide'); }) : vid.pause();
   }
@@ -784,7 +800,7 @@ function send(a) {
   sock.emit('ctl', { a, t });
 }
 sock.on('state', (s) => {
-  if (s.v < st.v) return;
+  if (!room || s.v < st.v) return;
   st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
   if (s.url !== curUrl) setup(s.url); else apply(expected(), st.playing);
 });
@@ -843,7 +859,7 @@ $('msg').onkeydown = (e) => e.key === 'Enter' && sendMsg();
 });
 sock.on('react', (e) => {
   const s = document.createElement('span'); s.className = 'fly'; s.textContent = e;
-  s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2000);
+  s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2600);
 });
 
 let mic = null, voiceOn = false, actx = null;
@@ -948,9 +964,10 @@ $('wlOpen').onclick = wlShow; $('wlBtn').onclick = wlShow;
 $('wlClose').onclick = () => $('wl').classList.add('hide');
 sock.on('wl', (d) => { wlData = d; wlRender(); try { localStorage.setItem('wl_backup', JSON.stringify(d)); } catch (e) {} });
 function playItem(it) {
+  if (room && !can()) { tg.showAlert('Менять видео может только ведущий. Попросите включить «Все управляют».'); return; }
   $('wl').classList.add('hide');
   const go = () => sock.emit('ctl', { a: 'load', url: it.url });
-  if (room) go(); else sock.emit('home', (r) => { enter(r.room); go(); });
+  if (room) go(); else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
 function wlRender() {
   const box = $('wlList'); box.innerHTML = '';
@@ -968,9 +985,10 @@ function wlRender() {
       else { del.dataset.s = '1'; del.textContent = 'Точно?'; setTimeout(() => { del.dataset.s = ''; del.textContent = '🗑'; }, 3000); }
     });
     if (it.watched) {
-      const mine = it.rate[me] || 0;
+      const rates = it.rate || {};
+      const mine = rates[me] || 0;
       for (let n = 1; n <= 5; n++) btn(n <= mine ? '❤️' : '🤍', () => sock.emit('wl:rate', { id: it.id, n }));
-      const v = Object.values(it.rate);
+      const v = Object.values(rates);
       if (v.length) { const a = document.createElement('small'); a.textContent = '★ ' + (v.reduce((x, y) => x + y, 0) / v.length).toFixed(1); row.appendChild(a); }
     }
     d.appendChild(t); d.appendChild(row); box.appendChild(d);
@@ -1029,17 +1047,25 @@ $('invite').onclick = () => {
 };
 
 // ---------- Выйти из комнаты ----------
-$('leave').onclick = () => {
-  if (!confirm('Выйти из комнаты?')) return;
-  sock.emit('vleave');
-  sock.emit('leave');
-  room = null;
+// confirm() в Telegram на части телефонов молча не работает, поэтому сначала родной диалог Telegram
+function ask(msg, yes) {
+  try {
+    if (tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) { tg.showConfirm(msg, (ok) => ok && yes()); return; }
+  } catch (e) {}
+  if (confirm(msg)) yes();
+}
+function doLeave(notify = true) {
+  if (voiceOn) leaveVoice(); // микрофон не должен остаться включённым
+  if (notify) sock.emit('leave');
+  if (hls) { hls.destroy(); hls = null; }
+  room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
+  $('player').innerHTML = ''; $('chat').innerHTML = '';
   $('room').classList.add('hide');
   $('home').classList.remove('hide');
-  $('player').innerHTML = '';
-  kind = '';
-  curUrl = '';
-};
+  if (fs) setFs(false);
+  if (wl) { wl.release().catch(() => {}); wl = null; }
+}
+$('leave').onclick = () => ask('Выйти из комнаты?', () => doLeave(true));
 
 // ---------- Принудительная синхронизация ----------
 $('force').onclick = () => {
@@ -1087,33 +1113,37 @@ $('searchInput').oninput = () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(doSearch, 400);
 };
+let searchSeq = 0;
 async function doSearch() {
   const q = $('searchInput').value.trim();
-  if (q.length < 2) { $('searchResults').innerHTML = ''; return; }
-  $('searchResults').innerHTML = '<p>Ищу…</p>';
+  const my = ++searchSeq; // старые ответы не должны перетирать новые
+  const box = $('searchResults');
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  box.innerHTML = '<p>Ищу…</p>';
   try {
-    const res = await fetch('/search?q=' + encodeURIComponent(q));
+    const res = await api('/search?q=' + encodeURIComponent(q));
     const data = await res.json();
-    if (data.debug) console.log('search debug', data.debug);
+    if (my !== searchSeq) return;
+    const note = (t) => { box.innerHTML = ''; const p = document.createElement('p'); p.textContent = t; box.appendChild(p); };
+    if (res.status === 401) return note('Нет доступа. Откройте приложение кнопкой из Telegram.');
+    if (res.status === 429) return note('Слишком много запросов, подождите минуту.');
     if (!data.results || !data.results.length) {
-      $('searchResults').innerHTML = '<p>Ничего не найдено. Проверь ключи TMDB_KEY / YOUTUBE_KEY на Render и логи.</p>';
-    } else {
-      renderSearch(data.results);
+      return note('Ничего не найдено.' + (data.warn && data.warn.length ? ' ' + data.warn.join('; ') : ''));
     }
+    renderSearch(data.results);
   } catch (e) {
-    $('searchResults').innerHTML = '<p>Ошибка связи с сервером</p>';
+    if (my === searchSeq) box.innerHTML = '<p>Ошибка связи с сервером</p>';
   }
 }
 function renderSearch(items) {
   const box = $('searchResults');
   box.innerHTML = '';
-  if (!items.length) { box.innerHTML = '<p>Ничего не найдено</p>'; return; }
   items.forEach((it) => {
     const d = document.createElement('div');
     d.className = 'sitem';
     if (it.poster) {
       const img = document.createElement('img');
-      img.src = it.poster;
+      img.src = it.poster; img.alt = ''; img.loading = 'lazy';
       d.appendChild(img);
     }
     const info = document.createElement('div');
@@ -1131,7 +1161,7 @@ function renderSearch(items) {
     addBtn.textContent = '📋';
     addBtn.title = 'Добавить в «Посмотрим вместе»';
     addBtn.style.cssText = 'padding:6px 10px;font-size:16px;flex-shrink:0';
-    addBtn.onclick = (e) => { e.stopPropagation(); addToWatchlist(it); };
+    addBtn.onclick = (e) => { e.stopPropagation(); addToWatchlist(it, addBtn); };
     d.appendChild(addBtn);
     d.onclick = () => selectSearch(it);
     box.appendChild(d);
@@ -1139,41 +1169,53 @@ function renderSearch(items) {
 }
 async function selectSearch(it) {
   if (it.source === 'tmdb' && it.type === 'tv') {
-    // показать сезоны
     $('seasonPanel').classList.remove('hide');
     $('seasonTitle').textContent = it.title + ' — выберите сезон';
-    $('seasonList').innerHTML = 'Загрузка…';
+    $('seasonList').textContent = 'Загрузка…';
+    $('seasonPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
-      const res = await fetch('/tmdb/seasons?id=' + it.id);
+      const res = await api('/tmdb/seasons?id=' + encodeURIComponent(it.id));
       const data = await res.json();
-      $('seasonList').innerHTML = '';
-      (data.seasons || []).forEach((s) => {
-        const b = document.createElement('button');
-        b.className = 'sec';
-        b.textContent = 'Сезон ' + s.number + ' (' + s.episodes + ')';
-        b.onclick = () => pickEpisode(it, s);
-        $('seasonList').appendChild(b);
-      });
-    } catch (e) { $('seasonList').innerHTML = 'Ошибка'; }
+      renderSeasons(it, data.seasons || []);
+    } catch (e) { $('seasonList').textContent = 'Ошибка'; }
   } else {
     playSearch(it);
   }
 }
-function pickEpisode(it, season) {
-  const ep = prompt('Номер серии (1–' + season.episodes + '):', '1');
-  if (!ep) return;
-  const n = parseInt(ep, 10);
-  if (n >= 1 && n <= season.episodes) {
-    playSearch(it, season.number, n);
+function renderSeasons(it, seasons) {
+  const box = $('seasonList'); box.innerHTML = '';
+  $('seasonTitle').textContent = it.title + ' — выберите сезон';
+  if (!seasons.length) { box.textContent = 'Сезоны не найдены'; return; }
+  seasons.forEach((s) => {
+    const b = document.createElement('button');
+    b.className = 'sec';
+    b.textContent = 'Сезон ' + s.number + ' (' + s.episodes + ')';
+    b.onclick = () => renderEpisodes(it, s, seasons);
+    box.appendChild(b);
+  });
+}
+// Выбор серии кнопками: prompt() в Telegram на части телефонов не работает
+function renderEpisodes(it, season, seasons) {
+  const box = $('seasonList'); box.innerHTML = '';
+  $('seasonTitle').textContent = it.title + ' — сезон ' + season.number + ', серия:';
+  const back = document.createElement('button');
+  back.textContent = '← Сезоны'; back.style.flex = '1 1 100%';
+  back.onclick = () => renderSeasons(it, seasons);
+  box.appendChild(back);
+  for (let n = 1; n <= season.episodes; n++) {
+    const b = document.createElement('button');
+    b.className = 'sec'; b.textContent = n;
+    b.onclick = () => playSearch(it, season.number, n);
+    box.appendChild(b);
   }
 }
 
-function addToWatchlist(it) {
+function addToWatchlist(it, btn) {
   let url = '';
   if (it.source === 'tmdb') {
     url = it.type === 'tv'
-      ? 'https://www.themoviedb.org/tv/' + it.id
-      : 'https://www.themoviedb.org/movie/' + it.id;
+      ? 'https://vidsrc.to/embed/tv/' + it.id
+      : 'https://vidsrc.to/embed/movie/' + it.id;
   } else if (it.source === 'youtube') {
     url = 'https://www.youtube.com/watch?v=' + it.id;
   } else if (it.source === 'rutube') {
@@ -1181,7 +1223,6 @@ function addToWatchlist(it) {
   }
   if (!url) return;
   sock.emit('wl:add', { title: it.title, url });
-  const btn = event.target;
   btn.textContent = '✓';
   setTimeout(() => { btn.textContent = '📋'; }, 1500);
 }
@@ -1189,7 +1230,6 @@ function addToWatchlist(it) {
 function playSearch(it, season, episode) {
   let url = '';
   if (it.source === 'tmdb') {
-    // Несколько вариантов embed, apiplayer часто блокируется
     if (it.type === 'tv' && season && episode) {
       url = 'https://vidsrc.to/embed/tv/' + it.id + '/' + season + '/' + episode;
     } else {
@@ -1201,11 +1241,12 @@ function playSearch(it, season, episode) {
     url = 'https://rutube.ru/video/' + it.id + '/';
   }
   if (!url) return;
+  if (room && !can()) { tg.showAlert('Менять видео может только ведущий. Попросите включить «Все управляют».'); return; }
   $('searchPanel').classList.add('hide');
   $('seasonPanel').classList.add('hide');
   const go = () => sock.emit('ctl', { a: 'load', url });
   if (room) go();
-  else sock.emit('home', (r) => { enter(r.room); setTimeout(go, 300); });
+  else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
 </script>
 </body>
