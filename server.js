@@ -1,160 +1,215 @@
+'use strict';
 const express = require('express');
 const http = require('http');
+const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { Bot, InlineKeyboard, webhookCallback } = require('grammy');
 
+// Ошибка в одном обработчике не должна ронять весь сервер
+process.on('uncaughtException', (e) => console.error('uncaughtException:', e));
+process.on('unhandledRejection', (e) => console.error('unhandledRejection:', e));
+
 const { BOT_TOKEN, WEBAPP_URL, APP_LINK = '', PORT = 3000 } = process.env;
+const ALLOW_GUEST = process.env.ALLOW_GUEST === '1'; // только для локальной отладки без бота
 const ALLOWED = (process.env.ALLOWED_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
 const isAllowed = (id) => !ALLOWED.length || ALLOWED.includes(String(id));
+const INITDATA_MAX_AGE = 3 * 24 * 3600; // сколько секунд живёт initData из Telegram
+
+if (!BOT_TOKEN && !ALLOW_GUEST) console.warn('⚠️  BOT_TOKEN не задан — вход закрыт. Для локальной отладки: ALLOW_GUEST=1');
+if (BOT_TOKEN && !ALLOWED.length) console.warn('⚠️  ALLOWED_IDS не задан — в кинозал сможет войти любой, кто откроет бота');
+if (BOT_TOKEN && !WEBAPP_URL) console.warn('⚠️  WEBAPP_URL не задан — кнопка «Открыть кинозал» и вебхук работать не будут');
 
 const app = express();
+app.disable('x-powered-by');
 const server = http.createServer(app);
-const io = new Server(server);
+const io = new Server(server, { maxHttpBufferSize: 3e5 }); // 300 КБ на сообщение, чтобы не засыпали мегабайтами
 
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// fetch с таймаутом, чтобы внешний сервис не мог повесить сервер
+const fetchT = (url, opts = {}, ms = 7000) => fetch(url, { ...opts, signal: AbortSignal.timeout(ms) });
+
+// ---------- Проверка Telegram initData ----------
+function checkInitData(init) {
+  if (!BOT_TOKEN || !init) return null;
+  try {
+    const p = new URLSearchParams(init);
+    const hash = p.get('hash');
+    if (!hash) return null;
+    p.delete('hash');
+    const str = [...p].map(([k, v]) => k + '=' + v).sort().join('\n');
+    const key = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
+    const calc = crypto.createHmac('sha256', key).update(str).digest();
+    const got = Buffer.from(hash, 'hex');
+    if (got.length !== calc.length || !crypto.timingSafeEqual(got, calc)) return null;
+    const age = Date.now() / 1000 - Number(p.get('auth_date') || 0);
+    if (!(age >= -300 && age < INITDATA_MAX_AGE)) return null; // просроченные данные не принимаем
+    const u = JSON.parse(p.get('user'));
+    return u && typeof u.id === 'number' ? u : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Кто делает HTTP-запрос (initData приходит в заголовке x-init-data)
+function httpUser(req) {
+  if (BOT_TOKEN) {
+    const u = checkInitData(String(req.get('x-init-data') || ''));
+    return u && isAllowed(u.id) ? u : null;
+  }
+  return ALLOW_GUEST ? { id: 0, first_name: 'Гость' } : null;
+}
+
+const hits = new Map();
+setInterval(() => hits.clear(), 60000).unref();
+function authApi(req, res, next) {
+  const u = httpUser(req);
+  if (!u) return res.status(401).json({ results: [], seasons: [], error: 'auth' });
+  const k = u.id || req.ip;
+  const n = (hits.get(k) || 0) + 1;
+  hits.set(k, n);
+  if (n > 60) return res.status(429).json({ results: [], seasons: [], error: 'rate' }); // 60 запросов в минуту
+  next();
+}
 
 // ---------- Поиск ----------
 const TMDB_KEY = process.env.TMDB_KEY || '';
 const YT_KEY = process.env.YOUTUBE_KEY || '';
 
-app.get('/search', async (q, r) => {
-  const query = (q.query.q || '').trim();
-  const type = q.query.type || 'multi';
-  if (!query || query.length < 2) return r.json({ results: [], debug: 'short query' });
+app.get('/search', authApi, async (req, res) => {
+  const query = String(req.query.q || '').trim().slice(0, 100);
+  if (query.length < 2) return res.json({ results: [] });
+  const enc = encodeURIComponent(query);
+  const warn = [];
 
-  const results = [];
-  const debug = { tmdb: !!TMDB_KEY, yt: !!YT_KEY };
-
-  // TMDB
-  if (TMDB_KEY) {
+  const tmdb = async () => {
+    if (!TMDB_KEY) { warn.push('TMDB_KEY не задан'); return []; }
     try {
-      const url = 'https://api.themoviedb.org/3/search/multi?api_key=' + TMDB_KEY +
-        '&query=' + encodeURIComponent(query) + '&language=ru-RU&include_adult=false';
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.status_code) debug.tmdbErr = data.status_message;
-      (data.results || []).slice(0, 10).forEach((item) => {
-        if (item.media_type === 'person') return;
-        const isTv = item.media_type === 'tv';
-        results.push({
+      const r = await fetchT('https://api.themoviedb.org/3/search/multi?api_key=' + TMDB_KEY +
+        '&query=' + enc + '&language=ru-RU&include_adult=false');
+      const data = await r.json();
+      if (!r.ok || data.status_code) { warn.push('TMDB: ' + (data.status_message || r.status)); return []; }
+      return (data.results || [])
+        .filter((i) => i.media_type === 'movie' || i.media_type === 'tv')
+        .slice(0, 10)
+        .map((item) => ({
           source: 'tmdb',
           id: item.id,
           title: item.title || item.name || 'Без названия',
           year: (item.release_date || item.first_air_date || '').slice(0, 4),
-          type: isTv ? 'tv' : 'movie',
+          type: item.media_type,
           poster: item.poster_path ? 'https://image.tmdb.org/t/p/w200' + item.poster_path : '',
           overview: (item.overview || '').slice(0, 120)
-        });
-      });
-      debug.tmdbCount = (data.results || []).length;
-    } catch (e) { debug.tmdbErr = e.message; console.error('tmdb', e.message); }
-  } else {
-    debug.tmdbErr = 'TMDB_KEY not set';
-  }
+        }));
+    } catch (e) { warn.push('TMDB недоступен'); console.error('tmdb', e.message); return []; }
+  };
 
-  // YouTube
-  if (YT_KEY) {
+  const youtube = async () => {
+    if (!YT_KEY) { warn.push('YOUTUBE_KEY не задан'); return []; }
     try {
-      const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&q=' +
-        encodeURIComponent(query) + '&key=' + YT_KEY;
-      const res = await fetch(url);
-      const data = await res.json();
-      (data.items || []).forEach((item) => {
-        results.push({
+      const r = await fetchT('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&q=' +
+        enc + '&key=' + YT_KEY);
+      const data = await r.json();
+      if (!r.ok) { warn.push('YouTube: ' + ((data.error && data.error.message) || r.status).toString().slice(0, 80)); return []; }
+      return (data.items || [])
+        .filter((i) => i.id && i.id.videoId)
+        .map((item) => ({
           source: 'youtube',
           id: item.id.videoId,
           title: item.snippet.title,
           year: (item.snippet.publishedAt || '').slice(0, 4),
           type: 'video',
-          poster: item.snippet.thumbnails?.medium?.url || '',
+          poster: (item.snippet.thumbnails && item.snippet.thumbnails.medium && item.snippet.thumbnails.medium.url) || '',
           overview: item.snippet.channelTitle
-        });
-      });
-    } catch (e) { console.error('yt', e.message); }
-  }
+        }));
+    } catch (e) { warn.push('YouTube недоступен'); console.error('yt', e.message); return []; }
+  };
 
-  // Rutube — пробуем несколько вариантов
-  try {
-    const urls = [
-      'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query) + '&page=1',
-      'https://rutube.ru/api/search/video/?query=' + encodeURIComponent(query)
-    ];
-    for (const url of urls) {
-      const res = await fetch(url, {
+  const rutube = async () => {
+    try {
+      const r = await fetchT('https://rutube.ru/api/search/video/?query=' + enc + '&page=1', {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Accept': 'application/json, text/plain, */*',
           'Referer': 'https://rutube.ru/'
         }
       });
-      if (res.ok) {
-        const data = await res.json();
-        const items = data.results || data.video || data || [];
-        if (Array.isArray(items) && items.length) {
-          items.slice(0, 5).forEach((item) => {
-            const vid = item.id || item.video_id || item.pk;
-            if (!vid) return;
-            results.push({
-              source: 'rutube',
-              id: String(vid),
-              title: item.title || item.name || 'Видео',
-              year: '',
-              type: 'video',
-              poster: item.thumbnail_url || item.preview_url || '',
-              overview: (item.author && (item.author.name || item.author)) || ''
-            });
-          });
-          debug.rtCount = items.length;
-          break;
-        }
-      } else {
-        debug.rtErr = 'status ' + res.status;
-      }
-    }
-  } catch (e) { debug.rtErr = e.message; console.error('rt', e.message); }
+      if (!r.ok) { warn.push('Rutube: ' + r.status); return []; }
+      const data = await r.json();
+      const items = [data.results, data.video, data].find(Array.isArray) || [];
+      return items
+        .map((item) => ({ item, vid: String(item.id || item.video_id || item.pk || '') }))
+        .filter((x) => /^[0-9a-f]{32}$/i.test(x.vid)) // клиент понимает только 32-символьные id
+        .slice(0, 5)
+        .map(({ item, vid }) => ({
+          source: 'rutube',
+          id: vid,
+          title: item.title || item.name || 'Видео',
+          year: '',
+          type: 'video',
+          poster: item.thumbnail_url || item.preview_url || '',
+          overview: typeof item.author === 'string' ? item.author : (item.author && item.author.name) || ''
+        }));
+    } catch (e) { warn.push('Rutube недоступен'); console.error('rt', e.message); return []; }
+  };
 
-  r.json({ results, debug: process.env.NODE_ENV !== 'production' ? debug : undefined });
+  const [a, b, c] = await Promise.all([tmdb(), youtube(), rutube()]);
+  res.json({ results: [...a, ...b, ...c], warn });
 });
 
-app.get('/tmdb/seasons', async (q, r) => {
-  const id = q.query.id;
-  if (!TMDB_KEY || !id) return r.json({ seasons: [] });
+app.get('/tmdb/seasons', authApi, async (req, res) => {
+  const id = String(req.query.id || '');
+  if (!TMDB_KEY || !/^\d{1,9}$/.test(id)) return res.json({ seasons: [] });
   try {
-    const res = await fetch('https://api.themoviedb.org/3/tv/' + id + '?api_key=' + TMDB_KEY + '&language=ru-RU');
-    const data = await res.json();
+    const r = await fetchT('https://api.themoviedb.org/3/tv/' + id + '?api_key=' + TMDB_KEY + '&language=ru-RU');
+    const data = await r.json();
     const seasons = (data.seasons || [])
-      .filter((s) => s.season_number > 0)
+      .filter((s) => s.season_number > 0 && s.episode_count > 0)
       .map((s) => ({ number: s.season_number, name: s.name, episodes: s.episode_count }));
-    r.json({ seasons, name: data.name });
+    res.json({ seasons, name: data.name });
   } catch (e) {
-    r.json({ seasons: [] });
+    res.json({ seasons: [] });
   }
 });
 
-app.get('/health', (q, r) => {
-  r.set('Cache-Control', 'no-store');
-  r.json({ ok: true, uptime: process.uptime(), rooms: rooms.size, ts: Date.now() });
+app.get('/health', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, uptime: Math.round(process.uptime()), ts: Date.now() });
 });
 
 let botName = '';
-const ICE = [
+let botNameAt = 0;
+let refreshBotName = () => {};
+const STUN = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' }
 ];
-if (process.env.TURN_URL) {
-  ICE.push({
-    urls: process.env.TURN_URL.split(','),
+const TURN = process.env.TURN_URL
+  ? [{
+    urls: process.env.TURN_URL.split(',').map((x) => x.trim()),
     username: process.env.TURN_USER,
     credential: process.env.TURN_PASS
-  });
-}
-app.get('/config', (q, r) => r.json({ link: APP_LINK, bot: botName, ice: ICE }));
+  }]
+  : [];
+// Логин/пароль TURN отдаём только своим, чужие получают один STUN
+app.get('/config', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  // Если Telegram не ответил при старте, имя бота подтягиваем позже (не чаще раза в 30 с)
+  if (BOT_TOKEN && !botName && Date.now() - botNameAt > 30000) { botNameAt = Date.now(); refreshBotName(); }
+  res.json({ link: APP_LINK, bot: botName, ice: httpUser(req) ? [...STUN, ...TURN] : STUN });
+});
 
 // ---------- Бот ----------
+const WEBHOOK_SECRET = BOT_TOKEN
+  ? crypto.createHash('sha256').update('webhook:' + BOT_TOKEN).digest('hex').slice(0, 48)
+  : '';
+
 if (BOT_TOKEN) {
   const bot = new Bot(BOT_TOKEN);
-  bot.api.getMe().then((me) => (botName = me.username)).catch(console.error);
+  bot.catch((err) => console.error('bot error:', (err && err.message) || err));
+  refreshBotName = () => bot.api.getMe().then((me) => (botName = me.username)).catch((e) => console.error('getMe:', e.message));
+  refreshBotName();
 
   bot.command('id', (c) => c.reply('Ваш Telegram ID: ' + c.from.id));
 
@@ -162,8 +217,9 @@ if (BOT_TOKEN) {
     if (!isAllowed(c.from.id)) {
       return c.reply('🔒 Это личный кинозал.\nВаш Telegram ID: ' + c.from.id);
     }
+    if (!WEBAPP_URL) return c.reply('⚠️ Администратор не указал WEBAPP_URL.');
     const m = /^room_(\w+)$/.exec(c.match || '');
-    const url = (WEBAPP_URL || '').replace(/\/$/, '') + (m ? '/?room=' + m[1] : '');
+    const url = WEBAPP_URL.replace(/\/$/, '') + (m ? '/?room=' + m[1] : '');
     return c.reply(
       m ? '🎬 Вас пригласили в комнату! Нажмите кнопку, чтобы войти.' : '🎬 Смотрите кино вместе!',
       {
@@ -172,46 +228,32 @@ if (BOT_TOKEN) {
     );
   });
 
-  app.use('/bot', express.json(), webhookCallback(bot, 'express'));
+  // secretToken: Telegram подписывает каждый запрос, посторонние запросы на /bot получают 401
+  app.use('/bot', express.json(), webhookCallback(bot, 'express', { secretToken: WEBHOOK_SECRET }));
   server.on('listening', () => {
     if (WEBAPP_URL) {
-      bot.api.setWebhook(WEBAPP_URL.replace(/\/$/, '') + '/bot').catch(console.error);
+      bot.api.setWebhook(WEBAPP_URL.replace(/\/$/, '') + '/bot', { secret_token: WEBHOOK_SECRET }).catch(console.error);
     }
   });
 }
 
-// ---------- Проверка Telegram initData ----------
-function checkInitData(init) {
-  if (!BOT_TOKEN) return null;
-  try {
-    const p = new URLSearchParams(init);
-    const hash = p.get('hash');
-    p.delete('hash');
-    const str = [...p].map(([k, v]) => k + '=' + v).sort().join('\n');
-    const key = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
-    if (crypto.createHmac('sha256', key).update(str).digest('hex') !== hash) return null;
-    return JSON.parse(p.get('user'));
-  } catch (e) {
-    return null;
-  }
-}
-
 io.use((s, next) => {
   if (!BOT_TOKEN) {
-    // Гостевой режим для локальной отладки
-    s.user = { id: Date.now() % 100000, name: 'Гость' };
+    if (!ALLOW_GUEST) return next(new Error('auth'));
+    s.user = { id: crypto.randomInt(1, 1e9), name: 'Гость' };
     return next();
   }
-  const u = checkInitData(s.handshake.auth.initData || '');
+  const u = checkInitData((s.handshake.auth && s.handshake.auth.initData) || '');
   if (!u) return next(new Error('auth'));
   if (!isAllowed(u.id)) return next(new Error('forbidden'));
-  s.user = { id: u.id, name: u.first_name || 'Гость' };
+  s.user = { id: u.id, name: String(u.first_name || 'Гость').slice(0, 40) };
   next();
 });
 
 // ---------- Supabase (опционально) ----------
 const { SUPABASE_URL, SUPABASE_KEY } = process.env;
 const sbOn = !!(SUPABASE_URL && SUPABASE_KEY);
+const sbTable = sbOn ? SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/kv' : '';
 const sbHead = String(SUPABASE_KEY || '').startsWith('sb_')
   ? { apikey: SUPABASE_KEY }
   : { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
@@ -225,18 +267,33 @@ async function loadStore() {
     return;
   }
   try {
-    const r = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/kv?key=eq.state&select=value', { headers: sbHead });
-    const j = await r.json();
-    if (j[0]?.value) {
-      store = { ...store, ...j[0].value };
-      storeLoaded = true;
-      console.log('Store loaded:', (store.watch || []).length, 'items,', Object.keys(store.bookmarks || {}).length, 'bookmark rooms');
-    } else {
-      storeLoaded = true;
-      console.log('Store empty or not found');
+    const r = await fetchT(sbTable + '?key=eq.state&select=value', { headers: sbHead }, 5000);
+    const j = await r.json().catch(() => null);
+    // Ошибку чтения нельзя принимать за «пустое хранилище»: иначе следующее сохранение сотрёт данные
+    if (!r.ok || !Array.isArray(j)) throw new Error('HTTP ' + r.status + ' ' + JSON.stringify(j).slice(0, 200));
+    const localWatch = store.watch; // то, что успели добавить, пока Supabase был недоступен
+    if (j[0] && j[0].value) store = { ...store, ...j[0].value };
+    if (!Array.isArray(store.watch)) store.watch = [];
+    if (!store.home) store.home = { url: '', pos: 0 };
+    // Комнаты после перезапуска не существуют, поэтому старые закладки храним только для «Нашего кинозала»
+    const hb = store.bookmarks && store.bookmarks.home;
+    store.bookmarks = hb ? { home: hb } : {};
+    if (localWatch !== store.watch) {
+      for (const x of localWatch) {
+        if (!store.watch.some((y) => y.id === x.id || y.url === x.url)) store.watch.push(x);
+      }
     }
+    storeLoaded = true;
+    console.log('Store loaded:', store.watch.length, 'items');
+    const h = rooms.get('home');
+    if (h && !h.url && store.home.url) {
+      h.url = store.home.url; h.pos = store.home.pos || 0; h.at = Date.now(); h.v++;
+      io.to('home').emit('state', stateOf(h));
+    }
+    if (localWatch.length) save();
   } catch (e) {
-    console.error('load store', e.message);
+    console.error('load store failed:', e.message, '— повтор через 30 с');
+    setTimeout(loadStore, 30000);
   }
 }
 
@@ -246,20 +303,24 @@ function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
-      await fetch(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/kv?on_conflict=key', {
+      const value = { ...store, bookmarks: store.bookmarks.home ? { home: store.bookmarks.home } : {} };
+      const r = await fetchT(sbTable + '?on_conflict=key', {
         method: 'POST',
         headers: { ...sbHead, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
-        body: JSON.stringify({ key: 'state', value: store })
-      });
-      console.log('Store saved,', (store.watch || []).length, 'items');
+        body: JSON.stringify({ key: 'state', value })
+      }, 10000);
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+      console.log('Store saved,', store.watch.length, 'items');
     } catch (e) {
-      console.error('save store', e.message);
+      console.error('save store failed:', e.message, '— повтор через 15 с');
+      setTimeout(save, 15000);
     }
   }, 1500);
 }
 
 // ---------- Комнаты ----------
 const rooms = new Map();
+const MAX_ROOMS = 300;
 const validUrl = (u) => {
   if (typeof u !== 'string') return false;
   const s = u.trim();
@@ -267,8 +328,11 @@ const validUrl = (u) => {
   return /^https?:\/\//i.test(s);
 };
 const curPos = (r) => r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0);
-const uniq = (r) => new Set([...r.members.values()].map((u) => u.id));
+// Один человек с двумя сокетами (переподключение) считается один раз
+const members = (r) => [...new Map([...r.members.values()].map((u) => [u.id, u])).values()];
+const uniq = (r) => new Set(members(r).map((u) => u.id));
 const readyInfo = (r) => ({ ids: [...r.ready], need: uniq(r).size });
+const num = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Number(x)) : 0);
 
 const newRoom = (id, o = {}) => ({
   id,
@@ -282,6 +346,8 @@ const newRoom = (id, o = {}) => ({
   members: new Map(),
   chat: [],
   ready: new Set(),
+  counting: null,
+  timer: null,
   ...o
 });
 
@@ -300,14 +366,20 @@ function persistHome(r) {
   save();
 }
 
+function dropRoom(r) {
+  if (r.members.size) return;
+  clearTimeout(r.counting);
+  rooms.delete(r.id);
+  if (store.bookmarks[r.id]) { delete store.bookmarks[r.id]; save(); }
+}
+
 // Автосохранение позиции «Нашего кинозала» каждые 30 секунд, пока кто-то внутри
 setInterval(() => {
   const r = rooms.get('home');
   if (r && r.members.size > 0 && r.playing) persistHome(r);
-}, 45000);
+}, 30000);
 
 const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: r.pos, at: r.at, v: r.v });
-const members = (r) => [...r.members.values()];
 const full = (r) => ({
   id: r.id,
   host: r.host,
@@ -317,11 +389,13 @@ const full = (r) => ({
   ready: readyInfo(r),
   ...stateOf(r)
 });
+const membersMsg = (r) => ({ members: members(r), host: r.host, everyone: r.everyone });
 
 const REACTIONS = ['😂', '😱', '❤️', '🔥', '👏', '😢'];
-const REACT_OK = 5;
+const MAX_RATE = 5;
 
 function startCount(r) {
+  if (r.counting) return;
   r.pos = curPos(r);
   r.playing = false;
   r.at = Date.now();
@@ -339,23 +413,79 @@ function startCount(r) {
   }, 3500);
 }
 
+function cancelCount(r) {
+  if (!r.counting) return;
+  clearTimeout(r.counting);
+  r.counting = null;
+  io.to(r.id).emit('count', { at: 0 }); // клиент прячет отсчёт
+}
+
+function checkReady(r) {
+  if (r.counting) return;
+  const need = uniq(r).size;
+  if (need > 0 && r.ready.size >= need) startCount(r);
+  else io.to(r.id).emit('ready', readyInfo(r));
+}
+
+const ack = (cb) => (typeof cb === 'function' ? cb : () => {});
+
 io.on('connection', (s) => {
   s.join('all');
+  s.on('error', () => {});
+  s.emit('hello', { id: s.user.id, name: s.user.name });
+
+  // Антиспам: не больше 150 событий за 10 секунд (сигналы голоса не считаем)
+  let bucket = 0;
+  let bucketAt = Date.now();
+  s.use((packet, next) => {
+    if (packet[0] === 'vsig') return next();
+    const t = Date.now();
+    if (t - bucketAt > 10000) { bucket = 0; bucketAt = t; }
+    if (++bucket > 150) return; // лишнее молча отбрасываем
+    next();
+  });
+
+  // Голос
+  const vleaveIn = (r) => {
+    if (r && r.voice && r.voice.delete(s.id)) s.to(r.id).emit('vleft', s.id);
+  };
+  const vleave = () => vleaveIn(rooms.get(s.roomId));
+
+  const exitRoom = () => {
+    const r = rooms.get(s.roomId);
+    s.roomId = null;
+    if (!r) return;
+    vleaveIn(r);
+    r.members.delete(s.id);
+    s.leave(r.id);
+    if (!uniq(r).has(s.user.id)) r.ready.delete(s.user.id);
+    if (r.members.size === 0) {
+      cancelCount(r);
+      r.ready.clear();
+      if (r.id !== 'home') {
+        clearTimeout(r.timer);
+        r.timer = setTimeout(() => dropRoom(r), 30 * 60 * 1000);
+      }
+      return;
+    }
+    // Ведущий ушёл — передаём управление следующему
+    if (r.id !== 'home' && !uniq(r).has(r.host)) r.host = members(r)[0].id;
+    io.to(r.id).emit('members', membersMsg(r));
+    checkReady(r);
+  };
 
   const enter = (r, cb) => {
+    if (s.roomId && s.roomId !== r.id) exitRoom();
     clearTimeout(r.timer);
+    r.timer = null;
     s.join(r.id);
     s.roomId = r.id;
     r.members.set(s.id, s.user);
     cb({ ok: true, room: full(r) });
-    s.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
+    s.to(r.id).emit('members', membersMsg(r));
+    s.to(r.id).emit('ready', readyInfo(r));
   };
 
-  // Голос
-  const vleave = () => {
-    const r = rooms.get(s.roomId);
-    if (r?.voice?.delete(s.id)) s.to(r.id).emit('vleft', s.id);
-  };
   s.on('vjoin', (cb) => {
     const r = rooms.get(s.roomId);
     if (!r || typeof cb !== 'function') return;
@@ -366,7 +496,7 @@ io.on('connection', (s) => {
   });
   s.on('vsig', (m) => {
     const r = rooms.get(s.roomId);
-    if (!r?.voice || !m || !r.voice.has(s.id) || !r.voice.has(m.to)) return;
+    if (!r || !r.voice || !m || !r.voice.has(s.id) || !r.voice.has(m.to)) return;
     io.to(m.to).emit('vsig', { from: s.id, data: m.data });
   });
   s.on('vleave', vleave);
@@ -374,26 +504,29 @@ io.on('connection', (s) => {
   s.on('ts', (cb) => typeof cb === 'function' && cb(Date.now()));
 
   s.on('create', (url, cb) => {
-    if (!validUrl(url)) return cb({ ok: false });
+    cb = ack(cb);
+    if (!validUrl(url) || rooms.size >= MAX_ROOMS) return cb({ ok: false });
     const id = crypto.randomBytes(4).toString('hex');
-    const r = newRoom(id, { url, host: s.user.id });
+    const r = newRoom(id, { url: url.trim(), host: s.user.id });
     rooms.set(id, r);
     enter(r, cb);
   });
 
-  s.on('home', (cb) => enter(getHome(), cb));
+  s.on('home', (cb) => enter(getHome(), ack(cb)));
 
   s.on('join', (id, cb) => {
-    const r = String(id) === 'home' ? getHome() : rooms.get(String(id));
+    cb = ack(cb);
+    const key = String(id).trim().toLowerCase().slice(0, 20);
+    const r = key === 'home' ? getHome() : rooms.get(key);
     if (!r) return cb({ ok: false });
     enter(r, cb);
   });
 
   s.on('ctl', (m) => {
     const r = rooms.get(s.roomId);
-    if (!r || !m) return;
+    if (!r || !m || typeof m !== 'object') return;
     if (r.host !== s.user.id && !r.everyone) return;
-    const t = Number(m.t) || 0;
+    const t = num(m.t);
     if (m.a === 'play' || m.a === 'pause') {
       r.playing = m.a === 'play';
       r.pos = t;
@@ -402,7 +535,10 @@ io.on('connection', (s) => {
       r.pos = t;
       r.at = Date.now();
     } else if (m.a === 'load' && validUrl(m.url)) {
-      r.url = m.url;
+      cancelCount(r);
+      r.ready.clear();
+      io.to(r.id).emit('ready', readyInfo(r));
+      r.url = m.url.trim();
       r.pos = 0;
       r.playing = false;
       r.at = Date.now();
@@ -417,8 +553,7 @@ io.on('connection', (s) => {
     if (!r || r.counting) return;
     if (r.ready.has(s.user.id)) r.ready.delete(s.user.id);
     else r.ready.add(s.user.id);
-    if (r.ready.size >= uniq(r).size) startCount(r);
-    else io.to(r.id).emit('ready', readyInfo(r));
+    checkReady(r);
   });
 
   // Список «Посмотрим вместе»
@@ -430,22 +565,46 @@ io.on('connection', (s) => {
 
   s.on('wl:get', (cb) => typeof cb === 'function' && cb(store.watch));
   s.on('wl:add', (m) => {
-    if (!m || !validUrl(m.url) || store.watch.length >= 200) {
-      console.log('wl:add rejected', m && m.url);
-      return;
-    }
-    const title = String(m.title || '').trim().slice(0, 100) || m.url.slice(0, 60);
+    if (!m || !validUrl(m.url) || store.watch.length >= 200) return;
+    const url = m.url.trim();
+    if (store.watch.some((x) => x.url === url)) return; // такой уже есть
+    const title = String(m.title || '').trim().slice(0, 100) || url.slice(0, 60);
     store.watch.push({
       id: crypto.randomBytes(4).toString('hex'),
       title,
-      url: m.url,
+      url,
       by: s.user.name,
       watched: false,
       rate: {}
     });
     wlSend();
   });
+  // Восстановление списка из копии на телефоне, если на сервере пусто и Supabase не хранит данные
+  s.on('wl:restore', (arr) => {
+    if (!Array.isArray(arr)) return;
+    if ((sbOn && storeLoaded) || store.watch.length) return s.emit('wl', store.watch);
+    for (const it of arr.slice(0, 200)) {
+      if (!it || !validUrl(it.url)) continue;
+      const rate = {};
+      if (it.rate && typeof it.rate === 'object') {
+        for (const [k, v] of Object.entries(it.rate)) {
+          const n = Number(v);
+          if (n >= 1 && n <= MAX_RATE) rate[String(k).slice(0, 20)] = n;
+        }
+      }
+      store.watch.push({
+        id: crypto.randomBytes(4).toString('hex'),
+        title: String(it.title || '').trim().slice(0, 100) || it.url.slice(0, 60),
+        url: it.url.trim(),
+        by: String(it.by || s.user.name).slice(0, 40),
+        watched: !!it.watched,
+        rate
+      });
+    }
+    wlSend();
+  });
   s.on('wl:del', (id) => {
+    if (typeof id !== 'string') return;
     store.watch = store.watch.filter((x) => x.id !== id);
     wlSend();
   });
@@ -459,7 +618,8 @@ io.on('connection', (s) => {
   s.on('wl:rate', (m) => {
     const x = m && wlFind(m.id);
     const n = m && Number(m.n);
-    if (x && n >= 1 && n <= REACT_OK) {
+    if (x && n >= 1 && n <= MAX_RATE) {
+      x.rate = x.rate || {};
       x.rate[s.user.id] = n;
       wlSend();
     }
@@ -473,13 +633,15 @@ io.on('connection', (s) => {
     const r = rooms.get(s.roomId);
     if (!r || r.host !== s.user.id) return;
     r.everyone = !!v;
-    io.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
+    io.to(r.id).emit('members', membersMsg(r));
   });
 
   s.on('chat', (text) => {
     const r = rooms.get(s.roomId);
-    if (!r || typeof text !== 'string' || !text.trim()) return;
-    const m = { uid: s.user.id, name: s.user.name, text: text.slice(0, 300) };
+    if (!r || typeof text !== 'string') return;
+    text = text.trim().slice(0, 300);
+    if (!text) return;
+    const m = { uid: s.user.id, name: s.user.name, text };
     r.chat.push(m);
     if (r.chat.length > 100) r.chat.shift();
     io.to(r.id).emit('chat', m);
@@ -493,13 +655,13 @@ io.on('connection', (s) => {
   s.on('bm:add', (m) => {
     const r = rooms.get(s.roomId);
     if (!r || !m) return;
-    const t = Math.max(0, Number(m.t) || 0);
+    const t = num(m.t);
     const note = String(m.note || '').trim().slice(0, 80) || 'Момент';
     if (!store.bookmarks[r.id]) store.bookmarks[r.id] = [];
     const list = store.bookmarks[r.id];
     list.push({ id: crypto.randomBytes(3).toString('hex'), t, note, by: s.user.name, at: Date.now() });
     if (list.length > 30) list.shift();
-    save();
+    if (r.id === 'home') save();
     io.to(r.id).emit('bm', list);
   });
   s.on('bm:get', (cb) => {
@@ -508,10 +670,9 @@ io.on('connection', (s) => {
   });
   s.on('bm:del', (id) => {
     const r = rooms.get(s.roomId);
-    if (!r) return;
-    const list = store.bookmarks[r.id] || [];
-    store.bookmarks[r.id] = list.filter((x) => x.id !== id);
-    save();
+    if (!r || typeof id !== 'string') return;
+    store.bookmarks[r.id] = (store.bookmarks[r.id] || []).filter((x) => x.id !== id);
+    if (r.id === 'home') save();
     io.to(r.id).emit('bm', store.bookmarks[r.id]);
   });
   s.on('bm:jump', (id) => {
@@ -538,36 +699,8 @@ io.on('connection', (s) => {
     io.to(r.id).emit('chat', { uid: 0, name: 'Система', text: '🔄 Принудительная синхронизация' });
   });
 
-  s.on('leave', () => {
-    const r = rooms.get(s.roomId);
-    if (!r) return;
-    vleave();
-    r.members.delete(s.id);
-    r.ready.delete(s.user.id);
-    s.leave(r.id);
-    s.roomId = null;
-    io.to(r.id).emit('ready', readyInfo(r));
-    io.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
-    if (r.members.size === 0 && r.id !== 'home') {
-      r.timer = setTimeout(() => rooms.delete(r.id), 30 * 60 * 1000);
-    }
-  });
-
-  s.on('disconnect', () => {
-    vleave();
-    const r = rooms.get(s.roomId);
-    if (!r) return;
-    r.members.delete(s.id);
-    r.ready.delete(s.user.id);
-    io.to(r.id).emit('ready', readyInfo(r));
-    if (r.members.size === 0) {
-      if (r.id === 'home') return;
-      r.timer = setTimeout(() => rooms.delete(r.id), 30 * 60 * 1000);
-      return;
-    }
-    if (!members(r).some((u) => u.id === r.host)) r.host = members(r)[0].id;
-    io.to(r.id).emit('members', { members: members(r), host: r.host, everyone: r.everyone });
-  });
+  s.on('leave', exitRoom);
+  s.on('disconnect', exitRoom);
 });
 
 loadStore().finally(() => {
