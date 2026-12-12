@@ -34,12 +34,12 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 input { font-family: inherit; }
 input::placeholder { color: var(--hint); }
 
-.bt { height: 44px; border-radius: 22px; border: 0; background: var(--accent); color: #15131c; font-size: 15px; font-weight: 700; padding: 0 18px; }
-.bs { height: 44px; border-radius: 22px; border: 0; background: var(--bg3); color: var(--text); font-size: 15px; font-weight: 600; padding: 0 16px; }
-.sm { height: 36px; border-radius: 18px; border: 0; background: var(--bg3); font-size: 13px; font-weight: 600; padding: 0 12px; }
-.in { height: 44px; box-sizing: border-box; border-radius: 22px; border: 0; background: var(--bg2); color: var(--text); padding: 0 16px; font-size: 15px; width: 100%; min-width: 0; }
+.bt { height: 36px; border-radius: 18px; border: 0; background: var(--accent); color: #15131c; font-size: 14px; font-weight: 700; padding: 0 14px; }
+.bs { height: 36px; border-radius: 18px; border: 0; background: var(--bg3); color: var(--text); font-size: 14px; font-weight: 600; padding: 0 12px; }
+.sm { height: 30px; border-radius: 15px; border: 0; background: var(--bg3); font-size: 12px; font-weight: 600; padding: 0 10px; }
+.in { height: 36px; box-sizing: border-box; border-radius: 18px; border: 0; background: var(--bg2); color: var(--text); padding: 0 14px; font-size: 14px; width: 100%; min-width: 0; }
 .cd { background: var(--bg2); border-radius: 22px; }
-.ib { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: var(--bg3); display: flex; align-items: center; justify-content: center; padding: 0; }
+.ib { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 0; background: var(--bg3); display: flex; align-items: center; justify-content: center; padding: 0; font-size: 16px; }
 .lb { margin: 20px 4px 8px; font-size: 13px; font-weight: 700; color: var(--hint); }
 .hd { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 8px 16px 0; box-sizing: border-box; font-size: 22px; font-weight: 800; }
 
@@ -56,13 +56,13 @@ input::placeholder { color: var(--hint); }
 .progress > div { height: 100%; border-radius: 2px; background: var(--accent); }
 .play-round { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; border: 0; background: var(--accent); color: #15131c; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(184,168,255,.3); padding: 0; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-.tile { height: 76px; border: 0; text-align: left; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg2); border-radius: 18px; color: var(--text); font-size: 14px; font-weight: 700; }
+.tile { height: 64px; border: 0; text-align: left; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg2); border-radius: 16px; color: var(--text); font-size: 13px; font-weight: 700; }
 #err { margin: 12px 4px 0; font-size: 14px; font-weight: 600; color: var(--accent2); min-height: 22px; }
 
 /* Room */
 #room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--bg); }
 #topbar { flex: 0 0 auto; height: 68px; padding: 12px 16px 0; display: flex; align-items: flex-start; gap: 8px; }
-#left { position: relative; flex: 0 0 auto; margin: 0 16px; height: 180px; border-radius: 20px; overflow: hidden; background: #000; box-shadow: 0 10px 28px rgba(0,0,0,.4); }
+#left { position: relative; flex: 0 0 auto; margin: 0 16px; height: 150px; border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 #player { position: relative; width: 100%; height: 100%; }
 #player video, #player iframe { width: 100%; height: 100%; border: 0; }
 .sync-badge { position: absolute; left: 12px; bottom: 12px; padding: 5px 12px; border-radius: 14px; background: rgba(21,19,28,.88); color: var(--d9); font-size: 12px; font-weight: 600; }
@@ -77,7 +77,7 @@ input::placeholder { color: var(--hint); }
 #controls { flex: 0 0 auto; margin: 8px 16px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 #controls button { height: 52px; border-radius: 16px; border: 0; background: var(--bg2); color: var(--text); font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
 #side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-#chat { flex: 1 1 auto; overflow-y: auto; padding: 8px 16px; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+#chat { flex: 1 1 auto; overflow-y: auto; padding: 6px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; min-height: 80px; }
 #chat p { margin: 0; max-width: 82%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; }
 #chat p.me { align-self: flex-end; background: var(--accent); color: #15131c; border-bottom-right-radius: 6px; }
 #chat p.other { align-self: flex-start; background: var(--bg3); border-bottom-left-radius: 6px; }
@@ -159,6 +159,36 @@ body.fs #side { display: none; }
 #send { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 #topbar { padding-top: calc(8px + env(safe-area-inset-top)); }
 
+
+
+
+/* Smaller beautiful buttons */
+.wr { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+
+.wr button, .wr button.sec {
+  min-width: 22px !important;
+  height: 22px !important;
+  padding: 0 4px !important;
+  font-size: 11px !important;
+  border-radius: 11px !important;
+  border: 0 !important;
+  background: #262234 !important;
+  color: #efeaf5 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: none !important;
+}
+.wr button:active { transform: scale(0.94); opacity: 0.85; }
+#controls button {
+  height: 36px !important; border-radius: 18px !important;
+  font-size: 9px !important; gap: 1px !important; padding: 2px !important;
+}
+.player-controls { height: 44px !important; margin: 4px 16px 0 !important; gap: 14px !important; }
+.big-play { width: 44px !important; height: 44px !important; font-size: 14px !important; border-radius: 50% !important; }
+.rc { width: 32px !important; height: 32px !important; font-size: 11px !important; border-radius: 50% !important; }
+#wlAddBtn { width: 34px !important; height: 34px !important; font-size: 16px !important; border-radius: 50% !important; }
+
 </style>
 </head>
 <body>
@@ -172,8 +202,8 @@ body.fs #side { display: none; }
     <div class="hero-overlay">
       <div class="hero-info">
         <div class="hero-title">Наш кинозал</div>
-        <div class="hero-sub" id="heroSub">Дюна: Часть вторая · 00:41</div>
-        <div class="progress"><div id="heroProg" style="width:25%"></div></div>
+        <div class="hero-sub" id="heroSub">Продолжить просмотр</div>
+        <div class="progress"><div id="heroProg" style="width:0%"></div></div>
       </div>
       <button id="homeBtn" class="play-round" aria-label="Войти в Наш кинозал">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
@@ -537,6 +567,7 @@ function send(a) {
   sock.emit('ctl', { a, t });
 }
 sock.on('state', (s) => {
+  if (room && room.id === 'home') updateHero(s.url || curUrl, expected());
   if (!room || s.v < st.v) return;
   st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
   if (s.url !== curUrl) setup(s.url); else apply(expected(), st.playing);
@@ -605,6 +636,7 @@ $('joinBtn').onclick = () => {
 
 function enter(r) {
   keepAwake();
+  if (r.id === 'home') updateHero(r.url, r.pos);
   const first = !room;
   room = r;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
@@ -665,6 +697,7 @@ function doLeave(notify = true) {
   if (voiceOn) leaveVoice(); // микрофон не должен остаться включённым
   if (notify) sock.emit('leave');
   if (hls) { hls.destroy(); hls = null; }
+  if (room && room.id === 'home') updateHero(curUrl, expected());
   room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
   $('player').innerHTML = ''; $('chat').innerHTML = '';
   $('room').classList.add('hide');
@@ -1079,6 +1112,33 @@ function playSearch(it, season, episode) {
   b.onclick = () => { vibOn = !vibOn; try { localStorage.setItem('vib', vibOn ? '1' : '0'); } catch (e) {} ui(); buzz(); };
   ui(); $('react').appendChild(b);
 })();
+
+
+function updateHero(url, pos, dur) {
+  const sub = $('heroSub');
+  const prog = $('heroProg');
+  if (!sub) return;
+  if (!url) {
+    sub.textContent = 'Ничего не играет';
+    if (prog) prog.style.width = '0%';
+    return;
+  }
+  // Simple title from URL
+  let title = 'Видео';
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes('youtube') || u.hostname.includes('youtu.be')) title = 'YouTube';
+    else if (u.hostname.includes('rutube')) title = 'Rutube';
+    else if (u.hostname.includes('vk')) title = 'VK';
+    else title = u.pathname.split('/').pop().slice(0, 30) || 'Видео';
+  } catch (e) {}
+  const t = Math.floor(pos || 0);
+  const mm = Math.floor(t / 60);
+  const ss = String(t % 60).padStart(2, '0');
+  sub.textContent = title + ' · ' + mm + ':' + ss;
+  if (prog && dur) prog.style.width = Math.min(100, (pos / dur * 100)) + '%';
+  else if (prog) prog.style.width = '15%';
+}
 
 sock.on('connect', async () => {
   $('err').textContent = '';
