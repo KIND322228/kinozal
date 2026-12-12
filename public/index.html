@@ -4,28 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Кинозал</title>
+<!-- Telegram подставляет цвета темы, поэтому подключаем до отрисовки. socket.io и сам скрипт подключены внизу. -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="/socket.io/socket.io.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17"></script>
 <style>
 *{box-sizing:border-box}
 :root {
-  --bg: var(--tg-theme-bg-color, #0c0c0f);
-  --bg2: var(--tg-theme-secondary-bg-color, #16161a);
-  --bg3: #1e1e24;
-  --text: var(--tg-theme-text-color, #f5f5f7);
-  --hint: var(--tg-theme-hint-color, #8a8a93);
-  --accent: #6d8cff;
-  --accent2: #a78bfa;
-  --radius: 18px;
-  --radius-sm: 12px;
-  --shadow: 0 8px 32px rgba(0,0,0,.35);
-  --shadow-sm: 0 2px 12px rgba(0,0,0,.2);
+  --bg: #15131c;
+  --bg2: #1e1b27;
+  --bg3: #262234;
+  --bg4: #2b2545;
+  --text: #efeaf5;
+  --hint: #a8a2b8;
+  --accent: #b8a8ff;
+  --accent2: #ffb59a;
+  --d9: #d9d0ff;
 }
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  background: var(--bg);
+  font-family: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #15131c;
   color: var(--text);
   height: 100vh; height: 100dvh;
   display: flex; flex-direction: column;
@@ -33,447 +30,272 @@ body {
   overflow: hidden;
 }
 .hide { display: none !important; }
+button { font-family: inherit; cursor: pointer; color: inherit; }
+input { font-family: inherit; }
+input::placeholder { color: var(--hint); }
 
-/* ===== HOME ===== */
-#home {
-  padding: 32px 20px 40px;
-  display: flex; flex-direction: column; gap: 14px;
-  max-width: 440px; margin: 0 auto; width: 100%;
-  overflow-y: auto;
-}
-#home h1 {
-  margin: 0;
-  font-size: 36px; font-weight: 800; letter-spacing: -1px;
-  background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-}
-.subtitle {
-  margin: -8px 0 12px;
-  font-size: 15px; color: var(--hint); text-align: center;
-}
-input, button {
-  font-size: 16px; padding: 15px 18px;
-  border-radius: var(--radius);
-  border: 1px solid rgba(255,255,255,.07);
-  background: var(--bg2);
-  color: var(--text);
-  transition: transform .15s cubic-bezier(.3,1.4,.6,1), background .2s ease, box-shadow .2s ease, border-color .2s ease;
-}
-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(109,140,255,.18);
-}
-button {
-  background: linear-gradient(135deg, var(--accent), #5a7cff);
-  border: none;
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: var(--shadow-sm);
-}
-button:active { transform: scale(.975); }
-button.sec {
-  background: var(--bg2);
-  color: var(--text);
-  box-shadow: none;
-  border: 1px solid rgba(255,255,255,.06);
-}
-button.danger {
-  background: linear-gradient(135deg, #3d1f1f, #2a1515);
-  color: #ff7a7a;
-}
-#err { color: #ff6b6b; min-height: 22px; font-size: 14px; text-align: center; }
-.divider {
-  text-align: center; font-size: 13px; color: var(--hint);
-  margin: 6px 0; position: relative;
-}
-.divider::before, .divider::after {
-  content: ""; position: absolute; top: 50%; width: 26%; height: 1px;
-  background: rgba(255,255,255,.1);
-}
-.divider::before { left: 0; }
-.divider::after { right: 0; }
+.bt { height: 44px; border-radius: 22px; border: 0; background: var(--accent); color: #15131c; font-size: 15px; font-weight: 700; padding: 0 18px; }
+.bs { height: 44px; border-radius: 22px; border: 0; background: var(--bg3); color: var(--text); font-size: 15px; font-weight: 600; padding: 0 16px; }
+.sm { height: 36px; border-radius: 18px; border: 0; background: var(--bg3); font-size: 13px; font-weight: 600; padding: 0 12px; }
+.in { height: 44px; box-sizing: border-box; border-radius: 22px; border: 0; background: var(--bg2); color: var(--text); padding: 0 16px; font-size: 15px; width: 100%; min-width: 0; }
+.cd { background: var(--bg2); border-radius: 22px; }
+.ib { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: var(--bg3); display: flex; align-items: center; justify-content: center; padding: 0; }
+.lb { margin: 20px 4px 8px; font-size: 13px; font-weight: 700; color: var(--hint); }
+.hd { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 8px 16px 0; box-sizing: border-box; font-size: 22px; font-weight: 800; }
 
-/* ===== ROOM ===== */
-#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; padding-top: env(safe-area-inset-top); }
-#left {
-  position: relative; aspect-ratio: 16/9;
-  background: #000; width: 100%;
-  border-radius: 0 0 24px 24px; overflow: hidden;
-  box-shadow: var(--shadow);
-}
-#player { position: relative; width: 100%; height: 100%; background: #000; }
-#player video, #player iframe { width: 100%; height: 100%; }
-#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; background: var(--bg); overflow: hidden; }
-#tap {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.72); backdrop-filter: blur(6px);
-  font-size: 18px; font-weight: 500; z-index: 5;
-  letter-spacing: .3px;
-}
-#topbar {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 12px; background: var(--bg2);
-  font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.04);
-  flex-shrink: 0;
-}
-#info { font-weight: 600; }
-#net { font-size: 13px; font-weight: 500; }
-#controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px 8px;
-  background: var(--bg);
-  flex-shrink: 0;
-}
-#controls button {
-  padding: 6px 8px;
-  font-size: 11px;
-  border-radius: 10px;
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-#controls button.danger {
-  flex: 1 1 100%;
-  padding: 8px;
-  margin-top: 2px;
-}
-#chat {
-  flex: 1 1 auto; overflow-y: auto; padding: 8px 10px 4px;
-  font-size: 14px; display: flex; flex-direction: column; gap: 5px;
-  min-height: 120px;
-}
-#chat p {
-  margin: 0; max-width: 82%; padding: 10px 14px;
-  border-radius: 18px; line-height: 1.4; word-break: break-word;
-  animation: msgIn .3s cubic-bezier(.2,.7,0,1.15);
-}
-#chat p.me {
-  align-self: flex-end;
-  background: linear-gradient(135deg, var(--accent), #5a7cff);
-  color: #fff; border-bottom-right-radius: 6px;
-}
-#chat p.other {
-  align-self: flex-start;
-  background: var(--bg3);
-  border-bottom-left-radius: 6px;
-}
-#chat b { font-weight: 600; opacity: .85; display: block; font-size: 13px; margin-bottom: 2px; }
-@keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
-#vstat { padding: 4px 16px; font-size: 13px; color: var(--hint); }
-#react {
-  display: flex; gap: 3px; padding: 4px 8px; flex-wrap: wrap;
-  background: var(--bg); flex-shrink: 0;
-}
-#react button {
-  background: var(--bg2); padding: 2px 5px; font-size: 14px;
-  border-radius: 8px; border: 1px solid rgba(255,255,255,.05);
-  box-shadow: none; min-width: 28px; min-height: 28px;
-}
-#send {
-  display: flex; gap: 8px; padding: 10px 14px;
-  padding-bottom: calc(10px + env(safe-area-inset-bottom));
-  background: var(--bg2);
-}
-#send input { flex: 1; border-radius: 20px; }
-.fly {
-  position: fixed; z-index: 50; bottom: 110px;
-  font-size: 26px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards;
-  pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4));
-}
-@keyframes fly { 0% { opacity: 1; transform: translateY(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-280px) scale(1.15); } }
+/* Home */
+#home { padding: 24px 16px 40px; max-width: 440px; margin: 0 auto; width: 100%; overflow-y: auto; flex: 1; }
+#home h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.5px; line-height: 40px; }
+.subtitle { font-size: 15px; color: var(--hint); margin-top: 4px; }
+.hero-card { position: relative; margin-top: 16px; height: 150px; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,.4); background: linear-gradient(160deg, #3a2f5c, #120f1a); }
+.hero-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px; background: rgba(21,19,28,.9); display: flex; align-items: center; gap: 12px; }
+.hero-info { flex: 1; min-width: 0; }
+.hero-title { font-size: 18px; font-weight: 800; }
+.hero-sub { font-size: 13px; color: var(--hint); margin-top: 2px; }
+.progress { height: 4px; border-radius: 2px; background: var(--bg3); margin-top: 10px; }
+.progress > div { height: 100%; border-radius: 2px; background: var(--accent); }
+.play-round { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; border: 0; background: var(--accent); color: #15131c; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(184,168,255,.3); padding: 0; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.tile { height: 76px; border: 0; text-align: left; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg2); border-radius: 18px; color: var(--text); font-size: 14px; font-weight: 700; }
+#err { margin: 12px 4px 0; font-size: 14px; font-weight: 600; color: var(--accent2); min-height: 22px; }
 
-/* Landscape */
+/* Room */
+#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--bg); }
+#topbar { flex: 0 0 auto; height: 68px; padding: 12px 16px 0; display: flex; align-items: flex-start; gap: 8px; }
+#left { position: relative; flex: 0 0 auto; margin: 0 16px; height: 180px; border-radius: 20px; overflow: hidden; background: #000; box-shadow: 0 10px 28px rgba(0,0,0,.4); }
+#player { position: relative; width: 100%; height: 100%; }
+#player video, #player iframe { width: 100%; height: 100%; border: 0; }
+.sync-badge { position: absolute; left: 12px; bottom: 12px; padding: 5px 12px; border-radius: 14px; background: rgba(21,19,28,.88); color: var(--d9); font-size: 12px; font-weight: 600; }
+.player-controls { flex: 0 0 auto; margin: 8px 16px 0; height: 64px; display: flex; align-items: center; justify-content: center; gap: 20px; }
+.rc { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--bg3); color: var(--text); font-weight: 700; font-size: 14px; }
+.big-play { width: 64px; height: 64px; border-radius: 50%; border: 0; background: var(--accent); box-shadow: 0 8px 20px rgba(184,168,255,.3); display: flex; align-items: center; justify-content: center; padding: 0; font-size: 18px; }
+.progress-wrap { flex: 0 0 auto; margin: 8px 16px 0; }
+.bar { position: relative; height: 28px; }
+.bar-bg { position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: var(--bg3); }
+.bar-fill { height: 100%; border-radius: 3px; background: var(--accent); width: 25%; }
+.times { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--hint); font-variant-numeric: tabular-nums; }
+#controls { flex: 0 0 auto; margin: 8px 16px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#controls button { height: 52px; border-radius: 16px; border: 0; background: var(--bg2); color: var(--text); font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
+#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+#chat { flex: 1 1 auto; overflow-y: auto; padding: 8px 16px; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+#chat p { margin: 0; max-width: 82%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; }
+#chat p.me { align-self: flex-end; background: var(--accent); color: #15131c; border-bottom-right-radius: 6px; }
+#chat p.other { align-self: flex-start; background: var(--bg3); border-bottom-left-radius: 6px; }
+#react { display: flex; gap: 4px; padding: 4px 16px; flex-wrap: wrap; flex-shrink: 0; }
+#react button { background: var(--bg2); padding: 4px 8px; font-size: 16px; border-radius: 12px; border: 0; min-width: 36px; }
+#send { display: flex; gap: 8px; padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--bg); flex-shrink: 0; }
+#send input { flex: 1; }
+#net { height: 44px; padding: 0 14px; border-radius: 22px; background: var(--bg2); display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-left: auto; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+/* Panels */
+.panel { position: fixed; inset: 0; overflow-y: auto; background: var(--bg); z-index: 80; padding: 0 0 40px; }
+.wi { background: var(--bg2); border-radius: 22px; padding: 14px 16px; margin: 12px 16px; }
+.sitem { display: flex; gap: 12px; align-items: center; padding: 10px; margin: 8px 16px; background: var(--bg2); border-radius: 22px; }
+.sitem img { width: 56px; height: 84px; object-fit: cover; border-radius: 12px; background: #222; }
+
+/* Overlays */
+#count { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; font-size: 32vw; font-weight: 800; color: #fff; background: rgba(0,0,0,.75); }
+#offline { position: fixed; z-index: 60; top: 0; left: 0; right: 0; padding: 12px; text-align: center; background: #c45c5c; color: #fff; font-weight: 600; }
+#fsCtl { display: none; position: fixed; z-index: 40; bottom: calc(20px + env(safe-area-inset-bottom)); right: 14px; gap: 8px; }
+body.fs #fsCtl { display: flex; }
+#fsCtl button { background: rgba(21,19,28,.8); padding: 10px 14px; border-radius: 14px; border: 0; color: #fff; }
+
 @media (orientation: landscape) and (max-height: 540px) {
   #room { flex-direction: row; }
-  #left { aspect-ratio: auto; height: 100%; flex: 1.6; width: auto; border-radius: 0; }
-  #side { flex: 1; width: auto; min-width: 240px; max-width: 38%; display: flex; flex-direction: column; }
-  #controls { padding: 4px 6px; gap: 3px; }
-  #controls button { padding: 5px 6px; font-size: 10px; }
-  #chat { min-height: 80px; flex: 1 1 auto; font-size: 13px; }
-  #react { padding: 3px 4px; }
-  #react button { padding: 2px 5px; font-size: 14px; }
-  #send { padding: 4px 6px; }
-  #topbar { padding: 4px 8px; font-size: 12px; }
+  #left { height: 100%; margin: 0; border-radius: 0; flex: 1.4; }
+  #side { flex: 1; max-width: 42%; }
 }
-
-/* Fullscreen */
-body.fs #left {
-  position: fixed; top: 0; left: 0; bottom: 0; right: 0;
-  z-index: 20; aspect-ratio: auto; width: auto; height: auto; border-radius: 0;
-}
+body.fs #left { position: fixed; inset: 0; margin: 0; height: auto; border-radius: 0; z-index: 20; }
 body.fs #side { display: none; }
-body.fs.chat #side {
-  display: flex; position: fixed; z-index: 30;
-  right: 0; bottom: 0; width: min(92%, 360px); height: 55%;
-  background: rgba(12,12,15,.95); backdrop-filter: blur(16px);
-  border-radius: 20px 0 0 0;
-}
-@media (orientation: landscape) {
-  body.fs.chat #left { right: 36%; }
-  body.fs.chat #side { top: 0; height: 100%; width: 36%; border-radius: 0; }
-}
-#fsCtl {
-  display: none; position: fixed; z-index: 40;
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  right: 14px; gap: 8px;
-}
-body.fs #fsCtl { display: flex; }
-#fsCtl button {
-  background: rgba(0,0,0,.6); backdrop-filter: blur(10px);
-  padding: 10px 14px; border-radius: 14px; font-size: 15px;
-}
-#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: 32px; max-width: 64%; pointer-events: none; }
-body.fs:not(.chat) #float { display: block; }
-#float p {
-  background: rgba(0,0,0,.7); backdrop-filter: blur(10px);
-  color: #fff; margin: 5px 0; padding: 8px 14px;
-  border-radius: 14px; font-size: 14px; animation: fade 6.5s forwards;
-}
-@keyframes fade { 0%,70% { opacity: 1; } 100% { opacity: 0; } }
 
-#offline {
-  position: fixed; z-index: 60; top: 0; left: 0; right: 0;
-  padding: 10px; text-align: center; font-size: 14px; font-weight: 500;
-  background: #e74c3c; color: #fff;
-  padding-top: calc(10px + env(safe-area-inset-top));
-}
-.ph {
-  display: flex; align-items: center; justify-content: center;
-  height: 100%; padding: 24px; text-align: center;
-  opacity: .7; font-size: 15px; line-height: 1.5;
-}
-.ph.note { position: absolute; bottom: 8px; left: 0; right: 0; height: auto; padding: 4px; font-size: 13px; pointer-events: none; }
-
-/* Watchlist & Bookmarks */
-#wl, #bmPanel {
-  position: fixed; inset: 0; z-index: 80; overflow-y: auto;
-  padding: 18px; padding-top: calc(18px + env(safe-area-inset-top));
-  background: var(--bg);
-}
-#wlHead, #bmPanel > div:first-child {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 18px; font-size: 22px; font-weight: 700;
-}
-#wlAdd { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-#wlMsg { color: #ff9f43; min-height: 20px; font-size: 14px; }
-#wlPick {
-  background: var(--bg2); border-radius: var(--radius);
-  padding: 18px; margin: 14px 0; display: flex; flex-direction: column; gap: 12px;
-  border: 1px solid rgba(255,255,255,.05);
-}
-.wi {
-  background: var(--bg2); border-radius: var(--radius);
-  padding: 16px; margin: 10px 0;
-  border: 1px solid rgba(255,255,255,.04);
-  transition: transform .2s cubic-bezier(.3,1.4,.6,1), box-shadow .2s ease;
-}
-.wi:active { transform: scale(.98); }
-.wi.done .wt { opacity: .45; text-decoration: line-through; }
-.wt { word-break: break-word; margin-bottom: 10px; font-weight: 600; font-size: 16px; }
-.wt small { opacity: .5; font-weight: 400; font-size: 13px; }
-.wr { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.wr button { padding: 8px 12px; font-size: 14px; border-radius: 11px; }
-
-#count {
-  position: fixed; inset: 0; z-index: 70;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 32vw; font-weight: 800; color: #fff;
-  background: rgba(0,0,0,.68); backdrop-filter: blur(8px);
-  pointer-events: none; letter-spacing: -4px;
-  text-shadow: 0 4px 30px rgba(0,0,0,.5);
+/* ---------- Адаптив ---------- */
+@media (max-width: 380px) {
+  #home { padding: 16px 12px 32px; }
+  #home h1 { font-size: 28px; }
+  .hero-card { height: 130px; margin-top: 12px; }
+  .tile { height: 68px; font-size: 13px; padding: 10px 12px; }
+  .tiles { gap: 8px; }
+  #left { height: 160px; margin: 0 12px; }
+  .player-controls { gap: 14px; margin: 6px 12px 0; }
+  .rc { width: 40px; height: 40px; font-size: 13px; }
+  .big-play { width: 56px; height: 56px; }
+  #controls { margin: 6px 12px 0; gap: 5px; }
+  #controls button { height: 46px; font-size: 10px; }
+  .bt, .bs, .in { height: 40px; font-size: 14px; }
+  .hd { font-size: 18px; height: 56px; }
 }
 
-@media (max-width: 420px) {
-  #home h1 { font-size: 30px; }
+@media (max-height: 640px) {
+  .hero-card { height: 120px; }
+  #left { height: 140px; }
+  .player-controls { height: 52px; margin: 4px 16px 0; }
+  .big-play { width: 52px; height: 52px; }
+  #controls button { height: 44px; }
+  .progress-wrap { margin: 4px 16px 0; }
 }
 
-
-/* Performance hints — only for elements that animate often */
-.fly, #count {
-  will-change: transform, opacity;
-}
-/* ===== Micro-animations ===== */
-button {
-  transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s, background .15s;
-}
-button:active {
-  transform: scale(.96);
-}
-#controls button, #home button, .wr button {
-  animation: btnIn .38s cubic-bezier(.2,.7,0,1.15) both;
-}
-@keyframes btnIn {
-  from { opacity: 0; transform: translateY(8px) scale(.96); }
-  to { opacity: 1; transform: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #room { flex-direction: row; }
+  #topbar { height: 48px; padding: 6px 10px 0; }
+  #left { height: 100%; margin: 0; border-radius: 0; flex: 1.5; min-width: 0; }
+  #side { flex: 1; min-width: 220px; max-width: 42%; }
+  .player-controls { display: none; } /* в альбомной управление в плеере */
+  .progress-wrap { display: none; }
+  #controls { margin: 4px 8px; gap: 4px; }
+  #controls button { height: 40px; font-size: 10px; padding: 2px; }
+  #chat { padding: 4px 8px; font-size: 13px; }
+  #send { padding: 4px 8px; }
 }
 
-#wl, #bmPanel {
-  animation: panelIn .32s cubic-bezier(.2,.7,0,1.15);
-}
-@keyframes panelIn {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: none; }
+@media (min-width: 480px) {
+  #home { padding: 32px 24px 48px; }
+  .hero-card { height: 180px; }
+  .tile { height: 88px; }
 }
 
-.wi {
-  animation: cardIn .34s cubic-bezier(.2,.7,0,1.15) both;
-}
-.wi:nth-child(1) { animation-delay: .02s; }
-.wi:nth-child(2) { animation-delay: .04s; }
-.wi:nth-child(3) { animation-delay: .06s; }
-.wi:nth-child(4) { animation-delay: .08s; }
-.wi:nth-child(5) { animation-delay: .1s; }
-@keyframes cardIn {
-  from { opacity: 0; transform: translateY(12px) scale(.97); }
-  to { opacity: 1; transform: none; }
-}
+/* Safe areas for Telegram */
+#home, .panel { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+#send { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+#topbar { padding-top: calc(8px + env(safe-area-inset-top)); }
 
-#nv:not(.hide) {
-  animation: slideDown .25s cubic-bezier(.25,.8,.25,1);
-}
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: none; }
-}
-
-#count {
-  animation: countPulse .45s cubic-bezier(.2,.7,0,1.15);
-}
-@keyframes countPulse {
-  0% { transform: scale(.8); opacity: .5; }
-  40% { transform: scale(1.08); }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-#net {
-  transition: color .4s ease, opacity .4s ease;
-}
-#tap:not(.hide) {
-  animation: fadeIn .28s cubic-bezier(.25,.8,.25,1);
-}
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-#home h1 {
-  animation: titleIn .55s cubic-bezier(.2,.7,0,1.15);
-}
-@keyframes titleIn {
-  from { opacity: 0; transform: translateY(-12px); }
-  to { opacity: 1; transform: none; }
-}
-
-#sendBtn:active {
-  transform: scale(.9);
-}
-
-#searchPanel {
-  position: fixed; inset: 0; z-index: 90; overflow-y: auto;
-  padding: 16px; padding-top: calc(16px + env(safe-area-inset-top));
-  background: var(--bg);
-}
-#searchHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 20px; font-weight: 600; }
-#searchResults { margin-top: 12px; }
-.sitem {
-  display: flex; gap: 10px; padding: 10px; margin: 6px 0;
-  background: var(--bg2); border-radius: 12px; cursor: pointer;
-}
-.sitem img { width: 50px; height: 75px; object-fit: cover; border-radius: 6px; background: #222; }
-.sitem .info { flex: 1; }
-.sitem .title { font-weight: 600; }
-.sitem .meta { font-size: 13px; opacity: .6; }
-#seasonList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-#seasonList button { padding: 8px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
+
+<!-- ===== Главный экран ===== -->
 <div id="home">
-  <h1>🎬 Кинозал</h1>
+  <h1>Кинозал</h1>
   <p class="subtitle">Смотрите вместе в реальном времени</p>
-  <button id="homeBtn">🏠 Наш кинозал</button>
-  <button id="wlOpen" class="sec">📋 Посмотрим вместе</button>
-  <button id="searchOpen" class="sec">🔍 Поиск фильмов и сериалов</button>
-  <div class="divider">или создать комнату</div>
-  <input id="url" placeholder="Ссылка на YouTube, Rutube, VK или mp4">
-  <button id="create">Создать комнату</button>
-  <div class="divider">или войти по коду</div>
-  <input id="code" placeholder="Код комнаты">
-  <button id="joinBtn" class="sec">Войти</button>
+  <div class="hero-card">
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7);font-size:13px;">Постер фильма</div>
+    <div class="hero-overlay">
+      <div class="hero-info">
+        <div class="hero-title">Наш кинозал</div>
+        <div class="hero-sub" id="heroSub">Дюна: Часть вторая · 00:41</div>
+        <div class="progress"><div id="heroProg" style="width:25%"></div></div>
+      </div>
+      <button id="homeBtn" class="play-round" aria-label="Войти в Наш кинозал">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="tiles">
+    <button id="wlOpen" class="tile">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+      <span>Посмотрим вместе</span>
+    </button>
+    <button id="searchOpen" class="tile">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <span>Поиск фильмов</span>
+    </button>
+  </div>
+  <div class="lb">Новая комната</div>
+  <div class="cd" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+    <input id="url" class="in" placeholder="Ссылка на YouTube, Rutube, VK или mp4">
+    <button id="create" class="bt">Создать комнату</button>
+  </div>
+  <div class="lb">Войти по коду</div>
+  <div class="cd" style="padding:12px;display:flex;gap:8px;">
+    <input id="code" class="in" placeholder="Код комнаты">
+    <button id="joinBtn" class="bs" style="width:104px;flex:0 0 auto;">Войти</button>
+  </div>
   <div id="err"></div>
 </div>
 
+<!-- ===== Комната ===== -->
 <div id="room" class="hide">
+  <div id="topbar">
+    <div id="avatars"></div>
+    <div id="net"><span class="dot"></span><span id="netVal">—</span></div>
+    <button id="invite" class="ib" title="Позвать">+</button>
+    <button id="leave" class="ib" title="Выйти">✕</button>
+  </div>
   <div id="left">
     <div id="player"></div>
     <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
+    <div class="sync-badge">Синхронно</div>
+  </div>
+  <div class="player-controls">
+    <button class="rc" id="seekBack">−10</button>
+    <button class="big-play" id="playPause">❚❚</button>
+    <button class="rc" id="seekFwd">+10</button>
+  </div>
+  <div class="progress-wrap">
+    <div class="bar"><div class="bar-bg"><div class="bar-fill"></div></div></div>
+    <div class="times"><span id="curTime">00:00</span><span>Закладки</span><span id="durTime">—</span></div>
   </div>
   <div id="side">
-    <div id="topbar">
-      <div id="info"></div>
-      <div id="net"></div>
-    </div>
+    <div id="info" class="hide"></div>
     <div id="controls">
-      <button id="mode" class="sec hide"></button>
-      <button id="newv" class="sec">🎬 Видео</button>
-      <button id="ready" class="sec">✅ Готов?</button>
-      <button id="wlBtn" class="sec">📋 Список</button>
-      <button id="bmBtn" class="sec">★ Закладки</button>
-      <button id="force" class="sec">🔄 Синхр.</button>
-      <button id="fsBtn" class="sec">⛶ Экран</button>
-      <button id="invite">👥 Позвать</button>
-      <button id="leave" class="sec danger">Выйти</button>
+      <button id="mode" class="hide"></button>
+      <button id="newv">🎬<br>Видео</button>
+      <button id="ready">✅<br>Готов?</button>
+      <button id="wlBtn">📋<br>Список</button>
+      <button id="bmBtn">★<br>Закладки</button>
+      <button id="force">🔄<br>Синхр.</button>
+      <button id="fsBtn">⛶<br>Экран</button>
     </div>
-    <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка на видео"><button id="nvb">Загрузить</button></div>
+    <div id="nv" class="hide"><input id="nvu" class="in" placeholder="Новая ссылка на видео"><button id="nvb" class="bt">Загрузить</button></div>
     <div id="chat"></div>
     <div id="react"></div>
     <div id="vstat"></div>
-    <div id="send"><input id="msg" placeholder="Написать сообщение…"><button id="sendBtn">➤</button></div>
+    <div id="send"><input id="msg" class="in" placeholder="Написать сообщение…"><button id="sendBtn" class="bt" style="width:52px;height:52px;border-radius:50%;padding:0;">➤</button></div>
   </div>
 </div>
 
-<div id="wl" class="hide">
-  <div id="wlHead"><b>📋 Посмотрим вместе</b><button id="wlClose" class="sec">✕</button></div>
+<!-- ===== Панели ===== -->
+<div id="wl" class="panel hide">
+  <div class="hd"><div>Посмотрим вместе</div><button id="wlClose" class="ib">✕</button></div>
   <div id="wlAdd">
-    <input id="wlTitle" placeholder="Название (необязательно)">
-    <input id="wlUrl" placeholder="Ссылка на видео">
-    <button id="wlAddBtn">Добавить</button>
+    <input id="wlTitle" class="in" placeholder="Название (необязательно)">
+    <input id="wlUrl" class="in" placeholder="Ссылка на видео">
+    <button id="wlAddBtn" class="bt" style="width:52px;height:52px;border-radius:50%;padding:0;">+</button>
   </div>
   <div id="wlMsg"></div>
-  <button id="wlRand" class="sec">🎲 Выбрать случайный</button>
+  <button id="wlRand" class="bs" style="width:100%;margin-top:12px;">🎲 Выбрать случайный</button>
   <div id="wlPick" class="hide"></div>
   <div id="wlList"></div>
 </div>
 
-<div id="searchPanel" class="hide">
-  <div id="searchHead"><b>🔍 Поиск</b><button id="searchClose" class="sec">✕</button></div>
-  <input id="searchInput" placeholder="Название фильма или сериала">
+<div id="bmPanel" class="panel hide">
+  <div class="hd"><div>Закладки моментов</div><button id="bmClose" class="ib">✕</button></div>
+  <div class="bm-add">
+    <input id="bmNote" class="in" placeholder="Заметка (необязательно)">
+    <button id="bmAdd" class="bt">Добавить сейчас</button>
+  </div>
+  <div id="bmList"></div>
+</div>
+
+<div id="searchPanel" class="panel hide">
+  <div class="hd"><div>Поиск</div><button id="searchClose" class="ib">✕</button></div>
+  <input id="searchInput" class="in" placeholder="Название фильма или сериала">
   <div id="searchResults"></div>
   <div id="seasonPanel" class="hide">
     <div id="seasonTitle"></div>
     <div id="seasonList"></div>
   </div>
 </div>
+
+<!-- ===== Оверлеи ===== -->
 <div id="count" class="hide"></div>
 <div id="offline" class="hide">Нет связи, переподключаюсь…</div>
 <div id="fsCtl"><button id="fsChat">💬</button><button id="fsExit">✕</button></div>
 <div id="float"></div>
-<div id="bmPanel" class="hide" style="position:fixed;inset:0;z-index:85;background:var(--tg-theme-bg-color,#111);overflow-y:auto;padding:14px;padding-top:calc(14px + env(safe-area-inset-top))">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:18px">
-    <b>★ Закладки моментов</b><button id="bmClose" class="sec">✕</button>
-  </div>
-  <div style="display:flex;gap:8px;margin-bottom:10px">
-    <input id="bmNote" placeholder="Заметка (необязательно)" style="flex:1">
-    <button id="bmAdd">Добавить сейчас</button>
-  </div>
-  <div id="bmList"></div>
-</div>
 
+<script src="/socket.io/socket.io.js"></script>
 <script>
+/* ==========================================================================
+   Оглавление
+    1. Telegram            7. Чат и реакции
+    2. Состояние           8. Голос (WebRTC)
+    3. Утилиты             9. «Посмотрим вместе»
+    4. Связь с сервером   10. Закладки
+    5. Плеер              11. Поиск
+    6. Комната            12. Запуск
+   ========================================================================== */
+
+/* ---------- 1. TELEGRAM ---------- */
 const tg = (window.Telegram && window.Telegram.WebApp) || {
   ready() {}, expand() {}, initData: '', initDataUnsafe: {},
   showAlert(msg) { alert(msg); },
@@ -485,7 +307,7 @@ const tg = (window.Telegram && window.Telegram.WebApp) || {
 };
 try { tg.ready(); tg.expand(); } catch (e) {}
 
-
+/* ---------- 2. СОСТОЯНИЕ ---------- */
 const $ = (id) => document.getElementById(id);
 let cfg = { link: '' }, room = null, kind = '', curUrl = '';
 let yt = null, ytOk = false, vid = null, rt = null, rtTime = 0;
@@ -495,6 +317,7 @@ const sNow = () => Date.now() + off;
 const expected = () => st.pos + (st.playing ? (sNow() - st.at) / 1000 : 0);
 const can = () => room && (room.host === me || room.everyone);
 
+/* ---------- 3. УТИЛИТЫ ---------- */
 function normalizeUrl(raw) {
   let u = (raw || '').trim();
   if (!u) return '';
@@ -504,11 +327,12 @@ function normalizeUrl(raw) {
 
 const showMsg = (msg) => { $('err').textContent = msg; try { tg.showAlert && tg.showAlert(msg); } catch(e) {} };
 
+/* ---------- 4. СВЯЗЬ С СЕРВЕРОМ: сокет, часы, статус сети ---------- */
 // Все запросы к серверу подписываем данными Telegram — чужие их не получат
 const api = (url) => fetch(url, { headers: { 'x-init-data': tg.initData || '' } });
 const loadCfg = () => api('/config').then((r) => r.json()).then((c) => (cfg = c)).catch(() => {});
-loadCfg();
-const sock = io({ auth: { initData: tg.initData || '' } });
+// autoConnect:false: подключаемся в самом конце (раздел 12), когда все обработчики уже зарегистрированы
+const sock = io({ auth: { initData: tg.initData || '' }, autoConnect: false });
 // Сервер сообщает наш id (нужно и вне Telegram, при отладке)
 sock.on('hello', (u) => { me = u.id; });
 
@@ -525,7 +349,7 @@ async function syncClock() {
   if (!best) return;
   off = best.off; ping = Math.round(best.rtt); setNet(sock.connected ? 'ok' : 'off');
 }
-setInterval(() => sock.connected && syncClock().catch(() => {}), 60000);
+setInterval(() => room && sock.connected && syncClock().catch(() => {}), 60000); // вне комнаты часы не нужны
 
 let ping = 0;
 function setNet(state) {
@@ -548,114 +372,8 @@ sock.on('connect_error', (e) => {
     ? 'Ошибка входа: откройте приложение кнопкой из Telegram и проверьте BOT_TOKEN'
     : 'Нет связи с сервером, пробую снова…';
 });
-sock.on('connect', async () => {
-  $('err').textContent = '';
-  loadCfg();
-  sock.emit('wl:get', (d) => {
-    if (d && d.length) {
-      wlData = d;
-      try { localStorage.setItem('wl_backup', JSON.stringify(d)); } catch (e) {}
-    } else {
-      // восстановление из локального бэкапа
-      // Сервер сам решит, нужно ли восстанавливать (без дублей), и пришлёт актуальный список
-      try {
-        const arr = JSON.parse(localStorage.getItem('wl_backup') || '[]');
-        if (Array.isArray(arr) && arr.length) sock.emit('wl:restore', arr);
-      } catch (e) {}
-    }
-    wlRender();
-  });
-  try { await syncClock(); } catch (e) {}
-  const sp = tg.initDataUnsafe?.start_param || '';
-  const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
-  if (room) join(room.id); else if (rid) join(rid);
-  if (voiceOn) { [...peers.keys()].forEach(closePeer); sock.emit('vjoin', (ids) => ids.forEach(callPeer)); }
-});
 
-let wl = null;
-async function keepAwake() {
-  try {
-    if (!navigator.wakeLock || wl || document.visibilityState !== 'visible') return;
-    wl = await navigator.wakeLock.request('screen');
-    wl.addEventListener('release', () => { wl = null; });
-  } catch (e) { wl = null; }
-}
-document.addEventListener('visibilitychange', () => { if (room) keepAwake(); });
-
-let fs = false;
-function setFs(on) {
-  fs = on;
-  document.body.classList.toggle('fs', on);
-  if (!on) document.body.classList.remove('chat');
-  try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) on ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (e) {}
-  try { on ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
-}
-try { tg.BackButton.onClick(() => fs && setFs(false)); } catch (e) {}
-function floatMsg(m) {
-  const f = $('float'), p = document.createElement('p');
-  p.textContent = m.name + ': ' + m.text; f.appendChild(p);
-  while (f.children.length > 4) f.firstChild.remove();
-  setTimeout(() => p.remove(), 6000);
-}
-
-let vibOn = true;
-try { vibOn = localStorage.getItem('vib') !== '0'; } catch (e) {}
-function buzz() {
-  if (!vibOn) return;
-  try { if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); else if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
-}
-
-function join(id) {
-  sock.emit('join', id, (r) => {
-    if (!r || !r.ok) {
-      showMsg('Комната не найдена');
-      if (room) doLeave(false); // комната пропала, пока нас не было
-      return;
-    }
-    enter(r.room);
-  });
-}
-$('create').onclick = () => {
-  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
-  const u = normalizeUrl($('url').value);
-  if (!u) { showMsg('Введите ссылку на видео'); return; }
-  sock.emit('create', u, (r) => {
-    if (!r || !r.ok) { showMsg('Не удалось создать комнату'); return; }
-    enter(r.room);
-  });
-};
-$('homeBtn').onclick = () => {
-  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
-  sock.emit('home', (r) => { if (r && r.ok) enter(r.room); });
-};
-$('joinBtn').onclick = () => {
-  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и попробуйте снова.'); return; }
-  const code = $('code').value.trim().toLowerCase();
-  if (!code) { showMsg('Введите код комнаты'); return; }
-  join(code);
-};
-
-function enter(r) {
-  keepAwake();
-  const first = !room;
-  room = r;
-  $('home').classList.add('hide'); $('room').classList.remove('hide');
-  $('chat').innerHTML = ''; r.chat.forEach(addMsg);
-  setMembers(r);
-  updateReady(r.ready);
-  st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
-  if (!first && r.url === curUrl && kind) apply(expected(), st.playing); else setup(r.url);
-}
-function setMembers(m) {
-  room.host = m.host; room.everyone = m.everyone;
-  $('info').textContent = '👥 ' + m.members.length + ' · код: ' + room.id;
-  const b = $('mode');
-  b.classList.toggle('hide', room.host !== me);
-  b.textContent = room.everyone ? 'Все управляют' : 'Только я';
-}
-sock.on('members', (m) => room && setMembers(m));
-$('mode').onclick = () => sock.emit('everyone', !room.everyone);
-
+/* ---------- 5. ПЛЕЕР: разбор ссылок, YouTube / Rutube / VK / mp4 / iframe, синхронизация ---------- */
 const ytId = (u) => { const m = u.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i); return m && m[1]; };
 const rtId = (u) => { const m = u.match(/rutube\.ru\/(?:video\/(?:private\/)?|play\/embed\/)([0-9a-f]{32})/i); return m && m[1]; };
 const vkId = (u) => {
@@ -690,11 +408,22 @@ const mkIframe = (src) => {
   f.src = src;
   f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
   f.allowFullscreen = true;
-  f.style.border = '0'; f.style.width = '100%'; f.style.height = '100%';
   return f;
 };
 const ph = (html) => { $('player').innerHTML = '<div class="ph">' + html + '</div>'; };
 let hls = null;
+// hls.js (~500 КБ) грузим только когда открыли m3u8: при обычном запуске он не нужен
+let hlsLoading = null;
+const loadHls = () => hlsLoading || (hlsLoading = new Promise((res, rej) => {
+  if (window.Hls) return res();
+  const fail = () => { hlsLoading = null; rej(new Error('hls')); };
+  const timer = setTimeout(fail, 10000);
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17';
+  s.onload = () => { clearTimeout(timer); window.Hls ? res() : fail(); };
+  s.onerror = () => { clearTimeout(timer); fail(); };
+  document.head.appendChild(s);
+}));
 
 async function setup(url) {
   curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
@@ -717,7 +446,7 @@ async function setup(url) {
     kind = 'rt'; rtTime = p0;
     rt = document.createElement('iframe');
     rt.src = 'https://rutube.ru/play/embed/' + rid + '/?bmstart=' + p0 + rtKey(src);
-    rt.allow = 'clipboard-write; autoplay; fullscreen'; rt.allowFullscreen = true; rt.style.border = '0';
+    rt.allow = 'clipboard-write; autoplay; fullscreen'; rt.allowFullscreen = true;
     $('player').appendChild(rt);
     rt.onload = () => setTimeout(() => apply(expected(), st.playing), 1500);
   } else if (id) {
@@ -743,8 +472,16 @@ async function setup(url) {
     kind = 'v';
     vid = document.createElement('video'); vid.controls = true; vid.playsInline = true;
     $('player').appendChild(vid);
-    if (/\.m3u8/i.test(src) && window.Hls && Hls.isSupported()) { hls = new Hls(); hls.loadSource(src); hls.attachMedia(vid); }
-    else vid.src = src;
+    if (/\.m3u8/i.test(src) && (window.MediaSource || window.ManagedMediaSource)) {
+      loadHls().then(() => {
+        if (curUrl !== url) return;
+        if (Hls.isSupported()) { hls = new Hls(); hls.loadSource(src); hls.attachMedia(vid); } else vid.src = src;
+      }).catch(() => {
+        if (curUrl !== url) return;
+        vid.src = src;
+        tg.showAlert('Не удалось загрузить модуль для m3u8. Попробуйте mp4 или другую ссылку.');
+      });
+    } else vid.src = src;
     vid.onerror = () => { if (curUrl === url) tg.showAlert('Не удалось загрузить видео. Проверьте ссылку.'); };
     vid.onplay = () => { lastEvt = Date.now(); if (!st.playing) send('play'); };
     vid.onpause = () => { lastEvt = Date.now(); if (st.playing && !vid.seeking && !vid.ended) send('pause'); };
@@ -835,6 +572,153 @@ $('nvb').onclick = () => {
   $('nv').classList.add('hide');
 };
 
+/* ---------- 6. КОМНАТА: вход и выход, участники, готовность, полный экран ---------- */
+function join(id) {
+  sock.emit('join', id, (r) => {
+    if (!r || !r.ok) {
+      showMsg('Комната не найдена');
+      if (room) doLeave(false); // комната пропала, пока нас не было
+      return;
+    }
+    enter(r.room);
+  });
+}
+$('create').onclick = () => {
+  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
+  const u = normalizeUrl($('url').value);
+  if (!u) { showMsg('Введите ссылку на видео'); return; }
+  sock.emit('create', u, (r) => {
+    if (!r || !r.ok) { showMsg('Не удалось создать комнату'); return; }
+    enter(r.room);
+  });
+};
+$('homeBtn').onclick = () => {
+  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и нажмите ещё раз.'); return; }
+  sock.emit('home', (r) => { if (r && r.ok) enter(r.room); });
+};
+$('joinBtn').onclick = () => {
+  if (!sock.connected) { showMsg('Нет связи с сервером. Подождите и попробуйте снова.'); return; }
+  const code = $('code').value.trim().toLowerCase();
+  if (!code) { showMsg('Введите код комнаты'); return; }
+  join(code);
+};
+
+function enter(r) {
+  keepAwake();
+  const first = !room;
+  room = r;
+  $('home').classList.add('hide'); $('room').classList.remove('hide');
+  $('chat').innerHTML = ''; r.chat.forEach(addMsg);
+  setMembers(r);
+  updateReady(r.ready);
+  st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
+  if (!first && r.url === curUrl && kind) apply(expected(), st.playing); else setup(r.url);
+}
+function setMembers(m) {
+  room.host = m.host; room.everyone = m.everyone;
+  $('info').textContent = '👥 ' + m.members.length + ' · код: ' + room.id;
+  const b = $('mode');
+  b.classList.toggle('hide', room.host !== me);
+  b.textContent = room.everyone ? 'Все управляют' : 'Только я';
+}
+sock.on('members', (m) => room && setMembers(m));
+$('mode').onclick = () => sock.emit('everyone', !room.everyone);
+
+function updateReady(r) {
+  if (!r) return;
+  $('ready').textContent = (r.ids.includes(me) ? '✅ Готов' : 'Готов?') + ' ' + r.ids.length + '/' + r.need;
+}
+sock.on('ready', updateReady);
+$('ready').onclick = () => sock.emit('ready');
+let cdTimer = null;
+sock.on('count', ({ at }) => {
+  clearInterval(cdTimer);
+  const c = $('count'); c.classList.remove('hide');
+  const tick = () => {
+    const left = at - sNow();
+    if (left <= -300) { clearInterval(cdTimer); c.classList.add('hide'); return; }
+    const n = Math.ceil((left - 500) / 1000);
+    c.textContent = n >= 1 ? n : '▶';
+  };
+  tick(); cdTimer = setInterval(tick, 100);
+  try { tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+});
+
+$('invite').onclick = () => {
+  const base = (cfg.link || '').trim().replace(/\/+$/, '').split('?')[0];
+  const link = base ? base + '?startapp=room_' + room.id
+    : cfg.bot ? 'https://t.me/' + cfg.bot + '?start=room_' + room.id : '';
+  if (!link) return tg.showAlert('Ссылка не готова. Код комнаты для друга: ' + room.id);
+  tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
+    '&text=' + encodeURIComponent('Смотрим кино вместе 🎬 Код комнаты: ' + room.id));
+};
+
+// ---------- Выйти из комнаты ----------
+// confirm() в Telegram на части телефонов молча не работает, поэтому сначала родной диалог Telegram
+function ask(msg, yes) {
+  try {
+    if (tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) { tg.showConfirm(msg, (ok) => ok && yes()); return; }
+  } catch (e) {}
+  if (confirm(msg)) yes();
+}
+function doLeave(notify = true) {
+  if (voiceOn) leaveVoice(); // микрофон не должен остаться включённым
+  if (notify) sock.emit('leave');
+  if (hls) { hls.destroy(); hls = null; }
+  room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
+  $('player').innerHTML = ''; $('chat').innerHTML = '';
+  $('room').classList.add('hide');
+  $('home').classList.remove('hide');
+  if (fs) setFs(false);
+  if (wl) { wl.release().catch(() => {}); wl = null; }
+}
+$('leave').onclick = () => ask('Выйти из комнаты?', () => doLeave(true));
+
+// ---------- Принудительная синхронизация ----------
+$('force').onclick = () => {
+  if (!can()) return tg.showAlert('Только ведущий или в режиме «Все управляют»');
+  sock.emit('forceSync');
+};
+
+let wl = null;
+async function keepAwake() {
+  try {
+    if (!navigator.wakeLock || wl || document.visibilityState !== 'visible') return;
+    wl = await navigator.wakeLock.request('screen');
+    wl.addEventListener('release', () => { wl = null; });
+  } catch (e) { wl = null; }
+}
+document.addEventListener('visibilitychange', () => { if (room) keepAwake(); });
+
+let fs = false;
+function setFs(on) {
+  fs = on;
+  document.body.classList.toggle('fs', on);
+  if (!on) document.body.classList.remove('chat');
+  try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) on ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (e) {}
+  try { on ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
+}
+try { tg.BackButton.onClick(() => fs && setFs(false)); } catch (e) {}
+
+function floatMsg(m) {
+  const f = $('float'), p = document.createElement('p');
+  p.textContent = m.name + ': ' + m.text; f.appendChild(p);
+  while (f.children.length > 4) f.firstChild.remove();
+  setTimeout(() => p.remove(), 6000);
+}
+
+let vibOn = true;
+try { vibOn = localStorage.getItem('vib') !== '0'; } catch (e) {}
+function buzz() {
+  if (!vibOn) return;
+  try { if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); else if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+}
+
+$('fsBtn').onclick = () => setFs(true);
+$('fsExit').onclick = () => setFs(false);
+$('fsChat').onclick = () => { document.body.classList.toggle('chat'); $('chat').scrollTop = 1e9; };
+
+/* ---------- 7. ЧАТ И РЕАКЦИИ ---------- */
 function addMsg(m) {
   const p = document.createElement('p');
   p.className = (m.uid === me) ? 'me' : 'other';
@@ -845,6 +729,7 @@ function addMsg(m) {
   }
   p.appendChild(document.createTextNode(m.text));
   $('chat').appendChild(p);
+  while ($('chat').childElementCount > 200) $('chat').firstElementChild.remove(); // не копим тысячи сообщений в DOM
   $('chat').scrollTop = 1e9;
 }
 sock.on('chat', (m) => {
@@ -862,6 +747,7 @@ sock.on('react', (e) => {
   s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2600);
 });
 
+/* ---------- 8. ГОЛОС (WebRTC) ---------- */
 let mic = null, voiceOn = false, actx = null;
 const vmsg = (t) => { $('vstat').textContent = t || ''; };
 const peers = new Map();
@@ -947,17 +833,9 @@ function addVoiceButtons() {
   $('react').appendChild(m); $('react').appendChild(u); voiceUi();
 }
 addVoiceButtons();
-$('fsBtn').onclick = () => setFs(true);
-$('fsExit').onclick = () => setFs(false);
-$('fsChat').onclick = () => { document.body.classList.toggle('chat'); $('chat').scrollTop = 1e9; };
-(function () {
-  const b = document.createElement('button'); b.className = 'sec'; b.style.fontSize = '16px';
-  const ui = () => (b.textContent = vibOn ? '🔔' : '🔕');
-  b.onclick = () => { vibOn = !vibOn; try { localStorage.setItem('vib', vibOn ? '1' : '0'); } catch (e) {} ui(); buzz(); };
-  ui(); $('react').appendChild(b);
-})();
 $('vstat').onclick = () => { if (actx) actx.resume(); peers.forEach((o) => o.a.play().catch(() => {})); };
 
+/* ---------- 9. «ПОСМОТРИМ ВМЕСТЕ» ---------- */
 let wlData = [];
 const wlShow = () => { $('wl').classList.remove('hide'); };
 $('wlOpen').onclick = wlShow; $('wlBtn').onclick = wlShow;
@@ -1017,62 +895,7 @@ sock.on('wl:picked', (id) => {
   try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
 });
 
-function updateReady(r) {
-  if (!r) return;
-  $('ready').textContent = (r.ids.includes(me) ? '✅ Готов' : 'Готов?') + ' ' + r.ids.length + '/' + r.need;
-}
-sock.on('ready', updateReady);
-$('ready').onclick = () => sock.emit('ready');
-let cdTimer = null;
-sock.on('count', ({ at }) => {
-  clearInterval(cdTimer);
-  const c = $('count'); c.classList.remove('hide');
-  const tick = () => {
-    const left = at - sNow();
-    if (left <= -300) { clearInterval(cdTimer); c.classList.add('hide'); return; }
-    const n = Math.ceil((left - 500) / 1000);
-    c.textContent = n >= 1 ? n : '▶';
-  };
-  tick(); cdTimer = setInterval(tick, 100);
-  try { tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
-});
-
-$('invite').onclick = () => {
-  const base = (cfg.link || '').trim().replace(/\/+$/, '').split('?')[0];
-  const link = base ? base + '?startapp=room_' + room.id
-    : cfg.bot ? 'https://t.me/' + cfg.bot + '?start=room_' + room.id : '';
-  if (!link) return tg.showAlert('Ссылка не готова. Код комнаты для друга: ' + room.id);
-  tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
-    '&text=' + encodeURIComponent('Смотрим кино вместе 🎬 Код комнаты: ' + room.id));
-};
-
-// ---------- Выйти из комнаты ----------
-// confirm() в Telegram на части телефонов молча не работает, поэтому сначала родной диалог Telegram
-function ask(msg, yes) {
-  try {
-    if (tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) { tg.showConfirm(msg, (ok) => ok && yes()); return; }
-  } catch (e) {}
-  if (confirm(msg)) yes();
-}
-function doLeave(notify = true) {
-  if (voiceOn) leaveVoice(); // микрофон не должен остаться включённым
-  if (notify) sock.emit('leave');
-  if (hls) { hls.destroy(); hls = null; }
-  room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
-  $('player').innerHTML = ''; $('chat').innerHTML = '';
-  $('room').classList.add('hide');
-  $('home').classList.remove('hide');
-  if (fs) setFs(false);
-  if (wl) { wl.release().catch(() => {}); wl = null; }
-}
-$('leave').onclick = () => ask('Выйти из комнаты?', () => doLeave(true));
-
-// ---------- Принудительная синхронизация ----------
-$('force').onclick = () => {
-  if (!can()) return tg.showAlert('Только ведущий или в режиме «Все управляют»');
-  sock.emit('forceSync');
-};
-
+/* ---------- 10. ЗАКЛАДКИ МОМЕНТОВ ---------- */
 // ---------- Закладки ----------
 let bmData = [];
 function bmRender() {
@@ -1105,6 +928,7 @@ $('bmAdd').onclick = () => {
 };
 sock.on('bm', (d) => { bmData = d; if (!$('bmPanel').classList.contains('hide')) bmRender(); });
 
+/* ---------- 11. ПОИСК ФИЛЬМОВ И СЕРИАЛОВ ---------- */
 // ---------- Поиск ----------
 $('searchOpen').onclick = () => $('searchPanel').classList.remove('hide');
 $('searchClose').onclick = () => { $('searchPanel').classList.add('hide'); $('seasonPanel').classList.add('hide'); };
@@ -1157,10 +981,9 @@ function renderSearch(items) {
     info.appendChild(t); info.appendChild(m);
     d.appendChild(info);
     const addBtn = document.createElement('button');
-    addBtn.className = 'sec';
+    addBtn.className = 'sec add';
     addBtn.textContent = '📋';
     addBtn.title = 'Добавить в «Посмотрим вместе»';
-    addBtn.style.cssText = 'padding:6px 10px;font-size:16px;flex-shrink:0';
     addBtn.onclick = (e) => { e.stopPropagation(); addToWatchlist(it, addBtn); };
     d.appendChild(addBtn);
     d.onclick = () => selectSearch(it);
@@ -1248,6 +1071,41 @@ function playSearch(it, season, episode) {
   if (room) go();
   else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
+
+/* ---------- 12. ЗАПУСК ---------- */
+(function () {
+  const b = document.createElement('button'); b.className = 'sec'; b.style.fontSize = '16px';
+  const ui = () => (b.textContent = vibOn ? '🔔' : '🔕');
+  b.onclick = () => { vibOn = !vibOn; try { localStorage.setItem('vib', vibOn ? '1' : '0'); } catch (e) {} ui(); buzz(); };
+  ui(); $('react').appendChild(b);
+})();
+
+sock.on('connect', async () => {
+  $('err').textContent = '';
+  loadCfg();
+  sock.emit('wl:get', (d) => {
+    if (d && d.length) {
+      wlData = d;
+      try { localStorage.setItem('wl_backup', JSON.stringify(d)); } catch (e) {}
+    } else {
+      // восстановление из локального бэкапа
+      // Сервер сам решит, нужно ли восстанавливать (без дублей), и пришлёт актуальный список
+      try {
+        const arr = JSON.parse(localStorage.getItem('wl_backup') || '[]');
+        if (Array.isArray(arr) && arr.length) sock.emit('wl:restore', arr);
+      } catch (e) {}
+    }
+    wlRender();
+  });
+  try { await syncClock(); } catch (e) {}
+  const sp = tg.initDataUnsafe?.start_param || '';
+  const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
+  if (room) join(room.id); else if (rid) join(rid);
+  if (voiceOn) { [...peers.keys()].forEach(closePeer); sock.emit('vjoin', (ids) => ids.forEach(callPeer)); }
+});
+
+loadCfg();
+sock.connect();
 </script>
 </body>
 </html>
