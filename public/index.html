@@ -7,22 +7,33 @@
 <!-- Telegram подставляет цвета темы, поэтому подключаем до отрисовки. socket.io и сам скрипт подключены внизу. -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+/* ==========================================================================
+   Кинозал: стили
+   1 Основа · 2 Кнопки и поля · 3 Главный экран · 4 Комната · 5 Чат
+   6 Оверлеи · 7 Панели (список, закладки, поиск) · 8 Полный экран и альбомная
+   9 Анимации
+   ========================================================================== */
+
+/* ---------- 1. Основа ---------- */
 *{box-sizing:border-box}
 :root {
-  --bg: #15131c;
-  --bg2: #1e1b27;
-  --bg3: #262234;
-  --bg4: #2b2545;
-  --text: #efeaf5;
-  --hint: #a8a2b8;
-  --accent: #b8a8ff;
-  --accent2: #ffb59a;
-  --d9: #d9d0ff;
+  --bg: var(--tg-theme-bg-color, #0c0c0f);
+  --bg2: var(--tg-theme-secondary-bg-color, #16161a);
+  --bg3: #1e1e24;
+  --text: var(--tg-theme-text-color, #f5f5f7);
+  --hint: var(--tg-theme-hint-color, #8a8a93);
+  --accent: #6d8cff;
+  --accent2: #a78bfa;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 8px 32px rgba(0,0,0,.35);
+  --shadow-sm: 0 2px 12px rgba(0,0,0,.2);
+  --ease: cubic-bezier(.2,.7,0,1.15);
 }
 body {
   margin: 0;
-  font-family: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: #15131c;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
   color: var(--text);
   height: 100vh; height: 100dvh;
   display: flex; flex-direction: column;
@@ -30,276 +41,376 @@ body {
   overflow: hidden;
 }
 .hide { display: none !important; }
-button { font-family: inherit; cursor: pointer; color: inherit; }
-input { font-family: inherit; }
-input::placeholder { color: var(--hint); }
 
-.bt { height: 36px; border-radius: 18px; border: 0; background: var(--accent); color: #15131c; font-size: 14px; font-weight: 700; padding: 0 14px; }
-.bs { height: 36px; border-radius: 18px; border: 0; background: var(--bg3); color: var(--text); font-size: 14px; font-weight: 600; padding: 0 12px; }
-.sm { height: 30px; border-radius: 15px; border: 0; background: var(--bg3); font-size: 12px; font-weight: 600; padding: 0 10px; }
-.in { height: 36px; box-sizing: border-box; border-radius: 18px; border: 0; background: var(--bg2); color: var(--text); padding: 0 14px; font-size: 14px; width: 100%; min-width: 0; }
-.cd { background: var(--bg2); border-radius: 22px; }
-.ib { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 0; background: var(--bg3); display: flex; align-items: center; justify-content: center; padding: 0; font-size: 16px; }
-.lb { margin: 20px 4px 8px; font-size: 13px; font-weight: 700; color: var(--hint); }
-.hd { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 8px 16px 0; box-sizing: border-box; font-size: 22px; font-weight: 800; }
+/* ---------- 2. Кнопки и поля ---------- */
+input, button {
+  font-size: 16px; padding: 15px 18px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255,255,255,.07);
+  background: var(--bg2);
+  color: var(--text);
+}
+input { transition: border-color .2s ease, box-shadow .2s ease; }
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(109,140,255,.18);
+}
+button {
+  background: linear-gradient(135deg, var(--accent), #5a7cff);
+  border: none;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s, background .15s;
+}
+button:active { transform: scale(.96); }
+#sendBtn:active { transform: scale(.9); }
+button.sec {
+  background: var(--bg2);
+  color: var(--text);
+  box-shadow: none;
+  border: 1px solid rgba(255,255,255,.06);
+}
+button.danger {
+  background: linear-gradient(135deg, #3d1f1f, #2a1515);
+  color: #ff7a7a;
+}
 
-/* Home */
-#home { padding: 24px 16px 40px; max-width: 440px; margin: 0 auto; width: 100%; overflow-y: auto; flex: 1; }
-#home h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.5px; line-height: 40px; }
-.subtitle { font-size: 15px; color: var(--hint); margin-top: 4px; }
-.hero-card { position: relative; margin-top: 16px; height: 150px; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 28px rgba(0,0,0,.4); background: linear-gradient(160deg, #3a2f5c, #120f1a); }
-.hero-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px; background: rgba(21,19,28,.9); display: flex; align-items: center; gap: 12px; }
-.hero-info { flex: 1; min-width: 0; }
-.hero-title { font-size: 18px; font-weight: 800; }
-.hero-sub { font-size: 13px; color: var(--hint); margin-top: 2px; }
-.progress { height: 4px; border-radius: 2px; background: var(--bg3); margin-top: 10px; }
-.progress > div { height: 100%; border-radius: 2px; background: var(--accent); }
-.play-round { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; border: 0; background: var(--accent); color: #15131c; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(184,168,255,.3); padding: 0; }
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-.tile { height: 64px; border: 0; text-align: left; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg2); border-radius: 16px; color: var(--text); font-size: 13px; font-weight: 700; }
-#err { margin: 12px 4px 0; font-size: 14px; font-weight: 600; color: var(--accent2); min-height: 22px; }
+/* ---------- 3. Главный экран ---------- */
+#home {
+  padding: 32px 20px 40px;
+  display: flex; flex-direction: column; gap: 14px;
+  max-width: 440px; margin: 0 auto; width: 100%;
+  overflow-y: auto;
+}
+#home h1 {
+  margin: 0;
+  font-size: 36px; font-weight: 800; letter-spacing: -1px;
+  background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.subtitle {
+  margin: -8px 0 12px;
+  font-size: 15px; color: var(--hint); text-align: center;
+}
+#err { color: #ff6b6b; min-height: 22px; font-size: 14px; text-align: center; }
+.divider {
+  text-align: center; font-size: 13px; color: var(--hint);
+  margin: 6px 0; position: relative;
+}
+.divider::before, .divider::after {
+  content: ""; position: absolute; top: 50%; width: 26%; height: 1px;
+  background: rgba(255,255,255,.1);
+}
+.divider::before { left: 0; }
+.divider::after { right: 0; }
+@media (max-width: 420px) {
+  #home h1 { font-size: 30px; }
+}
 
-/* Room */
-#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--bg); }
-#topbar { flex: 0 0 auto; height: 68px; padding: 12px 16px 0; display: flex; align-items: flex-start; gap: 8px; }
-#left { position: relative; flex: 0 0 auto; margin: 0 16px; height: 150px; border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-#player { position: relative; width: 100%; height: 100%; }
+/* ---------- 4. Комната ---------- */
+#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; padding-top: env(safe-area-inset-top); }
+#left {
+  position: relative; aspect-ratio: 16/9;
+  background: #000; width: 100%;
+  border-radius: 0 0 24px 24px; overflow: hidden;
+  box-shadow: var(--shadow);
+}
+#player { position: relative; width: 100%; height: 100%; background: #000; }
 #player video, #player iframe { width: 100%; height: 100%; border: 0; }
-.sync-badge { position: absolute; left: 12px; bottom: 12px; padding: 5px 12px; border-radius: 14px; background: rgba(21,19,28,.88); color: var(--d9); font-size: 12px; font-weight: 600; }
-.player-controls { flex: 0 0 auto; margin: 8px 16px 0; height: 64px; display: flex; align-items: center; justify-content: center; gap: 20px; }
-.rc { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--bg3); color: var(--text); font-weight: 700; font-size: 14px; }
-.big-play { width: 64px; height: 64px; border-radius: 50%; border: 0; background: var(--accent); box-shadow: 0 8px 20px rgba(184,168,255,.3); display: flex; align-items: center; justify-content: center; padding: 0; font-size: 18px; }
-.progress-wrap { flex: 0 0 auto; margin: 8px 16px 0; }
-.bar { position: relative; height: 28px; }
-.bar-bg { position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: var(--bg3); }
-.bar-fill { height: 100%; border-radius: 3px; background: var(--accent); width: 25%; }
-.times { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--hint); font-variant-numeric: tabular-nums; }
-#controls { flex: 0 0 auto; margin: 8px 16px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-#controls button { height: 52px; border-radius: 16px; border: 0; background: var(--bg2); color: var(--text); font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
-#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-#chat { flex: 1 1 auto; overflow-y: auto; padding: 6px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; min-height: 80px; }
-#chat p { margin: 0; max-width: 82%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; }
-#chat p.me { align-self: flex-end; background: var(--accent); color: #15131c; border-bottom-right-radius: 6px; }
-#chat p.other { align-self: flex-start; background: var(--bg3); border-bottom-left-radius: 6px; }
-#react { display: flex; gap: 4px; padding: 4px 16px; flex-wrap: wrap; flex-shrink: 0; }
-#react button { background: var(--bg2); padding: 4px 8px; font-size: 16px; border-radius: 12px; border: 0; min-width: 36px; }
-#send { display: flex; gap: 8px; padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--bg); flex-shrink: 0; }
-#send input { flex: 1; }
-#net { height: 44px; padding: 0 14px; border-radius: 22px; background: var(--bg2); display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-left: auto; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; background: var(--bg); overflow: hidden; }
+#topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 12px; background: var(--bg2);
+  font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.04);
+  flex-shrink: 0;
+}
+#info { font-weight: 600; }
+#net { font-size: 13px; font-weight: 500; transition: color .4s ease; }
+#controls {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  padding: 6px 8px;
+  background: var(--bg);
+  flex-shrink: 0;
+}
+#controls button {
+  padding: 6px 8px; font-size: 11px;
+  border-radius: 10px;
+  flex: 0 0 auto; white-space: nowrap;
+}
+#controls button.danger { flex: 1 1 100%; padding: 8px; margin-top: 2px; }
 
-/* Panels */
-.panel { position: fixed; inset: 0; overflow-y: auto; background: var(--bg); z-index: 80; padding: 0 0 40px; }
-.wi { background: var(--bg2); border-radius: 22px; padding: 14px 16px; margin: 12px 16px; }
-.sitem { display: flex; gap: 12px; align-items: center; padding: 10px; margin: 8px 16px; background: var(--bg2); border-radius: 22px; }
-.sitem img { width: 56px; height: 84px; object-fit: cover; border-radius: 12px; background: #222; }
+/* Заглушка вместо плеера и подпись поверх плеера */
+.ph {
+  display: flex; align-items: center; justify-content: center;
+  height: 100%; padding: 24px; text-align: center;
+  opacity: .7; font-size: 15px; line-height: 1.5;
+}
+.ph.note { position: absolute; bottom: 8px; left: 0; right: 0; height: auto; padding: 4px; font-size: 13px; pointer-events: none; }
 
-/* Overlays */
-#count { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; font-size: 32vw; font-weight: 800; color: #fff; background: rgba(0,0,0,.75); }
-#offline { position: fixed; z-index: 60; top: 0; left: 0; right: 0; padding: 12px; text-align: center; background: #c45c5c; color: #fff; font-weight: 600; }
-#fsCtl { display: none; position: fixed; z-index: 40; bottom: calc(20px + env(safe-area-inset-bottom)); right: 14px; gap: 8px; }
-body.fs #fsCtl { display: flex; }
-#fsCtl button { background: rgba(21,19,28,.8); padding: 10px 14px; border-radius: 14px; border: 0; color: #fff; }
+/* ---------- 5. Чат ---------- */
+#chat {
+  flex: 1 1 auto; overflow-y: auto; padding: 8px 10px 4px;
+  font-size: 14px; display: flex; flex-direction: column; gap: 5px;
+  min-height: 120px;
+}
+#chat p {
+  margin: 0; max-width: 82%; padding: 10px 14px;
+  border-radius: 18px; line-height: 1.4; word-break: break-word;
+}
+#chat p.me {
+  align-self: flex-end;
+  background: linear-gradient(135deg, var(--accent), #5a7cff);
+  color: #fff; border-bottom-right-radius: 6px;
+}
+#chat p.other {
+  align-self: flex-start;
+  background: var(--bg3);
+  border-bottom-left-radius: 6px;
+}
+#chat b { font-weight: 600; opacity: .85; display: block; font-size: 13px; margin-bottom: 2px; }
+#vstat { padding: 4px 16px; font-size: 13px; color: var(--hint); }
+#react {
+  display: flex; gap: 3px; padding: 4px 8px; flex-wrap: wrap;
+  background: var(--bg); flex-shrink: 0;
+}
+#react button {
+  background: var(--bg2); padding: 2px 5px; font-size: 14px;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,.05);
+  box-shadow: none; min-width: 28px; min-height: 28px;
+}
+#send {
+  display: flex; gap: 8px; padding: 10px 14px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg2);
+}
+#send input { flex: 1; border-radius: 20px; }
 
+/* ---------- 6. Оверлеи ---------- */
+#tap {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.8);
+  font-size: 18px; font-weight: 500; z-index: 5;
+  letter-spacing: .3px;
+}
+#count {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32vw; font-weight: 800; color: #fff;
+  background: rgba(0,0,0,.8);
+  pointer-events: none; letter-spacing: -4px;
+  text-shadow: 0 4px 30px rgba(0,0,0,.5);
+}
+#offline {
+  position: fixed; z-index: 60; top: 0; left: 0; right: 0;
+  padding: 10px; text-align: center; font-size: 14px; font-weight: 500;
+  background: #e74c3c; color: #fff;
+  padding-top: calc(10px + env(safe-area-inset-top));
+}
+.fly {
+  position: fixed; z-index: 50; bottom: 110px;
+  font-size: 26px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards;
+  pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4));
+}
+#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: 32px; max-width: 64%; pointer-events: none; }
+#float p {
+  background: rgba(0,0,0,.8);
+  color: #fff; margin: 5px 0; padding: 8px 14px;
+  border-radius: 14px; font-size: 14px; animation: fade 6.5s forwards;
+}
+
+/* ---------- 7. Панели: список, закладки, поиск ---------- */
+.panel {
+  position: fixed; inset: 0; overflow-y: auto;
+  padding: 18px; padding-top: calc(18px + env(safe-area-inset-top));
+  background: var(--bg);
+  animation: panelIn .32s var(--ease);
+}
+#wl { z-index: 80; }
+#bmPanel { z-index: 85; }
+#searchPanel { z-index: 90; }
+.panel-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 18px; font-size: 22px; font-weight: 700;
+}
+
+/* карточка элемента: список и закладки */
+.wi {
+  background: var(--bg2); border-radius: var(--radius);
+  padding: 16px; margin: 10px 0;
+  border: 1px solid rgba(255,255,255,.04);
+}
+.wi.done .wt { opacity: .45; text-decoration: line-through; }
+.wt { word-break: break-word; margin-bottom: 10px; font-weight: 600; font-size: 16px; }
+.wt small { opacity: .5; font-weight: 400; font-size: 13px; }
+.wr { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.wr button { padding: 8px 12px; font-size: 14px; border-radius: 11px; }
+
+/* «Посмотрим вместе» */
+#wlAdd { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+#wlMsg { color: #ff9f43; min-height: 20px; font-size: 14px; }
+#wlPick {
+  background: var(--bg2); border-radius: var(--radius);
+  padding: 18px; margin: 14px 0; display: flex; flex-direction: column; gap: 12px;
+  border: 1px solid rgba(255,255,255,.05);
+}
+
+/* закладки */
+.bm-add { display: flex; gap: 8px; margin-bottom: 12px; }
+.bm-add input { flex: 1; min-width: 0; }
+
+/* поиск */
+#searchResults { margin-top: 12px; }
+.sitem {
+  display: flex; gap: 10px; padding: 10px; margin: 6px 0;
+  background: var(--bg2); border-radius: 12px; cursor: pointer;
+}
+.sitem img { width: 50px; height: 75px; object-fit: cover; border-radius: 6px; background: #222; }
+.sitem .info { flex: 1; }
+.sitem .title { font-weight: 600; }
+.sitem .meta { font-size: 13px; opacity: .6; }
+.sitem button.add { padding: 6px 10px; font-size: 16px; flex-shrink: 0; }
+#seasonList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#seasonList button { padding: 8px 12px; font-size: 14px; }
+
+/* ---------- 8. Альбомная ориентация и полный экран ---------- */
 @media (orientation: landscape) and (max-height: 540px) {
   #room { flex-direction: row; }
-  #left { height: 100%; margin: 0; border-radius: 0; flex: 1.4; }
-  #side { flex: 1; max-width: 42%; }
+  #left { aspect-ratio: auto; height: 100%; flex: 1.6; width: auto; border-radius: 0; }
+  #side { flex: 1; width: auto; min-width: 240px; max-width: 38%; }
+  #controls { padding: 4px 6px; gap: 3px; }
+  #controls button { padding: 5px 6px; font-size: 10px; }
+  #chat { min-height: 80px; font-size: 13px; }
+  #react { padding: 3px 4px; }
+  #send { padding: 4px 6px; }
+  #topbar { padding: 4px 8px; font-size: 12px; }
 }
-body.fs #left { position: fixed; inset: 0; margin: 0; height: auto; border-radius: 0; z-index: 20; }
+body.fs #left {
+  position: fixed; top: 0; left: 0; bottom: 0; right: 0;
+  z-index: 20; aspect-ratio: auto; width: auto; height: auto; border-radius: 0;
+}
 body.fs #side { display: none; }
-
-/* ---------- Адаптив ---------- */
-@media (max-width: 380px) {
-  #home { padding: 16px 12px 32px; }
-  #home h1 { font-size: 28px; }
-  .hero-card { height: 130px; margin-top: 12px; }
-  .tile { height: 68px; font-size: 13px; padding: 10px 12px; }
-  .tiles { gap: 8px; }
-  #left { height: 160px; margin: 0 12px; }
-  .player-controls { gap: 14px; margin: 6px 12px 0; }
-  .rc { width: 40px; height: 40px; font-size: 13px; }
-  .big-play { width: 56px; height: 56px; }
-  #controls { margin: 6px 12px 0; gap: 5px; }
-  #controls button { height: 46px; font-size: 10px; }
-  .bt, .bs, .in { height: 40px; font-size: 14px; }
-  .hd { font-size: 18px; height: 56px; }
+body.fs.chat #side {
+  display: flex; position: fixed; z-index: 30;
+  right: 0; bottom: 0; width: min(92%, 360px); height: 55%;
+  background: rgba(12,12,15,.97);
+  border-radius: 20px 0 0 0;
 }
-
-@media (max-height: 640px) {
-  .hero-card { height: 120px; }
-  #left { height: 140px; }
-  .player-controls { height: 52px; margin: 4px 16px 0; }
-  .big-play { width: 52px; height: 52px; }
-  #controls button { height: 44px; }
-  .progress-wrap { margin: 4px 16px 0; }
+@media (orientation: landscape) {
+  body.fs.chat #left { right: 36%; }
+  body.fs.chat #side { top: 0; height: 100%; width: 36%; border-radius: 0; }
 }
-
-@media (orientation: landscape) and (max-height: 500px) {
-  #room { flex-direction: row; }
-  #topbar { height: 48px; padding: 6px 10px 0; }
-  #left { height: 100%; margin: 0; border-radius: 0; flex: 1.5; min-width: 0; }
-  #side { flex: 1; min-width: 220px; max-width: 42%; }
-  .player-controls { display: none; } /* в альбомной управление в плеере */
-  .progress-wrap { display: none; }
-  #controls { margin: 4px 8px; gap: 4px; }
-  #controls button { height: 40px; font-size: 10px; padding: 2px; }
-  #chat { padding: 4px 8px; font-size: 13px; }
-  #send { padding: 4px 8px; }
+#fsCtl {
+  display: none; position: fixed; z-index: 40;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  right: 14px; gap: 8px;
 }
-
-@media (min-width: 480px) {
-  #home { padding: 32px 24px 48px; }
-  .hero-card { height: 180px; }
-  .tile { height: 88px; }
+body.fs #fsCtl { display: flex; }
+#fsCtl button {
+  background: rgba(0,0,0,.7);
+  padding: 10px 14px; border-radius: 14px; font-size: 15px;
 }
+body.fs:not(.chat) #float { display: block; }
 
-/* Safe areas for Telegram */
-#home, .panel { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
-#send { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
-#topbar { padding-top: calc(8px + env(safe-area-inset-top)); }
+/* ---------- 9. Анимации ---------- */
+@keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes fly { 0% { opacity: 1; transform: translateY(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-280px) scale(1.15); } }
+@keyframes fade { 0%,70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes panelIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes titleIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes countPulse { 0% { transform: scale(.8); opacity: .5; } 40% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
 
+#chat p { animation: msgIn .3s cubic-bezier(.2,.7,0,1.15); }
+#home h1 { animation: titleIn .55s var(--ease); }
+#nv:not(.hide) { animation: slideDown .25s cubic-bezier(.25,.8,.25,1); }
+#tap:not(.hide) { animation: fadeIn .28s cubic-bezier(.25,.8,.25,1); }
+#count { animation: countPulse .45s var(--ease); }
 
-
-
-/* Smaller beautiful buttons */
-.wr { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
-
-.wr button, .wr button.sec {
-  min-width: 22px !important;
-  height: 22px !important;
-  padding: 0 4px !important;
-  font-size: 11px !important;
-  border-radius: 11px !important;
-  border: 0 !important;
-  background: #262234 !important;
-  color: #efeaf5 !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  box-shadow: none !important;
+/* Если в системе отключены анимации, не крутим их */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-.wr button:active { transform: scale(0.94); opacity: 0.85; }
-#controls button {
-  height: 36px !important; border-radius: 18px !important;
-  font-size: 9px !important; gap: 1px !important; padding: 2px !important;
-}
-.player-controls { height: 44px !important; margin: 4px 16px 0 !important; gap: 14px !important; }
-.big-play { width: 44px !important; height: 44px !important; font-size: 14px !important; border-radius: 50% !important; }
-.rc { width: 32px !important; height: 32px !important; font-size: 11px !important; border-radius: 50% !important; }
-#wlAddBtn { width: 34px !important; height: 34px !important; font-size: 16px !important; border-radius: 50% !important; }
-
 </style>
 </head>
 <body>
 
 <!-- ===== Главный экран ===== -->
 <div id="home">
-  <h1>Кинозал</h1>
+  <h1>🎬 Кинозал</h1>
   <p class="subtitle">Смотрите вместе в реальном времени</p>
-  <div class="hero-card">
-    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.7);font-size:13px;">Постер фильма</div>
-    <div class="hero-overlay">
-      <div class="hero-info">
-        <div class="hero-title">Наш кинозал</div>
-        <div class="hero-sub" id="heroSub">Продолжить просмотр</div>
-        <div class="progress"><div id="heroProg" style="width:0%"></div></div>
-      </div>
-      <button id="homeBtn" class="play-round" aria-label="Войти в Наш кинозал">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-      </button>
-    </div>
-  </div>
-  <div class="tiles">
-    <button id="wlOpen" class="tile">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
-      <span>Посмотрим вместе</span>
-    </button>
-    <button id="searchOpen" class="tile">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <span>Поиск фильмов</span>
-    </button>
-  </div>
-  <div class="lb">Новая комната</div>
-  <div class="cd" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
-    <input id="url" class="in" placeholder="Ссылка на YouTube, Rutube, VK или mp4">
-    <button id="create" class="bt">Создать комнату</button>
-  </div>
-  <div class="lb">Войти по коду</div>
-  <div class="cd" style="padding:12px;display:flex;gap:8px;">
-    <input id="code" class="in" placeholder="Код комнаты">
-    <button id="joinBtn" class="bs" style="width:104px;flex:0 0 auto;">Войти</button>
-  </div>
+  <button id="homeBtn">🏠 Наш кинозал</button>
+  <button id="wlOpen" class="sec">📋 Посмотрим вместе</button>
+  <button id="searchOpen" class="sec">🔍 Поиск фильмов и сериалов</button>
+  <div class="divider">или создать комнату</div>
+  <input id="url" placeholder="Ссылка на YouTube, Rutube, VK или mp4">
+  <button id="create">Создать комнату</button>
+  <div class="divider">или войти по коду</div>
+  <input id="code" placeholder="Код комнаты">
+  <button id="joinBtn" class="sec">Войти</button>
   <div id="err"></div>
 </div>
 
 <!-- ===== Комната ===== -->
 <div id="room" class="hide">
-  <div id="topbar">
-    <div id="avatars"></div>
-    <div id="net"><span class="dot"></span><span id="netVal">—</span></div>
-    <button id="invite" class="ib" title="Позвать">+</button>
-    <button id="leave" class="ib" title="Выйти">✕</button>
-  </div>
   <div id="left">
     <div id="player"></div>
     <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
-    <div class="sync-badge">Синхронно</div>
-  </div>
-  <div class="player-controls">
-    <button class="rc" id="seekBack">−10</button>
-    <button class="big-play" id="playPause">❚❚</button>
-    <button class="rc" id="seekFwd">+10</button>
-  </div>
-  <div class="progress-wrap">
-    <div class="bar"><div class="bar-bg"><div class="bar-fill"></div></div></div>
-    <div class="times"><span id="curTime">00:00</span><span>Закладки</span><span id="durTime">—</span></div>
   </div>
   <div id="side">
-    <div id="info" class="hide"></div>
-    <div id="controls">
-      <button id="mode" class="hide"></button>
-      <button id="newv">🎬<br>Видео</button>
-      <button id="ready">✅<br>Готов?</button>
-      <button id="wlBtn">📋<br>Список</button>
-      <button id="bmBtn">★<br>Закладки</button>
-      <button id="force">🔄<br>Синхр.</button>
-      <button id="fsBtn">⛶<br>Экран</button>
+    <div id="topbar">
+      <div id="info"></div>
+      <div id="net"></div>
     </div>
-    <div id="nv" class="hide"><input id="nvu" class="in" placeholder="Новая ссылка на видео"><button id="nvb" class="bt">Загрузить</button></div>
+    <div id="controls">
+      <button id="mode" class="sec hide"></button>
+      <button id="newv" class="sec">🎬 Видео</button>
+      <button id="ready" class="sec">✅ Готов?</button>
+      <button id="wlBtn" class="sec">📋 Список</button>
+      <button id="bmBtn" class="sec">★ Закладки</button>
+      <button id="force" class="sec">🔄 Синхр.</button>
+      <button id="fsBtn" class="sec">⛶ Экран</button>
+      <button id="invite">👥 Позвать</button>
+      <button id="leave" class="sec danger">Выйти</button>
+    </div>
+    <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка на видео"><button id="nvb">Загрузить</button></div>
     <div id="chat"></div>
     <div id="react"></div>
     <div id="vstat"></div>
-    <div id="send"><input id="msg" class="in" placeholder="Написать сообщение…"><button id="sendBtn" class="bt" style="width:52px;height:52px;border-radius:50%;padding:0;">➤</button></div>
+    <div id="send"><input id="msg" placeholder="Написать сообщение…"><button id="sendBtn">➤</button></div>
   </div>
 </div>
 
 <!-- ===== Панели ===== -->
 <div id="wl" class="panel hide">
-  <div class="hd"><div>Посмотрим вместе</div><button id="wlClose" class="ib">✕</button></div>
+  <div class="panel-head"><b>📋 Посмотрим вместе</b><button id="wlClose" class="sec">✕</button></div>
   <div id="wlAdd">
-    <input id="wlTitle" class="in" placeholder="Название (необязательно)">
-    <input id="wlUrl" class="in" placeholder="Ссылка на видео">
-    <button id="wlAddBtn" class="bt" style="width:52px;height:52px;border-radius:50%;padding:0;">+</button>
+    <input id="wlTitle" placeholder="Название (необязательно)">
+    <input id="wlUrl" placeholder="Ссылка на видео">
+    <button id="wlAddBtn">Добавить</button>
   </div>
   <div id="wlMsg"></div>
-  <button id="wlRand" class="bs" style="width:100%;margin-top:12px;">🎲 Выбрать случайный</button>
+  <button id="wlRand" class="sec">🎲 Выбрать случайный</button>
   <div id="wlPick" class="hide"></div>
   <div id="wlList"></div>
 </div>
 
 <div id="bmPanel" class="panel hide">
-  <div class="hd"><div>Закладки моментов</div><button id="bmClose" class="ib">✕</button></div>
+  <div class="panel-head"><b>★ Закладки моментов</b><button id="bmClose" class="sec">✕</button></div>
   <div class="bm-add">
-    <input id="bmNote" class="in" placeholder="Заметка (необязательно)">
-    <button id="bmAdd" class="bt">Добавить сейчас</button>
+    <input id="bmNote" placeholder="Заметка (необязательно)">
+    <button id="bmAdd">Добавить сейчас</button>
   </div>
   <div id="bmList"></div>
 </div>
 
 <div id="searchPanel" class="panel hide">
-  <div class="hd"><div>Поиск</div><button id="searchClose" class="ib">✕</button></div>
-  <input id="searchInput" class="in" placeholder="Название фильма или сериала">
+  <div class="panel-head"><b>🔍 Поиск</b><button id="searchClose" class="sec">✕</button></div>
+  <input id="searchInput" placeholder="Название фильма или сериала">
   <div id="searchResults"></div>
   <div id="seasonPanel" class="hide">
     <div id="seasonTitle"></div>
@@ -567,7 +678,6 @@ function send(a) {
   sock.emit('ctl', { a, t });
 }
 sock.on('state', (s) => {
-  if (room && room.id === 'home') updateHero(s.url || curUrl, expected());
   if (!room || s.v < st.v) return;
   st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
   if (s.url !== curUrl) setup(s.url); else apply(expected(), st.playing);
@@ -636,7 +746,6 @@ $('joinBtn').onclick = () => {
 
 function enter(r) {
   keepAwake();
-  if (r.id === 'home') updateHero(r.url, r.pos);
   const first = !room;
   room = r;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
@@ -697,7 +806,6 @@ function doLeave(notify = true) {
   if (voiceOn) leaveVoice(); // микрофон не должен остаться включённым
   if (notify) sock.emit('leave');
   if (hls) { hls.destroy(); hls = null; }
-  if (room && room.id === 'home') updateHero(curUrl, expected());
   room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
   $('player').innerHTML = ''; $('chat').innerHTML = '';
   $('room').classList.add('hide');
@@ -1112,33 +1220,6 @@ function playSearch(it, season, episode) {
   b.onclick = () => { vibOn = !vibOn; try { localStorage.setItem('vib', vibOn ? '1' : '0'); } catch (e) {} ui(); buzz(); };
   ui(); $('react').appendChild(b);
 })();
-
-
-function updateHero(url, pos, dur) {
-  const sub = $('heroSub');
-  const prog = $('heroProg');
-  if (!sub) return;
-  if (!url) {
-    sub.textContent = 'Ничего не играет';
-    if (prog) prog.style.width = '0%';
-    return;
-  }
-  // Simple title from URL
-  let title = 'Видео';
-  try {
-    const u = new URL(url);
-    if (u.hostname.includes('youtube') || u.hostname.includes('youtu.be')) title = 'YouTube';
-    else if (u.hostname.includes('rutube')) title = 'Rutube';
-    else if (u.hostname.includes('vk')) title = 'VK';
-    else title = u.pathname.split('/').pop().slice(0, 30) || 'Видео';
-  } catch (e) {}
-  const t = Math.floor(pos || 0);
-  const mm = Math.floor(t / 60);
-  const ss = String(t % 60).padStart(2, '0');
-  sub.textContent = title + ' · ' + mm + ':' + ss;
-  if (prog && dur) prog.style.width = Math.min(100, (pos / dur * 100)) + '%';
-  else if (prog) prog.style.width = '15%';
-}
 
 sock.on('connect', async () => {
   $('err').textContent = '';
