@@ -4,35 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Кинозал</title>
+<meta name="theme-color" content="#15131c">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <!-- Telegram подставляет цвета темы, поэтому подключаем до отрисовки. socket.io и сам скрипт подключены внизу. -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 /* ==========================================================================
-   Кинозал: стили
-   1 Основа · 2 Кнопки и поля · 3 Главный экран · 4 Комната · 5 Чат
-   6 Оверлеи · 7 Панели (список, закладки, поиск) · 8 Полный экран и альбомная
+   Кинозал: стили, тема «Сумерки»
+   1 Основа · 2 Кнопки и поля · 3 Главный экран · 4 Комната · 5 Чат и реакции
+   6 Оверлеи · 7 Панели (список, закладки, поиск) · 8 Альбомная и полный экран
    9 Анимации
    ========================================================================== */
 
 /* ---------- 1. Основа ---------- */
 *{box-sizing:border-box}
 :root {
-  --bg: var(--tg-theme-bg-color, #0c0c0f);
-  --bg2: var(--tg-theme-secondary-bg-color, #16161a);
-  --bg3: #1e1e24;
-  --text: var(--tg-theme-text-color, #f5f5f7);
-  --hint: var(--tg-theme-hint-color, #8a8a93);
-  --accent: #6d8cff;
-  --accent2: #a78bfa;
-  --radius: 18px;
-  --radius-sm: 12px;
-  --shadow: 0 8px 32px rgba(0,0,0,.35);
-  --shadow-sm: 0 2px 12px rgba(0,0,0,.2);
+  --bg: #15131c;
+  --panel: #1e1b27;
+  --panel2: #262234;
+  --tint: #2b2545;
+  --text: #efeaf5;
+  --muted: #a8a2b8;
+  --accent: #b8a8ff;
+  --accent-soft: #d9d0ff;
+  --peach: #ffb59a;
+  --ink: #15131c;
+  --r: 22px;
   --ease: cubic-bezier(.2,.7,0,1.15);
 }
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  font-family: Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
   height: 100vh; height: 100dvh;
@@ -43,295 +46,280 @@ body {
 .hide { display: none !important; }
 
 /* ---------- 2. Кнопки и поля ---------- */
-input, button {
-  font-size: 16px; padding: 15px 18px;
-  border-radius: var(--radius);
-  border: 1px solid rgba(255,255,255,.07);
-  background: var(--bg2);
-  color: var(--text);
+input, button { font: inherit; font-size: 16px; }
+input {
+  width: 100%; min-width: 0; height: 52px;
+  border: 0; border-radius: 26px;
+  background: var(--panel); color: var(--text);
+  padding: 0 20px;
 }
-input { transition: border-color .2s ease, box-shadow .2s ease; }
-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(109,140,255,.18);
-}
+input::placeholder { color: var(--muted); }
+input:focus { outline: 2px solid var(--accent); }
 button {
-  background: linear-gradient(135deg, var(--accent), #5a7cff);
-  border: none;
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s, background .15s;
+  height: 52px; padding: 0 24px;
+  border: 0; border-radius: 26px;
+  background: var(--accent); color: var(--ink);
+  font-weight: 800; cursor: pointer;
+  transition: transform .12s ease, background .15s;
 }
 button:active { transform: scale(.96); }
-#sendBtn:active { transform: scale(.9); }
-button.sec {
-  background: var(--bg2);
-  color: var(--text);
-  box-shadow: none;
-  border: 1px solid rgba(255,255,255,.06);
+button.sec { background: var(--panel2); color: var(--text); font-weight: 700; }
+button.danger { color: var(--peach); }
+button.sm { height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; }
+.ib {
+  width: 44px; height: 44px; padding: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--panel2); color: var(--text);
 }
-button.danger {
-  background: linear-gradient(135deg, #3d1f1f, #2a1515);
-  color: #ff7a7a;
-}
+.i { width: 22px; height: 22px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.i.f { fill: currentColor; stroke: none; }
+.cd { background: var(--panel); border-radius: var(--r); }
+.cd input { background: var(--panel2); }
+.card-form { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.lb { margin: 20px 4px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
 
 /* ---------- 3. Главный экран ---------- */
 #home {
-  padding: 32px 20px 40px;
-  display: flex; flex-direction: column; gap: 14px;
+  padding: 24px 16px 40px;
   max-width: 440px; margin: 0 auto; width: 100%;
   overflow-y: auto;
 }
-#home h1 {
-  margin: 0;
-  font-size: 36px; font-weight: 800; letter-spacing: -1px;
-  background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+#home h1 { margin: 0; font-size: 34px; font-weight: 800; line-height: 40px; letter-spacing: -.5px; }
+.subtitle { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
+.hero {
+  position: relative; margin-top: 20px; height: 170px;
+  border-radius: 24px; overflow: hidden;
+  background: linear-gradient(160deg, #3a2f5c, #120f1a);
+  box-shadow: 0 12px 32px rgba(0,0,0,.45);
 }
-.subtitle {
-  margin: -8px 0 12px;
-  font-size: 15px; color: var(--hint); text-align: center;
+.hero-bar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+  background: rgba(21,19,28,.9);
 }
-#err { color: #ff6b6b; min-height: 22px; font-size: 14px; text-align: center; }
-.divider {
-  text-align: center; font-size: 13px; color: var(--hint);
-  margin: 6px 0; position: relative;
+.hero-t { flex: 1; min-width: 0; }
+.hero-t b { display: block; font-size: 18px; font-weight: 800; }
+.hero-t span { font-size: 13px; color: var(--muted); }
+#homeBtn { width: 56px; height: 56px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 8px 22px rgba(184,168,255,.3); }
+.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.tile2 {
+  height: 96px; padding: 14px 16px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  border-radius: var(--r); background: var(--panel); color: var(--text);
+  font-size: 15px; font-weight: 700; text-align: left;
 }
-.divider::before, .divider::after {
-  content: ""; position: absolute; top: 50%; width: 26%; height: 1px;
-  background: rgba(255,255,255,.1);
-}
-.divider::before { left: 0; }
-.divider::after { right: 0; }
-@media (max-width: 420px) {
-  #home h1 { font-size: 30px; }
-}
+.tile2 .i { color: var(--accent); }
+.card-row { padding: 12px; display: flex; gap: 8px; }
+#joinBtn { width: 104px; padding: 0; flex: none; }
+#err { margin: 12px 4px 0; min-height: 22px; font-size: 14px; font-weight: 600; color: var(--peach); }
 
 /* ---------- 4. Комната ---------- */
-#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; padding-top: env(safe-area-inset-top); }
+#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; padding-top: env(safe-area-inset-top); }
+#topbar { flex: none; padding: 12px 16px 8px; display: flex; align-items: flex-start; gap: 8px; }
+#who { display: flex; gap: 8px; }
+.av { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 56px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.av span { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ava { width: 44px; height: 44px; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.av.host .ava { box-shadow: 0 0 0 2px var(--peach); color: var(--peach); }
+.spacer { flex: 1; }
+#net { height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel); display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+#netDot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
 #left {
-  position: relative; aspect-ratio: 16/9;
-  background: #000; width: 100%;
-  border-radius: 0 0 24px 24px; overflow: hidden;
-  box-shadow: var(--shadow);
+  position: relative; flex: none; aspect-ratio: 16/9;
+  margin: 0 16px; border-radius: 24px; overflow: hidden;
+  background: #000; box-shadow: 0 12px 32px rgba(0,0,0,.45);
 }
 #player { position: relative; width: 100%; height: 100%; background: #000; }
 #player video, #player iframe { width: 100%; height: 100%; border: 0; }
-#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; background: var(--bg); overflow: hidden; }
-#topbar {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 12px; background: var(--bg2);
-  font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.04);
-  flex-shrink: 0;
-}
-#info { font-weight: 600; }
-#net { font-size: 13px; font-weight: 500; transition: color .4s ease; }
-#controls {
-  display: flex; flex-wrap: wrap; gap: 4px;
-  padding: 6px 8px;
-  background: var(--bg);
-  flex-shrink: 0;
-}
-#controls button {
-  padding: 6px 8px; font-size: 11px;
-  border-radius: 10px;
-  flex: 0 0 auto; white-space: nowrap;
-}
-#controls button.danger { flex: 1 1 100%; padding: 8px; margin-top: 2px; }
-
-/* Заглушка вместо плеера и подпись поверх плеера */
-.ph {
-  display: flex; align-items: center; justify-content: center;
-  height: 100%; padding: 24px; text-align: center;
-  opacity: .7; font-size: 15px; line-height: 1.5;
-}
+#fsBtn { position: absolute; right: 8px; top: 8px; z-index: 6; background: rgba(21,19,28,.88); }
+#mode { position: absolute; left: 8px; top: 8px; z-index: 6; height: 44px; padding: 0 16px; font-size: 13px; background: rgba(21,19,28,.88); color: var(--accent-soft); }
+.ph { display: flex; align-items: center; justify-content: center; height: 100%; padding: 24px; text-align: center; opacity: .7; font-size: 15px; line-height: 1.5; }
 .ph.note { position: absolute; bottom: 8px; left: 0; right: 0; height: auto; padding: 4px; font-size: 13px; pointer-events: none; }
 
-/* ---------- 5. Чат ---------- */
+#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+
+/* пульт и таймлайн */
+#tport { flex: none; margin: 12px 16px 0; height: 88px; display: flex; align-items: center; justify-content: center; gap: 28px; }
+#tport .rc { width: 56px; height: 56px; padding: 0; background: var(--panel2); color: var(--text); font-size: 15px; font-weight: 700; }
+#tPlay { width: 88px; height: 88px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 28px rgba(184,168,255,.3); }
+#tPlay .i { width: 34px; height: 34px; }
+#tl { flex: none; margin: 4px 16px 0; }
+#tlTrack { position: relative; height: 44px; cursor: pointer; }
+#tlBar { position: absolute; left: 0; right: 0; top: 19px; height: 6px; border-radius: 3px; background: var(--panel2); }
+#tlFill { width: 0; height: 100%; border-radius: 3px; background: var(--accent); }
+#tlThumb { position: absolute; left: 0; top: 15px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text); }
+#tlMarks { position: absolute; inset: 0; pointer-events: none; }
+.mk { position: absolute; top: 8px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--peach); }
+#tlTimes { display: flex; justify-content: space-between; margin-top: -8px; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nosync #tport, .nosync #tl { display: none; }
+
+/* плитки действий */
+#tiles { flex: none; margin: 12px 16px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile {
+  height: 64px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 20px; background: var(--panel); color: var(--text);
+  font-size: 12px; font-weight: 600;
+}
+.tile .i { color: var(--accent); }
+.tile.on { background: var(--tint); }
+#nv { flex: none; margin: 8px 16px 0; padding: 10px; display: flex; gap: 8px; border-radius: var(--r); background: var(--panel); }
+#nv input { height: 44px; background: var(--panel2); }
+#nv button { height: 44px; padding: 0 16px; }
+
+/* ---------- 5. Чат и реакции ---------- */
 #chat {
-  flex: 1 1 auto; overflow-y: auto; padding: 8px 10px 4px;
-  font-size: 14px; display: flex; flex-direction: column; gap: 5px;
-  min-height: 120px;
+  flex: 1 1 auto; min-height: 112px; margin: 12px 16px 0; padding: 8px 16px;
+  overflow-y: auto; border-radius: var(--r); background: var(--panel);
+  font-size: 14px; line-height: 24px;
 }
-#chat p {
-  margin: 0; max-width: 82%; padding: 10px 14px;
-  border-radius: 18px; line-height: 1.4; word-break: break-word;
-}
-#chat p.me {
-  align-self: flex-end;
-  background: linear-gradient(135deg, var(--accent), #5a7cff);
-  color: #fff; border-bottom-right-radius: 6px;
-}
-#chat p.other {
-  align-self: flex-start;
-  background: var(--bg3);
-  border-bottom-left-radius: 6px;
-}
-#chat b { font-weight: 600; opacity: .85; display: block; font-size: 13px; margin-bottom: 2px; }
-#vstat { padding: 4px 16px; font-size: 13px; color: var(--hint); }
-#react {
-  display: flex; gap: 3px; padding: 4px 8px; flex-wrap: wrap;
-  background: var(--bg); flex-shrink: 0;
-}
-#react button {
-  background: var(--bg2); padding: 2px 5px; font-size: 14px;
-  border-radius: 8px; border: 1px solid rgba(255,255,255,.05);
-  box-shadow: none; min-width: 28px; min-height: 28px;
-}
-#send {
-  display: flex; gap: 8px; padding: 10px 14px;
-  padding-bottom: calc(10px + env(safe-area-inset-bottom));
-  background: var(--bg2);
-}
-#send input { flex: 1; border-radius: 20px; }
+#chat p { margin: 4px 0; word-break: break-word; }
+#chat b { margin-right: 8px; font-weight: 700; color: var(--accent); }
+#chat p.me b { color: var(--peach); }
+#react { flex: none; margin: 8px 16px 0; display: flex; gap: 6px; align-items: center; overflow-x: auto; }
+#react button { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; background: var(--panel); color: var(--text); font-size: 20px; display: flex; align-items: center; justify-content: center; }
+#react button.off { background: #3a2a2e; color: var(--peach); }
+#vstat { padding: 4px 20px 0; font-size: 13px; color: var(--muted); }
+#vstat:empty { display: none; }
+#send { flex: none; margin: 8px 16px 0; padding-bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+#send input { background: var(--panel); }
+#sendBtn { width: 52px; padding: 0; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 
 /* ---------- 6. Оверлеи ---------- */
-#tap {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.8);
-  font-size: 18px; font-weight: 500; z-index: 5;
-  letter-spacing: .3px;
-}
+#tap { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(21,19,28,.8); font-size: 17px; font-weight: 600; }
 #count {
   position: fixed; inset: 0; z-index: 70;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 32vw; font-weight: 800; color: #fff;
-  background: rgba(0,0,0,.8);
-  pointer-events: none; letter-spacing: -4px;
-  text-shadow: 0 4px 30px rgba(0,0,0,.5);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 176px; line-height: 1; font-weight: 800; color: var(--accent);
+  background: rgba(21,19,28,.88); pointer-events: none;
+  text-shadow: 0 0 60px rgba(184,168,255,.45);
 }
-#offline {
-  position: fixed; z-index: 60; top: 0; left: 0; right: 0;
-  padding: 10px; text-align: center; font-size: 14px; font-weight: 500;
-  background: #e74c3c; color: #fff;
-  padding-top: calc(10px + env(safe-area-inset-top));
-}
-.fly {
-  position: fixed; z-index: 50; bottom: 110px;
-  font-size: 26px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards;
-  pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4));
-}
-#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: 32px; max-width: 64%; pointer-events: none; }
-#float p {
-  background: rgba(0,0,0,.8);
-  color: #fff; margin: 5px 0; padding: 8px 14px;
-  border-radius: 14px; font-size: 14px; animation: fade 6.5s forwards;
-}
+#count::after { content: "Все готовы. Начинаем вместе"; margin-top: 12px; font-size: 16px; font-weight: 600; color: var(--accent-soft); text-shadow: none; }
+#offline { position: fixed; z-index: 60; top: 0; left: 0; right: 0; padding: 10px; padding-top: calc(10px + env(safe-area-inset-top)); text-align: center; font-size: 14px; font-weight: 600; background: var(--peach); color: var(--ink); }
+.fly { position: fixed; z-index: 50; bottom: 110px; font-size: 26px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards; pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
+#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: 88px; max-width: 64%; pointer-events: none; }
+#float p { margin: 5px 0; padding: 8px 14px; border-radius: 16px; background: rgba(21,19,28,.85); font-size: 14px; animation: fade 6.5s forwards; }
+
+/* заглушки в плеере */
+.ph .i { width: 22px; height: 22px; }
 
 /* ---------- 7. Панели: список, закладки, поиск ---------- */
 .panel {
-  position: fixed; inset: 0; overflow-y: auto;
-  padding: 18px; padding-top: calc(18px + env(safe-area-inset-top));
-  background: var(--bg);
-  animation: panelIn .32s var(--ease);
+  position: fixed; inset: 0; z-index: 80; overflow-y: auto;
+  padding: 8px 16px 32px; padding-top: calc(8px + env(safe-area-inset-top));
+  background: var(--bg); animation: panelIn .32s var(--ease);
 }
-#wl { z-index: 80; }
 #bmPanel { z-index: 85; }
 #searchPanel { z-index: 90; }
-.panel-head {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 18px; font-size: 22px; font-weight: 700;
-}
+.panel-head { display: flex; justify-content: space-between; align-items: center; height: 64px; font-size: 22px; font-weight: 800; }
+.panel p { color: var(--muted); font-size: 14px; }
 
-/* карточка элемента: список и закладки */
-.wi {
-  background: var(--bg2); border-radius: var(--radius);
-  padding: 16px; margin: 10px 0;
-  border: 1px solid rgba(255,255,255,.04);
-}
-.wi.done .wt { opacity: .45; text-decoration: line-through; }
-.wt { word-break: break-word; margin-bottom: 10px; font-weight: 600; font-size: 16px; }
-.wt small { opacity: .5; font-weight: 400; font-size: 13px; }
-.wr { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.wr button { padding: 8px 12px; font-size: 14px; border-radius: 11px; }
+/* карточки: список и закладки */
+.wi { margin-top: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--panel); }
+.wi.done .wt { opacity: .5; text-decoration: line-through; }
+.wt { font-size: 17px; font-weight: 700; word-break: break-word; }
+.wby { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.wr { display: flex; gap: 8px; margin-top: 10px; }
+.wr button { flex: 1; height: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 22px; font-size: 14px; }
+.wr button.done-b { background: var(--tint); color: var(--accent-soft); }
+.wr2 { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.stars { display: flex; }
+.st { width: 44px; height: 44px; padding: 0; border-radius: 0; background: none; color: #6b6585; font-size: 26px; }
+.st.on { color: var(--peach); }
+.ib.arm { width: auto; padding: 0 16px; border-radius: 22px; background: var(--peach); color: var(--ink); font-size: 14px; font-weight: 700; }
+.wr2 .ib { background: none; }
+.bmi { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 12px; border-radius: var(--r); background: var(--panel); }
+.bmt { flex: none; width: 72px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--tint); color: var(--accent); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bmn { flex: 1; min-width: 0; }
+.bmn b { display: block; font-size: 16px; font-weight: 700; word-break: break-word; }
+.bmn span { font-size: 13px; color: var(--muted); }
+.bmi .ib.go { color: var(--accent); }
+.bmi .ib.rm { background: none; }
 
 /* «Посмотрим вместе» */
-#wlAdd { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-#wlMsg { color: #ff9f43; min-height: 20px; font-size: 14px; }
-#wlPick {
-  background: var(--bg2); border-radius: var(--radius);
-  padding: 18px; margin: 14px 0; display: flex; flex-direction: column; gap: 12px;
-  border: 1px solid rgba(255,255,255,.05);
-}
-
-/* закладки */
-.bm-add { display: flex; gap: 8px; margin-bottom: 12px; }
-.bm-add input { flex: 1; min-width: 0; }
+#wlAdd { margin-top: 8px; }
+.add-row { display: flex; gap: 8px; }
+#wlAddBtn { width: 52px; padding: 0; flex: none; display: flex; align-items: center; justify-content: center; }
+#wlMsg { min-height: 20px; margin: 8px 4px 0; font-size: 14px; color: var(--peach); }
+.rand { width: 100%; margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#wlPick { margin-top: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--tint); display: flex; flex-direction: column; gap: 10px; }
+.pk span { display: block; font-size: 13px; font-weight: 700; color: var(--accent-soft); }
+.pk b { font-size: 20px; font-weight: 800; }
 
 /* поиск */
-#searchResults { margin-top: 12px; }
-.sitem {
-  display: flex; gap: 10px; padding: 10px; margin: 6px 0;
-  background: var(--bg2); border-radius: 12px; cursor: pointer;
-}
-.sitem img { width: 50px; height: 75px; object-fit: cover; border-radius: 6px; background: #222; }
-.sitem .info { flex: 1; }
-.sitem .title { font-weight: 600; }
-.sitem .meta { font-size: 13px; opacity: .6; }
-.sitem button.add { padding: 6px 10px; font-size: 16px; flex-shrink: 0; }
-#seasonList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-#seasonList button { padding: 8px 12px; font-size: 14px; }
+.srch { position: relative; margin-top: 8px; }
+.srch .i { position: absolute; left: 18px; top: 15px; color: var(--muted); }
+.srch input { padding-left: 50px; }
+#searchResults { margin-top: 4px; }
+.sitem { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding: 10px; border-radius: var(--r); background: var(--panel); cursor: pointer; }
+.sitem img, .sitem .pz { flex: none; width: 56px; height: 84px; border-radius: 12px; object-fit: cover; background: linear-gradient(160deg, #3a2f5c, #120f1a); }
+.sitem .info { flex: 1; min-width: 0; }
+.sitem .title { font-size: 16px; font-weight: 700; line-height: 20px; }
+.sitem .meta { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.sitem .src { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 10px; background: var(--tint); color: var(--accent-soft); font-size: 12px; font-weight: 700; }
+#seasonTitle { margin-top: 20px; }
+#seasonList { display: flex; flex-wrap: wrap; gap: 8px; }
+#seasonList.eps { display: grid; grid-template-columns: repeat(5, 1fr); }
+#seasonList.eps button { min-width: 0; padding: 0; }
+#seasonList.eps button:first-child { grid-column: 1 / -1; height: 44px; }
+#seasonList button { min-width: 56px; height: 52px; padding: 0 14px; border-radius: 18px; font-size: 16px; }
 
 /* ---------- 8. Альбомная ориентация и полный экран ---------- */
+@media (max-width: 420px) { #home h1 { font-size: 30px; } }
+@media (max-height: 760px) {
+  #tport { height: 72px; margin-top: 8px; gap: 22px; }
+  #tPlay { width: 68px; height: 68px; }
+  #tPlay .i { width: 28px; height: 28px; }
+  #tport .rc { width: 48px; height: 48px; }
+  .tile { height: 56px; }
+}
 @media (orientation: landscape) and (max-height: 540px) {
-  #room { flex-direction: row; }
-  #left { aspect-ratio: auto; height: 100%; flex: 1.6; width: auto; border-radius: 0; }
-  #side { flex: 1; width: auto; min-width: 240px; max-width: 38%; }
-  #controls { padding: 4px 6px; gap: 3px; }
-  #controls button { padding: 5px 6px; font-size: 10px; }
-  #chat { min-height: 80px; font-size: 13px; }
-  #react { padding: 3px 4px; }
-  #send { padding: 4px 6px; }
-  #topbar { padding: 4px 8px; font-size: 12px; }
+  #room { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto 1fr; overflow: hidden; }
+  #left { grid-column: 1; grid-row: 1 / 3; aspect-ratio: auto; height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
+  #topbar { grid-column: 2; grid-row: 1; height: auto; padding: 6px 8px 0; }
+  #side { grid-column: 2; grid-row: 2; }
+  #tl { display: none; }
+  #tport { height: 64px; margin: 4px 8px 0; gap: 18px; }
+  #tPlay { width: 52px; height: 52px; }
+  #tPlay .i { width: 24px; height: 24px; }
+  #tport .rc { width: 44px; height: 44px; font-size: 13px; }
+  #tiles, #nv, #react, #send { margin-left: 8px; margin-right: 8px; }
+  #tiles { margin-top: 6px; gap: 6px; }
+  .tile { height: 48px; }
+  #chat { margin: 6px 8px 0; min-height: 60px; font-size: 13px; }
 }
-body.fs #left {
-  position: fixed; top: 0; left: 0; bottom: 0; right: 0;
-  z-index: 20; aspect-ratio: auto; width: auto; height: auto; border-radius: 0;
-}
-body.fs #side { display: none; }
+body.fs #left { position: fixed; inset: 0; z-index: 20; aspect-ratio: auto; margin: 0; border-radius: 0; box-shadow: none; }
+body.fs #topbar, body.fs #side, body.fs #fsBtn, body.fs #mode { display: none; }
 body.fs.chat #side {
-  display: flex; position: fixed; z-index: 30;
-  right: 0; bottom: 0; width: min(92%, 360px); height: 55%;
-  background: rgba(12,12,15,.97);
-  border-radius: 20px 0 0 0;
+  display: flex; position: fixed; z-index: 30; right: 0; bottom: 0;
+  width: min(92%, 360px); height: 55%;
+  background: rgba(21,19,28,.97); border-radius: 22px 0 0 0;
 }
+body.fs #tport, body.fs #tl, body.fs #tiles, body.fs #nv, body.fs #vstat { display: none; }
 @media (orientation: landscape) {
   body.fs.chat #left { right: 36%; }
   body.fs.chat #side { top: 0; height: 100%; width: 36%; border-radius: 0; }
 }
-#fsCtl {
-  display: none; position: fixed; z-index: 40;
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  right: 14px; gap: 8px;
-}
+#fsCtl { display: none; position: fixed; z-index: 40; top: calc(12px + env(safe-area-inset-top)); right: 14px; gap: 8px; }
 body.fs #fsCtl { display: flex; }
-#fsCtl button {
-  background: rgba(0,0,0,.7);
-  padding: 10px 14px; border-radius: 14px; font-size: 15px;
-}
+#fsCtl button { width: 44px; height: 44px; padding: 0; background: rgba(21,19,28,.85); color: var(--text); display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 body.fs:not(.chat) #float { display: block; }
 
 /* ---------- 9. Анимации ---------- */
-@keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes msgIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fly { 0% { opacity: 1; transform: translateY(0) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-280px) scale(1.15); } }
-@keyframes fade { 0%,70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes panelIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes titleIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 @keyframes countPulse { 0% { transform: scale(.8); opacity: .5; } 40% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
-
-#chat p { animation: msgIn .3s cubic-bezier(.2,.7,0,1.15); }
+#chat p { animation: msgIn .3s var(--ease); }
 #home h1 { animation: titleIn .55s var(--ease); }
 #nv:not(.hide) { animation: slideDown .25s cubic-bezier(.25,.8,.25,1); }
 #tap:not(.hide) { animation: fadeIn .28s cubic-bezier(.25,.8,.25,1); }
 #count { animation: countPulse .45s var(--ease); }
-
-/* Если в системе отключены анимации, не крутим их */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
@@ -341,79 +329,93 @@ body.fs:not(.chat) #float { display: block; }
 
 <!-- ===== Главный экран ===== -->
 <div id="home">
-  <h1>🎬 Кинозал</h1>
+  <h1>Кинозал</h1>
   <p class="subtitle">Смотрите вместе в реальном времени</p>
-  <button id="homeBtn">🏠 Наш кинозал</button>
-  <button id="wlOpen" class="sec">📋 Посмотрим вместе</button>
-  <button id="searchOpen" class="sec">🔍 Поиск фильмов и сериалов</button>
-  <div class="divider">или создать комнату</div>
-  <input id="url" placeholder="Ссылка на YouTube, Rutube, VK или mp4">
-  <button id="create">Создать комнату</button>
-  <div class="divider">или войти по коду</div>
-  <input id="code" placeholder="Код комнаты">
-  <button id="joinBtn" class="sec">Войти</button>
+  <div class="hero">
+    <div class="hero-bar">
+      <div class="hero-t"><b>Наш кинозал</b><span>Общая комната, всегда открыта</span></div>
+      <button id="homeBtn" aria-label="Войти в Наш кинозал"><svg class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+    </div>
+  </div>
+  <div class="tiles2">
+    <button id="wlOpen" class="tile2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Посмотрим вместе</span></button>
+    <button id="searchOpen" class="tile2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><span>Поиск фильмов</span></button>
+  </div>
+  <div class="lb">Новая комната: YouTube, Rutube, VK или mp4</div>
+  <div class="cd card-form"><input id="url" aria-label="Ссылка на видео" placeholder="Ссылка на видео"><button id="create">Создать комнату</button></div>
+  <div class="lb">Войти по коду</div>
+  <div class="cd card-row"><input id="code" aria-label="Код комнаты" placeholder="Код комнаты"><button id="joinBtn" class="sec">Войти</button></div>
   <div id="err"></div>
 </div>
 
 <!-- ===== Комната ===== -->
 <div id="room" class="hide">
+  <div id="topbar">
+    <div id="who"></div>
+    <div class="av"><button id="invite" class="ib" aria-label="Позвать"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span>Позвать</span></div>
+    <div class="spacer"></div>
+    <div id="net"><i id="netDot"></i><span id="netTxt">связь…</span></div>
+    <div class="av"><button id="leave" class="ib" aria-label="Выйти из комнаты"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span>Выйти</span></div>
+  </div>
   <div id="left">
     <div id="player"></div>
-    <div id="tap" class="hide">▶ Нажмите, чтобы присоединиться</div>
+    <div id="tap" class="hide">Нажмите, чтобы присоединиться</div>
+    <button id="mode" class="hide"></button>
+    <button id="fsBtn" class="ib" aria-label="На весь экран"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
   <div id="side">
-    <div id="topbar">
-      <div id="info"></div>
-      <div id="net"></div>
+    <div id="tport">
+      <button id="tBack" class="rc" aria-label="Назад на 10 секунд">−10</button>
+      <button id="tPlay" aria-label="Пауза"><svg id="icPause" class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg><svg id="icPlay" class="i f hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="tFwd" class="rc" aria-label="Вперёд на 10 секунд">+10</button>
     </div>
-    <div id="controls">
-      <button id="mode" class="sec hide"></button>
-      <button id="newv" class="sec">🎬 Видео</button>
-      <button id="ready" class="sec">✅ Готов?</button>
-      <button id="wlBtn" class="sec">📋 Список</button>
-      <button id="bmBtn" class="sec">★ Закладки</button>
-      <button id="force" class="sec">🔄 Синхр.</button>
-      <button id="fsBtn" class="sec">⛶ Экран</button>
-      <button id="invite">👥 Позвать</button>
-      <button id="leave" class="sec danger">Выйти</button>
+    <div id="tl">
+      <div id="tlTrack"><div id="tlBar"><div id="tlFill"></div></div><div id="tlMarks"></div><div id="tlThumb" class="hide"></div></div>
+      <div id="tlTimes"><span id="tCur">0:00</span><span id="roomCode"></span><span id="tDur">--:--</span></div>
     </div>
-    <div id="nv" class="hide"><input id="nvu" placeholder="Новая ссылка на видео"><button id="nvb">Загрузить</button></div>
+    <div id="tiles">
+      <button id="newv" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 9l5 3-5 3z"/></svg><span>Видео</span></button>
+      <button id="ready" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span id="readyTxt">Готов?</span></button>
+      <button id="wlBtn" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Список</span></button>
+      <button id="bmBtn" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v17l-5-4-5 4z"/></svg><span>Закладки</span></button>
+      <button id="force" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg><span>Синхр.</span></button>
+    </div>
+    <div id="nv" class="hide"><input id="nvu" aria-label="Новая ссылка" placeholder="Новая ссылка на видео"><button id="nvb">Загрузить</button></div>
     <div id="chat"></div>
     <div id="react"></div>
     <div id="vstat"></div>
-    <div id="send"><input id="msg" placeholder="Написать сообщение…"><button id="sendBtn">➤</button></div>
+    <div id="send"><input id="msg" aria-label="Сообщение" placeholder="Написать сообщение…"><button id="sendBtn" aria-label="Отправить"><svg class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></button></div>
   </div>
 </div>
 
 <!-- ===== Панели ===== -->
 <div id="wl" class="panel hide">
-  <div class="panel-head"><b>📋 Посмотрим вместе</b><button id="wlClose" class="sec">✕</button></div>
-  <div id="wlAdd">
-    <input id="wlTitle" placeholder="Название (необязательно)">
-    <input id="wlUrl" placeholder="Ссылка на видео">
-    <button id="wlAddBtn">Добавить</button>
+  <div class="panel-head"><b>Посмотрим вместе</b><button id="wlClose" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="wlAdd" class="cd card-form">
+    <input id="wlTitle" aria-label="Название" placeholder="Название (необязательно)">
+    <div class="add-row"><input id="wlUrl" aria-label="Ссылка" placeholder="Ссылка на видео"><button id="wlAddBtn" aria-label="Добавить"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
   </div>
   <div id="wlMsg"></div>
-  <button id="wlRand" class="sec">🎲 Выбрать случайный</button>
+  <button id="wlRand" class="sec rand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01"/></svg>Выбрать случайный</button>
   <div id="wlPick" class="hide"></div>
   <div id="wlList"></div>
 </div>
 
 <div id="bmPanel" class="panel hide">
-  <div class="panel-head"><b>★ Закладки моментов</b><button id="bmClose" class="sec">✕</button></div>
-  <div class="bm-add">
-    <input id="bmNote" placeholder="Заметка (необязательно)">
-    <button id="bmAdd">Добавить сейчас</button>
+  <div class="panel-head"><b>Закладки моментов</b><button id="bmClose" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="cd card-form">
+    <input id="bmNote" aria-label="Заметка" placeholder="Заметка (необязательно)">
+    <button id="bmAdd">Добавить момент</button>
   </div>
   <div id="bmList"></div>
 </div>
 
 <div id="searchPanel" class="panel hide">
-  <div class="panel-head"><b>🔍 Поиск</b><button id="searchClose" class="sec">✕</button></div>
-  <input id="searchInput" placeholder="Название фильма или сериала">
+  <div class="panel-head"><b>Поиск</b><button id="searchClose" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="searchInput" aria-label="Поиск" placeholder="Название фильма или сериала"></div>
   <div id="searchResults"></div>
   <div id="seasonPanel" class="hide">
-    <div id="seasonTitle"></div>
+    <div id="seasonTitle" class="lb"></div>
     <div id="seasonList"></div>
   </div>
 </div>
@@ -421,19 +423,20 @@ body.fs:not(.chat) #float { display: block; }
 <!-- ===== Оверлеи ===== -->
 <div id="count" class="hide"></div>
 <div id="offline" class="hide">Нет связи, переподключаюсь…</div>
-<div id="fsCtl"><button id="fsChat">💬</button><button id="fsExit">✕</button></div>
+<div id="fsCtl"><button id="fsChat" aria-label="Чат"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button><button id="fsExit" aria-label="Выйти из полного экрана"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="float"></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
 /* ==========================================================================
    Оглавление
-    1. Telegram            7. Чат и реакции
-    2. Состояние           8. Голос (WebRTC)
-    3. Утилиты             9. «Посмотрим вместе»
-    4. Связь с сервером   10. Закладки
-    5. Плеер              11. Поиск
-    6. Комната            12. Запуск
+    1. Telegram             8. Чат и реакции
+    2. Состояние            9. Голос (WebRTC)
+    3. Утилиты             10. «Посмотрим вместе»
+    4. Связь с сервером    11. Закладки
+    5. Плеер               12. Поиск
+    6. Пульт и таймлайн    13. Запуск
+    7. Комната             
    ========================================================================== */
 
 /* ---------- 1. TELEGRAM ---------- */
@@ -447,6 +450,7 @@ const tg = (window.Telegram && window.Telegram.WebApp) || {
   requestFullscreen(){}, exitFullscreen(){}
 };
 try { tg.ready(); tg.expand(); } catch (e) {}
+try { tg.setHeaderColor('#15131c'); tg.setBackgroundColor('#15131c'); } catch (e) {} // шапка Telegram в цвет приложения
 
 /* ---------- 2. СОСТОЯНИЕ ---------- */
 const $ = (id) => document.getElementById(id);
@@ -464,6 +468,22 @@ function normalizeUrl(raw) {
   if (!u) return '';
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
   try { new URL(u); return u; } catch (e) { return ''; }
+}
+
+// Иконки для элементов, которые рисует скрипт
+const SV = {
+  play: 'M8 5v14l11-7z', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', check: 'M5 12l5 5 9-10', plus: 'M12 5v14M5 12h14',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  micOff: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16',
+  bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0',
+  bellOff: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0M4 4l16 16',
+};
+function svgEl(d, fill) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i' + (fill ? ' f' : '')); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', d); s.appendChild(p);
+  return s;
 }
 
 const showMsg = (msg) => { $('err').textContent = msg; try { tg.showAlert && tg.showAlert(msg); } catch(e) {} };
@@ -494,9 +514,8 @@ setInterval(() => room && sock.connected && syncClock().catch(() => {}), 60000);
 
 let ping = 0;
 function setNet(state) {
-  const n = $('net');
-  n.style.color = state === 'ok' ? (ping < 150 ? '#2ecc71' : ping < 400 ? '#f1c40f' : '#e67e22') : state === 'wait' ? '#f1c40f' : '#e74c3c';
-  n.textContent = '● ' + (state === 'ok' ? (ping ? ping + ' мс' : 'онлайн') : state === 'wait' ? 'связь…' : 'нет связи');
+  $('netDot').style.background = state === 'ok' ? (ping < 150 ? '#b8a8ff' : ping < 400 ? '#ffd28a' : '#ffb59a') : state === 'wait' ? '#ffd28a' : '#ff8a8a';
+  $('netTxt').textContent = state === 'ok' ? (ping ? ping + ' мс' : 'онлайн') : state === 'wait' ? 'связь…' : 'нет связи';
   $('offline').classList.toggle('hide', state === 'ok');
 }
 setNet('wait');
@@ -611,7 +630,7 @@ async function setup(url) {
     $('player').appendChild(mkIframe(src));
   } else {
     kind = 'v';
-    vid = document.createElement('video'); vid.controls = true; vid.playsInline = true;
+    vid = document.createElement('video'); vid.controls = document.body.classList.contains('fs'); vid.playsInline = true; // свой пульт есть, родные кнопки нужны только на весь экран
     $('player').appendChild(vid);
     if (/\.m3u8/i.test(src) && (window.MediaSource || window.ManagedMediaSource)) {
       loadHls().then(() => {
@@ -713,7 +732,56 @@ $('nvb').onclick = () => {
   $('nv').classList.add('hide');
 };
 
-/* ---------- 6. КОМНАТА: вход и выход, участники, готовность, полный экран ---------- */
+/* ---------- 6. ПУЛЬТ И ТАЙМЛАЙН: пауза, ±10 секунд, шкала с закладками ---------- */
+const fmt = (s) => {
+  s = Math.max(0, Math.floor(s || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+};
+const deny = () => tg.showAlert('Управлять может только ведущий. Он может включить режим «Все управляют».');
+function duration() {
+  try {
+    if (kind === 'yt' && ytOk) return yt.getDuration() || 0;
+    if (kind === 'v' && vid) return isFinite(vid.duration) ? vid.duration : 0;
+  } catch (e) {}
+  return 0;
+}
+// Команды уходят на сервер, а он рассылает новое состояние всем (и нам тоже), поэтому локально ничего не двигаем
+function seekTo(t) { if (!can()) return deny(); sock.emit('ctl', { a: 'seek', t: Math.max(0, t) }); }
+$('tBack').onclick = () => seekTo(expected() - 10);
+$('tFwd').onclick = () => seekTo(expected() + 10);
+$('tPlay').onclick = () => { if (!can()) return deny(); sock.emit('ctl', { a: st.playing ? 'pause' : 'play', t: expected() }); };
+$('tlTrack').onclick = (e) => {
+  const d = duration(); if (!d) return;
+  const r = $('tlTrack').getBoundingClientRect();
+  seekTo(((e.clientX - r.left) / r.width) * d);
+};
+let marksKey = '';
+function renderMarks(d) {
+  const box = $('tlMarks'); box.innerHTML = '';
+  if (!d) return;
+  bmData.forEach((b) => { const m = document.createElement('i'); m.className = 'mk'; m.style.left = Math.min(100, (b.t / d) * 100) + '%'; box.appendChild(m); });
+}
+function tlTick() {
+  if (!room) return;
+  // Плееры в iframe (vidsrc, VK) мы не контролируем: пульт и шкалу прячем
+  const nosync = !kind || (kind === 'v' && !vid);
+  $('room').classList.toggle('nosync', nosync);
+  if (nosync) return;
+  const t = expected(), d = duration();
+  $('tCur').textContent = fmt(t);
+  $('tDur').textContent = d ? fmt(d) : '--:--';
+  const pct = d ? Math.min(100, Math.max(0, (t / d) * 100)) : 0;
+  $('tlFill').style.width = pct + '%';
+  const th = $('tlThumb'); th.classList.toggle('hide', !d); th.style.left = pct + '%';
+  $('icPause').classList.toggle('hide', !st.playing); $('icPlay').classList.toggle('hide', st.playing);
+  $('tPlay').setAttribute('aria-label', st.playing ? 'Пауза' : 'Пуск');
+  const key = bmData.length + ':' + Math.round(d);
+  if (key !== marksKey) { marksKey = key; renderMarks(d); }
+}
+setInterval(tlTick, 500);
+
+/* ---------- 7. КОМНАТА: вход и выход, участники, готовность, полный экран ---------- */
 function join(id) {
   sock.emit('join', id, (r) => {
     if (!r || !r.ok) {
@@ -750,24 +818,42 @@ function enter(r) {
   room = r;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
   $('chat').innerHTML = ''; r.chat.forEach(addMsg);
+  $('roomCode').textContent = 'код ' + r.id;
   setMembers(r);
+  sock.emit('bm:get', (d) => { bmData = d || []; });
   updateReady(r.ready);
   st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
   if (!first && r.url === curUrl && kind) apply(expected(), st.playing); else setup(r.url);
 }
 function setMembers(m) {
-  room.host = m.host; room.everyone = m.everyone;
-  $('info').textContent = '👥 ' + m.members.length + ' · код: ' + room.id;
+  room.host = m.host; room.everyone = m.everyone; room.members = m.members;
+  renderWho();
   const b = $('mode');
   b.classList.toggle('hide', room.host !== me);
   b.textContent = room.everyone ? 'Все управляют' : 'Только я';
+}
+// Участники сверху: до двух аватаров, остальные одним кружком «+N». Ведущий с персиковым кольцом
+function renderWho() {
+  const box = $('who'); box.innerHTML = '';
+  const ms = room.members || [];
+  const add = (txt, label, host) => {
+    const a = document.createElement('div'); a.className = 'av' + (host ? ' host' : '');
+    const c = document.createElement('div'); c.className = 'ava'; c.textContent = txt;
+    const n = document.createElement('span'); n.textContent = label;
+    a.appendChild(c); a.appendChild(n); box.appendChild(a);
+  };
+  const shown = ms.length > 3 ? 2 : Math.min(ms.length, 3);
+  ms.slice(0, shown).forEach((u) => add((u.name || '?').trim().charAt(0).toUpperCase(), u.id === me ? 'Вы' : u.name, u.id === room.host));
+  if (ms.length > shown) add('+' + (ms.length - shown), 'ещё', false);
 }
 sock.on('members', (m) => room && setMembers(m));
 $('mode').onclick = () => sock.emit('everyone', !room.everyone);
 
 function updateReady(r) {
   if (!r) return;
-  $('ready').textContent = (r.ids.includes(me) ? '✅ Готов' : 'Готов?') + ' ' + r.ids.length + '/' + r.need;
+  const on = r.ids.includes(me);
+  $('readyTxt').textContent = (on ? 'Готов' : 'Готов?') + ' ' + r.ids.length + '/' + r.need;
+  $('ready').classList.toggle('on', on);
 }
 sock.on('ready', updateReady);
 $('ready').onclick = () => sock.emit('ready');
@@ -808,6 +894,7 @@ function doLeave(notify = true) {
   if (hls) { hls.destroy(); hls = null; }
   room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
   $('player').innerHTML = ''; $('chat').innerHTML = '';
+  bmData = []; $('tlMarks').innerHTML = ''; marksKey = '';
   $('room').classList.add('hide');
   $('home').classList.remove('hide');
   if (fs) setFs(false);
@@ -835,6 +922,7 @@ let fs = false;
 function setFs(on) {
   fs = on;
   document.body.classList.toggle('fs', on);
+  if (vid) vid.controls = on;
   if (!on) document.body.classList.remove('chat');
   try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) on ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (e) {}
   try { on ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
@@ -859,15 +947,14 @@ $('fsBtn').onclick = () => setFs(true);
 $('fsExit').onclick = () => setFs(false);
 $('fsChat').onclick = () => { document.body.classList.toggle('chat'); $('chat').scrollTop = 1e9; };
 
-/* ---------- 7. ЧАТ И РЕАКЦИИ ---------- */
+/* ---------- 8. ЧАТ И РЕАКЦИИ ---------- */
 function addMsg(m) {
   const p = document.createElement('p');
-  p.className = (m.uid === me) ? 'me' : 'other';
-  if (m.uid !== me) {
-    const b = document.createElement('b');
-    b.textContent = m.name;
-    p.appendChild(b);
-  }
+  const mine = m.uid === me;
+  p.className = mine ? 'me' : 'other';
+  const b = document.createElement('b');
+  b.textContent = mine ? 'Вы' : m.name;
+  p.appendChild(b);
   p.appendChild(document.createTextNode(m.text));
   $('chat').appendChild(p);
   while ($('chat').childElementCount > 200) $('chat').firstElementChild.remove(); // не копим тысячи сообщений в DOM
@@ -879,7 +966,7 @@ sock.on('chat', (m) => {
 });
 const sendMsg = () => { const v = $('msg').value.trim(); if (v) { sock.emit('chat', v); $('msg').value = ''; } };
 $('sendBtn').onclick = sendMsg;
-$('msg').onkeydown = (e) => e.key === 'Enter' && sendMsg();
+$('msg').onkeydown = (e) => { if (e.key === 'Enter') sendMsg(); }; // без return false: он отменял бы ввод пробела и латиницы
 ['😂', '😱', '❤️', '🔥', '👏', '😢'].forEach((e) => {
   const b = document.createElement('button'); b.textContent = e; b.onclick = () => sock.emit('react', e); $('react').appendChild(b);
 });
@@ -888,7 +975,7 @@ sock.on('react', (e) => {
   s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2600);
 });
 
-/* ---------- 8. ГОЛОС (WebRTC) ---------- */
+/* ---------- 9. ГОЛОС (WebRTC) ---------- */
 let mic = null, voiceOn = false, actx = null;
 const vmsg = (t) => { $('vstat').textContent = t || ''; };
 const peers = new Map();
@@ -938,10 +1025,14 @@ sock.on('vsig', async ({ from, data }) => {
 sock.on('vleft', closePeer);
 
 function voiceUi() {
-  $('micBtn').textContent = voiceOn ? '🎤 Выйти из голоса' : '🎤 Голос';
-  $('muteBtn').classList.toggle('hide', !voiceOn || !mic);
+  $('micBtn').classList.toggle('on', voiceOn);
+  $('micTxt').textContent = voiceOn ? 'Выйти' : 'Голос';
+  const u = $('muteBtn');
+  u.classList.toggle('hide', !voiceOn || !mic);
   const on = mic && mic.getAudioTracks()[0] && mic.getAudioTracks()[0].enabled;
-  $('muteBtn').textContent = on ? '🎙 Микрофон вкл' : '🔇 Микрофон выкл';
+  u.classList.toggle('off', !on);
+  u.setAttribute('aria-label', on ? 'Микрофон включён' : 'Микрофон выключен');
+  u.innerHTML = ''; u.appendChild(svgEl(on ? SV.mic : SV.micOff));
 }
 async function joinVoice() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { vmsg('Голос не поддерживается в этом окне'); return; }
@@ -967,16 +1058,17 @@ function leaveVoice() {
   mic = null; if (actx) { actx.close().catch(() => {}); actx = null; } vmsg(''); voiceUi();
 }
 function addVoiceButtons() {
-  const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'sec';
-  const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'sec hide';
+  const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'tile';
+  m.appendChild(svgEl(SV.mic)); const mt = document.createElement('span'); mt.id = 'micTxt'; m.appendChild(mt);
+  const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'hide';
   m.onclick = () => (voiceOn ? leaveVoice() : joinVoice());
   u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); } };
-  $('react').appendChild(m); $('react').appendChild(u); voiceUi();
+  $('tiles').appendChild(m); $('react').appendChild(u); voiceUi();
 }
 addVoiceButtons();
 $('vstat').onclick = () => { if (actx) actx.resume(); peers.forEach((o) => o.a.play().catch(() => {})); };
 
-/* ---------- 9. «ПОСМОТРИМ ВМЕСТЕ» ---------- */
+/* ---------- 10. «ПОСМОТРИМ ВМЕСТЕ» ---------- */
 let wlData = [];
 const wlShow = () => { $('wl').classList.remove('hide'); };
 $('wlOpen').onclick = wlShow; $('wlBtn').onclick = wlShow;
@@ -993,24 +1085,34 @@ function wlRender() {
   if (!wlData.length) { const p = document.createElement('p'); p.textContent = 'Пока пусто. Добавьте первый фильм выше.'; box.appendChild(p); return; }
   [...wlData].sort((a, b) => a.watched - b.watched).forEach((it) => {
     const d = document.createElement('div'); d.className = 'wi' + (it.watched ? ' done' : '');
+    const rates = it.rate || {}, mine = rates[me] || 0, vals = Object.values(rates);
     const t = document.createElement('div'); t.className = 'wt'; t.textContent = it.title;
-    const by = document.createElement('small'); by.textContent = ' · ' + it.by; t.appendChild(by);
+    const by = document.createElement('div'); by.className = 'wby';
+    by.textContent = it.by + (it.watched ? ' · просмотрено' : '') + (vals.length ? ' · ★ ' + (vals.reduce((x, y) => x + y, 0) / vals.length).toFixed(1) : '');
     const row = document.createElement('div'); row.className = 'wr';
-    const btn = (txt, fn) => { const b = document.createElement('button'); b.className = 'sec'; b.textContent = txt; b.onclick = fn; row.appendChild(b); return b; };
-    btn('▶', () => playItem(it));
-    btn(it.watched ? '↩' : '✓', () => sock.emit('wl:watched', { id: it.id, v: !it.watched }));
-    const del = btn('🗑', () => {
-      if (del.dataset.s) sock.emit('wl:del', it.id);
-      else { del.dataset.s = '1'; del.textContent = 'Точно?'; setTimeout(() => { del.dataset.s = ''; del.textContent = '🗑'; }, 3000); }
-    });
-    if (it.watched) {
-      const rates = it.rate || {};
-      const mine = rates[me] || 0;
-      for (let n = 1; n <= 5; n++) btn(n <= mine ? '❤️' : '🤍', () => sock.emit('wl:rate', { id: it.id, n }));
-      const v = Object.values(rates);
-      if (v.length) { const a = document.createElement('small'); a.textContent = '★ ' + (v.reduce((x, y) => x + y, 0) / v.length).toFixed(1); row.appendChild(a); }
+    const play = document.createElement('button'); play.appendChild(svgEl(SV.play, true)); play.appendChild(document.createTextNode('Смотреть'));
+    play.onclick = () => playItem(it);
+    const seen = document.createElement('button'); seen.className = 'sec' + (it.watched ? ' done-b' : '');
+    seen.appendChild(svgEl(SV.check)); seen.appendChild(document.createTextNode(it.watched ? 'Вернуть' : 'Просмотрено'));
+    seen.onclick = () => sock.emit('wl:watched', { id: it.id, v: !it.watched });
+    row.appendChild(play); row.appendChild(seen);
+    const row2 = document.createElement('div'); row2.className = 'wr2';
+    const stars = document.createElement('div'); stars.className = 'stars';
+    for (let n = 1; n <= 5; n++) {
+      const s = document.createElement('button'); s.className = 'st' + (n <= mine ? ' on' : ''); s.textContent = '★';
+      s.setAttribute('aria-label', 'Оценка ' + n); s.onclick = () => sock.emit('wl:rate', { id: it.id, n });
+      stars.appendChild(s);
     }
-    d.appendChild(t); d.appendChild(row); box.appendChild(d);
+    // Удаление в два касания: первое превращает кнопку в «Точно?»
+    const del = document.createElement('button'); del.className = 'ib'; del.setAttribute('aria-label', 'Удалить');
+    const delIcon = () => { del.className = 'ib'; del.innerHTML = ''; del.appendChild(svgEl(SV.trash)); };
+    delIcon();
+    del.onclick = () => {
+      if (del.dataset.s) sock.emit('wl:del', it.id);
+      else { del.dataset.s = '1'; del.className = 'ib arm'; del.textContent = 'Точно?'; setTimeout(() => { del.dataset.s = ''; delIcon(); }, 3000); }
+    };
+    row2.appendChild(stars); row2.appendChild(del);
+    d.appendChild(t); d.appendChild(by); d.appendChild(row); d.appendChild(row2); box.appendChild(d);
   });
 }
 $('wlAddBtn').onclick = () => {
@@ -1023,38 +1125,39 @@ $('wlAddBtn').onclick = () => {
   setTimeout(() => { if ($('wlMsg').textContent === 'Добавляю…') $('wlMsg').textContent = 'Добавлено ✓'; }, 400);
 };
 $('wlRand').onclick = () => {
-  if (!wlData.some((x) => !x.watched)) { $('wlMsg').textContent = 'Все фильмы уже просмотрены 🎉'; return; }
+  if (!wlData.some((x) => !x.watched)) { $('wlMsg').textContent = 'Все фильмы уже просмотрены'; return; }
   $('wlMsg').textContent = ''; sock.emit('wl:pick');
 };
 sock.on('wl:picked', (id) => {
   const it = wlData.find((x) => x.id === id); if (!it) return;
   wlShow();
   const b = $('wlPick'); b.classList.remove('hide'); b.innerHTML = '';
-  const s = document.createElement('div'); s.textContent = '🎲 Сегодня смотрим: ' + it.title;
-  const g = document.createElement('button'); g.textContent = '▶ Включить'; g.onclick = () => { b.classList.add('hide'); playItem(it); };
+  const s = document.createElement('div'); s.className = 'pk';
+  const lb = document.createElement('span'); lb.textContent = 'Сегодня смотрим';
+  const hb = document.createElement('b'); hb.textContent = it.title; s.appendChild(lb); s.appendChild(hb);
+  const g = document.createElement('button'); g.textContent = 'Включить'; g.onclick = () => { b.classList.add('hide'); playItem(it); };
   b.appendChild(s); b.appendChild(g);
   try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
 });
 
-/* ---------- 10. ЗАКЛАДКИ МОМЕНТОВ ---------- */
+/* ---------- 11. ЗАКЛАДКИ МОМЕНТОВ ---------- */
 // ---------- Закладки ----------
 let bmData = [];
 function bmRender() {
   const box = $('bmList'); box.innerHTML = '';
-  if (!bmData.length) { box.innerHTML = '<p>Пока нет закладок. Нажмите «Добавить сейчас».</p>'; return; }
+  if (!bmData.length) { box.innerHTML = '<p>Пока нет закладок. Нажмите «Добавить момент».</p>'; return; }
   bmData.forEach((b) => {
-    const d = document.createElement('div'); d.className = 'wi';
-    const t = document.createElement('div'); t.className = 'wt';
-    const min = Math.floor(b.t / 60), sec = Math.floor(b.t % 60);
-    t.textContent = b.note + ' · ' + min + ':' + (sec < 10 ? '0' : '') + sec;
-    const by = document.createElement('small'); by.textContent = ' · ' + b.by; t.appendChild(by);
-    const row = document.createElement('div'); row.className = 'wr';
-    const jump = document.createElement('button'); jump.className = 'sec'; jump.textContent = '▶';
+    const d = document.createElement('div'); d.className = 'bmi';
+    const tm = document.createElement('div'); tm.className = 'bmt'; tm.textContent = fmt(b.t);
+    const nt = document.createElement('div'); nt.className = 'bmn';
+    const nb = document.createElement('b'); nb.textContent = b.note;
+    const ns = document.createElement('span'); ns.textContent = b.by;
+    nt.appendChild(nb); nt.appendChild(ns);
+    const jump = document.createElement('button'); jump.className = 'ib go'; jump.setAttribute('aria-label', 'Перейти к моменту'); jump.appendChild(svgEl(SV.play, true));
     jump.onclick = () => { sock.emit('bm:jump', b.id); $('bmPanel').classList.add('hide'); };
-    const del = document.createElement('button'); del.className = 'sec'; del.textContent = '🗑';
+    const del = document.createElement('button'); del.className = 'ib rm'; del.setAttribute('aria-label', 'Удалить'); del.appendChild(svgEl(SV.trash));
     del.onclick = () => sock.emit('bm:del', b.id);
-    row.appendChild(jump); row.appendChild(del);
-    d.appendChild(t); d.appendChild(row); box.appendChild(d);
+    d.appendChild(tm); d.appendChild(nt); d.appendChild(jump); d.appendChild(del); box.appendChild(d);
   });
 }
 $('bmBtn').onclick = () => {
@@ -1067,9 +1170,9 @@ $('bmAdd').onclick = () => {
   sock.emit('bm:add', { t: expected(), note });
   $('bmNote').value = '';
 };
-sock.on('bm', (d) => { bmData = d; if (!$('bmPanel').classList.contains('hide')) bmRender(); });
+sock.on('bm', (d) => { bmData = d; tlTick(); if (!$('bmPanel').classList.contains('hide')) bmRender(); });
 
-/* ---------- 11. ПОИСК ФИЛЬМОВ И СЕРИАЛОВ ---------- */
+/* ---------- 12. ПОИСК ФИЛЬМОВ И СЕРИАЛОВ ---------- */
 // ---------- Поиск ----------
 $('searchOpen').onclick = () => $('searchPanel').classList.remove('hide');
 $('searchClose').onclick = () => { $('searchPanel').classList.add('hide'); $('seasonPanel').classList.add('hide'); };
@@ -1110,6 +1213,8 @@ function renderSearch(items) {
       const img = document.createElement('img');
       img.src = it.poster; img.alt = ''; img.loading = 'lazy';
       d.appendChild(img);
+    } else {
+      const pz = document.createElement('div'); pz.className = 'pz'; d.appendChild(pz);
     }
     const info = document.createElement('div');
     info.className = 'info';
@@ -1118,12 +1223,14 @@ function renderSearch(items) {
     t.textContent = it.title;
     const m = document.createElement('div');
     m.className = 'meta';
-    m.textContent = (it.year ? it.year + ' · ' : '') + it.source + (it.type === 'tv' ? ' · сериал' : '');
-    info.appendChild(t); info.appendChild(m);
+    m.textContent = (it.year ? it.year + ' · ' : '') + (it.type === 'tv' ? 'сериал' : it.type === 'movie' ? 'фильм' : 'видео');
+    const sp = document.createElement('div'); sp.className = 'src';
+    sp.textContent = { tmdb: 'TMDB', youtube: 'YouTube', rutube: 'Rutube' }[it.source] || it.source;
+    info.appendChild(t); info.appendChild(m); info.appendChild(sp);
     d.appendChild(info);
     const addBtn = document.createElement('button');
-    addBtn.className = 'sec add';
-    addBtn.textContent = '📋';
+    addBtn.className = 'ib';
+    addBtn.appendChild(svgEl(SV.plus));
     addBtn.title = 'Добавить в «Посмотрим вместе»';
     addBtn.onclick = (e) => { e.stopPropagation(); addToWatchlist(it, addBtn); };
     d.appendChild(addBtn);
@@ -1147,7 +1254,7 @@ async function selectSearch(it) {
   }
 }
 function renderSeasons(it, seasons) {
-  const box = $('seasonList'); box.innerHTML = '';
+  const box = $('seasonList'); box.innerHTML = ''; box.className = '';
   $('seasonTitle').textContent = it.title + ' — выберите сезон';
   if (!seasons.length) { box.textContent = 'Сезоны не найдены'; return; }
   seasons.forEach((s) => {
@@ -1160,10 +1267,10 @@ function renderSeasons(it, seasons) {
 }
 // Выбор серии кнопками: prompt() в Telegram на части телефонов не работает
 function renderEpisodes(it, season, seasons) {
-  const box = $('seasonList'); box.innerHTML = '';
+  const box = $('seasonList'); box.innerHTML = ''; box.className = 'eps';
   $('seasonTitle').textContent = it.title + ' — сезон ' + season.number + ', серия:';
   const back = document.createElement('button');
-  back.textContent = '← Сезоны'; back.style.flex = '1 1 100%';
+  back.textContent = '← Сезоны'; back.className = 'sec'; back.style.flex = '1 1 100%';
   back.onclick = () => renderSeasons(it, seasons);
   box.appendChild(back);
   for (let n = 1; n <= season.episodes; n++) {
@@ -1188,7 +1295,7 @@ function addToWatchlist(it, btn) {
   if (!url) return;
   sock.emit('wl:add', { title: it.title, url });
   btn.textContent = '✓';
-  setTimeout(() => { btn.textContent = '📋'; }, 1500);
+  setTimeout(() => { btn.textContent = ''; btn.appendChild(svgEl(SV.plus)); }, 1500);
 }
 
 function playSearch(it, season, episode) {
@@ -1213,10 +1320,10 @@ function playSearch(it, season, episode) {
   else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
 
-/* ---------- 12. ЗАПУСК ---------- */
+/* ---------- 13. ЗАПУСК ---------- */
 (function () {
-  const b = document.createElement('button'); b.className = 'sec'; b.style.fontSize = '16px';
-  const ui = () => (b.textContent = vibOn ? '🔔' : '🔕');
+  const b = document.createElement('button'); b.className = 'ib'; b.setAttribute('aria-label', 'Вибрация при сообщениях');
+  const ui = () => { b.innerHTML = ''; b.appendChild(svgEl(vibOn ? SV.bell : SV.bellOff)); };
   b.onclick = () => { vibOn = !vibOn; try { localStorage.setItem('vib', vibOn ? '1' : '0'); } catch (e) {} ui(); buzz(); };
   ui(); $('react').appendChild(b);
 })();
