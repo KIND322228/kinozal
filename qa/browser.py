@@ -205,10 +205,21 @@ with local() as base, sync_playwright() as pw:
             "Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth).map(b=>b.id)"
         ),
     )
+    target = media(a)[0] + 10
     a.click("#tFwd")
-    c.wait_for_function("vid.currentTime>20")
+    # Each client receives the room event and decodes the target frame independently.
+    for participant in (a, c):
+        participant.wait_for_function(
+            """t => !vid.seeking && vid.paused &&
+               Math.abs(st.pos-t)<0.2 && Math.abs(vid.currentTime-t)<0.2""",
+            arg=target,
+            timeout=2000,
+        )
+    positions = [media(a), media(c)]
     check(
-        "Fullscreen seek reaches the other viewer", abs(media(c)[1] - media(a)[1]) < 0.2
+        "Fullscreen seek reaches the other viewer",
+        abs(positions[0][1] - positions[1][1]) < 0.2,
+        positions,
     )
     a.click("#tPlay")
     c.wait_for_function("!vid.paused")
