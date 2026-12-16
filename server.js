@@ -78,7 +78,8 @@ function authApi(req, res, next) {
 // ---------- Поиск ----------
 const {searchRutube} = require('./rutube');
 const TMDB_KEY = process.env.TMDB_KEY || '';
-const YT_KEY = process.env.YOUTUBE_KEY || '';
+const {searchYouTube,getYouTubeKey} = require('./youtube');
+const YT_KEY = getYouTubeKey();
 
 app.get('/search', authApi, async (req, res) => {
   const query = String(req.query.q || '').trim().slice(0, 100);
@@ -111,24 +112,18 @@ app.get('/search', authApi, async (req, res) => {
   };
 
   const youtube = async () => {
-    if (!YT_KEY) { if (source==='youtube') warn.push('Для YouTube нужен YOUTUBE_KEY'); return []; }
+    if (!YT_KEY && source!=='youtube') return [];
     try {
-      const r = await fetchT('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&relevanceLanguage=ru&videoEmbeddable=true&q=' +
-        enc + (russian ? '&videoDuration=long' : '') + '&key=' + YT_KEY);
-      const data = await r.json();
-      if (!r.ok) { warn.push('YouTube: ' + ((data.error && data.error.message) || r.status).toString().slice(0, 80)); return []; }
-      return (data.items || [])
-        .filter((i) => i.id && i.id.videoId)
-        .map((item) => ({
-          source: 'youtube',
-          id: item.id.videoId,
-          title: item.snippet.title,
-          year: (item.snippet.publishedAt || '').slice(0, 4),
-          type: 'video',
-          poster: (item.snippet.thumbnails && item.snippet.thumbnails.medium && item.snippet.thumbnails.medium.url) || '',
-          overview: item.snippet.channelTitle
-        }));
-    } catch (e) { warn.push('YouTube недоступен'); console.error('yt', e.message); return []; }
+      return await searchYouTube(query,russian,YT_KEY,fetchT);
+    } catch (e) {
+      const reasons={
+        missing:'Для поиска внутри приложения настройте YOUTUBE_API_KEY в Render.',
+        quota:'Квота YouTube исчерпана. Повторите позже.',
+        config:'Проверьте ключ и включите YouTube Data API v3 в Google Cloud.'
+      };
+      warn.push(reasons[e.message] || 'YouTube не ответил. Повторите запрос позже.');
+      return [];
+    }
   };
 
   const rutube = async () => {

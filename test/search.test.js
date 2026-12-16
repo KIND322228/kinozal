@@ -31,3 +31,25 @@ test('После ошибки можно повторить запрос, оди
   assert.equal(results[1].length,1);
   assert.equal(calls,2);
 });
+
+test('Внешние отмели — номер серии в описании, полное название не даёт результатов',async()=>{
+  const mock=async url=>{
+    const q=new URL(url).searchParams.get('query');
+    return {ok:true,json:async()=>({results:q==='внешние отмели'?[
+      video('Внешние отмели — Русский трейлер',1,159),
+      {...video('Внешние отмели',2,3208),description:'1 сезон 1 серия'}
+    ]:[]})};
+  };
+  const exact=await searchRutube('«внешние  отмели»',false,mock);
+  assert.equal(exact[0].duration,3208);
+  assert.equal(exact[0].label,'1 сезон · 1 серия');
+  const found=await searchRutube('внешние отмели 1 сезон 1 серия',true,mock);
+  assert.deepEqual(found.map(v=>v.id),[exact[0].id]);
+  assert.deepEqual(await searchRutube('внешние отмели сезон 1 серия 2',true,mock),[]);
+});
+test('Запасной запрос после пустого ответа Rutube',async()=>{
+  const rows=await searchRutube('Кинопроба',false,async url=>({
+    ok:true,json:async()=>({results:url.includes('per_page=20')?[video('Кинопроба',1)]:[]})
+  }));
+  assert.equal(rows[0].title,'Кинопроба');
+});

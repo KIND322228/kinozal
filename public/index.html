@@ -1502,6 +1502,12 @@ function line(box,tag,label){
   box.append(node);
   return node;
 }
+function externalYouTube(box,q){
+  const a=line(box,'a','Открыть поиск на YouTube ↗');
+  a.href='https://www.youtube.com/results?search_query='+encodeURIComponent(q);
+  a.target='_blank'; a.rel='noopener noreferrer';
+  a.onclick=e=>{ if(tg.openLink){try{tg.openLink(a.href);e.preventDefault();}catch{}} };
+}
 function externalRutube(box,q){
   const a=line(box,'a','Открыть поиск на Rutube ↗');
   a.href='https://rutube.ru/search/?query='+encodeURIComponent(q);
@@ -1521,7 +1527,7 @@ function doSearch(){
   clearTimeout(searchTimer);
   backToSearch();
   const id=++searchSeq;
-  const q=$('searchInput').value.trim();
+  const q=$('searchInput').value.replace(/[«»“”„"]/g,' ').replace(/\s+/g,' ').trim();
   const root=$('searchResults');
   root.replaceChildren();
   if(q.length<2) return line(root,'p','Введите минимум два символа.');
@@ -1532,9 +1538,10 @@ function doSearch(){
     const status=line(block,'p','Ищу…');
     const cards=line(block,'div','');
     if(source==='rutube') externalRutube(block,q);
+    if(source==='youtube') externalYouTube(block,q);
     requestResults(source,q).then(items=>{
       if(id!==searchSeq) return;
-      status.textContent=items.length?'':'Совпадений нет.';
+      status.textContent=items.length?'':source==='rutube'?'Rutube не вернул подходящих видео. Попробуйте другое название или откройте поиск на сайте.':'Совпадений нет.';
       if(items.length) status.remove();
       renderSearch(items.slice(0,filter==='all'?4:15),cards);
       if(filter==='all' && items.length>4){
@@ -1566,7 +1573,8 @@ function russianVersions(it,season,episode){
   line(box,'p','Метка «Озвучка» основана на названии видео. У остальных роликов язык неизвестен.');
   const status=line(box,'p','Ищу видео по названию и пометкам о переводе…');
   const cards=line(box,'div','');
-  externalRutube(box,q+' на русском');
+  externalRutube(box,q);
+  externalYouTube(box,q+' на русском');
   const fallback=line(box,'button','Открыть прежний плеер');
   fallback.className='sec'; fallback.onclick=()=>playSearch(it,season,episode);
   line(box,'p','В VidSrc выбор звуковой дорожки зависит от самого плеера.');
@@ -1616,7 +1624,8 @@ function renderSearch(items,box) {
     sp.textContent = { tmdb: 'TMDB', youtube: 'YouTube', rutube: 'Rutube' }[it.source] || it.source;
     if(it.source==='tmdb') sp.textContent='Выбрать озвучку';
     else {
-      m.textContent=[it.duration ? fmt(it.duration):'',it.overview,it.paid?'Платно':''].filter(Boolean).join(' · ');
+      m.textContent=[it.label,it.duration ? fmt(it.duration):'',it.overview,it.paid?'Платно':''].filter(Boolean).join(' · ');
+      if(it.audioRu) sp.textContent+=' · Русский звук';
       if(it.tag) sp.textContent+=' · Озвучка';
     }
     info.appendChild(t); info.appendChild(m); info.appendChild(sp);
