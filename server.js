@@ -19,7 +19,7 @@ const INITDATA_MAX_AGE = 3 * 24 * 3600; // сколько секунд живё�
 
 if (!BOT_TOKEN && !ALLOW_GUEST) console.warn('⚠️  BOT_TOKEN не задан — вход закрыт. Для локальной отладки: ALLOW_GUEST=1');
 if (BOT_TOKEN && !ALLOWED.length) console.warn('⚠️  ALLOWED_IDS не задан — в кинозал сможет войти любой, кто откроет бота');
-if (BOT_TOKEN && !WEBAPP_URL) console.warn('⚠️  WEBAPP_URL не задан — кнопка «Открыть кинозал» и вебхук работать не будут');
+if (BOT_TOKEN && !WEBAPP_URL) console.warn('⚠️  WEBAPP_URL не задан — кнопка «Открыть Кадр» и вебхук работать не будут');
 
 const app = express();
 app.disable('x-powered-by');
@@ -208,9 +208,9 @@ if (BOT_TOKEN) {
     const m = /^room_(\w+)$/.exec(c.match || '');
     const url = WEBAPP_URL.replace(/\/$/, '') + (m ? '/?room=' + m[1] : '');
     return c.reply(
-      m ? '🎬 Вас пригласили в комнату! Нажмите кнопку, чтобы войти.' : '🎬 Смотрите кино вместе!',
+      m ? '🎬 Вас пригласили в комнату! Нажмите кнопку, чтобы войти.' : 'Кадр • Смотрите кино вместе!',
       {
-        reply_markup: new InlineKeyboard().webApp(m ? 'Войти в комнату' : 'Открыть кинозал', url)
+        reply_markup: new InlineKeyboard().webApp(m ? 'Войти в комнату' : 'Открыть Кадр', url)
       }
     );
   });
@@ -250,7 +250,7 @@ let storeLoaded = false;
 
 async function loadStore() {
   if (!sbOn) {
-    console.log('Supabase не настроен — список и «Наш кинозал» сбросятся при перезапуске');
+    console.log('Supabase не настроен — список и общий зал сбросятся при перезапуске');
     return;
   }
   try {
@@ -268,7 +268,8 @@ async function loadStore() {
     store.bookmarks = localMarks;
     if (Array.isArray(hb)) {
       const local = localMarks.home || [];
-      store.bookmarks.home = [...hb, ...local].slice(-30);
+      // В прежних данных не было ссылки на фильм. Оставляем старые отметки у последнего видео.
+      store.bookmarks.home = [...hb.map(b=>({...b,film:b.film || filmKey(store.home.url)})), ...local].slice(-300);
     }
     if (localWatch !== store.watch) {
       for (const x of localWatch) {
@@ -279,12 +280,12 @@ async function loadStore() {
     console.log('Store loaded:', store.watch.length, 'items');
     const h = rooms.get('home');
     if (h && !h.url && store.home.url) {
-      h.url = store.home.url; h.pos = store.home.pos || 0; h.at = Date.now(); h.v++;
+      h.url = store.home.url; h.title = store.home.title || ""; h.pos = store.home.pos || 0; h.at = Date.now(); h.v++;
       io.to('home').emit('state', stateOf(h));
     }
-    if (h && h.url) store.home = { url: h.url, pos: curPos(h) };
+    if (h && h.url) store.home = { url: h.url, title:h.title, pos: curPos(h) };
     io.to('all').emit('wl', store.watch);
-    io.to('home').emit('bm', store.bookmarks.home || []);
+    if(h) io.to('home').emit('bm', marksFor(h));
     if (localWatch.length || h) save();
   } catch (e) {
     console.error('load store failed:', e.message, '— повтор через 30 с');
@@ -335,9 +336,23 @@ const uniq = (r) => new Set(members(r).map((u) => u.id));
 const readyInfo = (r) => ({ ids: [...r.ready], need: uniq(r).size });
 const num = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Number(x)) : 0);
 
+const filmKey = url => crypto.createHash('sha256').update(String(url || '')).digest('hex').slice(0,24);
+const marksFor = r => {
+  const film=filmKey(r.url);
+  return (store.bookmarks[r.id] || []).filter(b=>b.film===film);
+};
+function posterUrl(value) {
+  if(typeof value!=='string' || value.length>600) return '';
+  try {
+    const u=new URL(value);
+    return u.protocol==='https:' && ['image.tmdb.org','i.ytimg.com','pic.rutube.ru'].includes(u.hostname) ? u.href : '';
+  }catch{return '';}
+}
+const titleFor = r => r.title || store.watch.find(it=>it.url===r.url)?.title || '';
 const newRoom = (id, o = {}) => ({
   id,
   url: '',
+  title: '',
   host: 0,
   everyone: false,
   playing: false,
@@ -355,7 +370,7 @@ const newRoom = (id, o = {}) => ({
 function getHome() {
   let r = rooms.get('home');
   if (!r) {
-    r = newRoom('home', { url: store.home.url || '', pos: store.home.pos || 0, everyone: true });
+    r = newRoom('home', { url: store.home.url || '', title:store.home.title || '', pos: store.home.pos || 0, everyone: true });
     rooms.set('home', r);
   }
   return r;
@@ -363,7 +378,7 @@ function getHome() {
 
 function persistHome(r) {
   if (r.id !== 'home') return;
-  store.home = { url: r.url, pos: curPos(r) };
+  store.home = { url: r.url, title:r.title, pos: curPos(r) };
   save();
 }
 
@@ -380,7 +395,7 @@ setInterval(() => {
   if (r && r.members.size > 0 && r.playing) persistHome(r);
 }, 30000);
 
-const stateOf = (r) => ({ url: r.url, playing: r.playing, pos: r.pos, at: r.at, v: r.v });
+const stateOf = (r) => ({ url: r.url, title:titleFor(r), film:filmKey(r.url), playing: r.playing, pos: r.pos, at: r.at, v: r.v });
 const full = (r) => ({
   id: r.id,
   host: r.host,
@@ -524,6 +539,15 @@ io.on('connection', (s) => {
 
   s.on('home', (cb) => enter(getHome(), ack(cb)));
 
+  // Карточка не присоединяет зрителя и не меняет воспроизведение.
+  s.on('recent', (id, cb) => {
+    const r = id === 'home' ? getHome() : rooms.get(id);
+    if (!r || !r.url) return ack(cb)(null);
+    const title=titleFor(r);
+    ack(cb)({id:r.id, title:/^https?:/i.test(title)?'':title, film:filmKey(r.url),
+      viewers:uniq(r).size, playing:r.playing, pos:curPos(r)});
+  });
+
   s.on('join', (id, cb) => {
     cb = ack(cb);
     const key = String(id).trim().toLowerCase().slice(0, 20);
@@ -551,6 +575,8 @@ io.on('connection', (s) => {
       r.ready.clear();
       io.to(r.id).emit('ready', readyInfo(r));
       r.url = m.url.trim();
+      r.title = typeof m.title==='string' ? m.title.trim().slice(0,100) : '';
+      io.to(r.id).emit('bm', marksFor(r));
       r.pos = 0;
       r.playing = false;
       r.at = Date.now();
@@ -586,6 +612,7 @@ io.on('connection', (s) => {
     store.watch.push({
       id: crypto.randomBytes(4).toString('hex'),
       title,
+      poster:posterUrl(m.poster),
       url,
       by: s.user.name,
       watched: false,
@@ -611,6 +638,7 @@ io.on('connection', (s) => {
         id: crypto.randomBytes(4).toString('hex'),
         title: String(it.title || '').trim().slice(0, 100) || it.url.slice(0, 60),
         url: it.url.trim(),
+        poster:posterUrl(it.poster),
         by: String(it.by || s.user.name).slice(0, 40),
         watched: !!it.watched,
         rate
@@ -674,26 +702,29 @@ io.on('connection', (s) => {
     const note = String(m.note || '').trim().slice(0, 80) || 'Момент';
     if (!store.bookmarks[r.id]) store.bookmarks[r.id] = [];
     const list = store.bookmarks[r.id];
-    list.push({ id: crypto.randomBytes(3).toString('hex'), t, note, by: s.user.name, at: Date.now() });
-    if (list.length > 30) list.shift();
+    const film=filmKey(r.url);
+    if(m.film && m.film!==film) return;
+    if(marksFor(r).length>=30) list.splice(list.findIndex(b=>b.film===film),1);
+    list.push({ film, id: crypto.randomBytes(3).toString('hex'), t, note, by: s.user.name, at: Date.now() });
+    if (list.length > 300) list.shift();
     if (r.id === 'home') save();
-    io.to(r.id).emit('bm', list);
+    io.to(r.id).emit('bm', marksFor(r));
   });
   s.on('bm:get', (cb) => {
     const r = rooms.get(s.roomId);
-    if (r && typeof cb === 'function') cb(store.bookmarks[r.id] || []);
+    if (r && typeof cb === 'function') cb(marksFor(r));
   });
   s.on('bm:del', (id) => {
     const r = rooms.get(s.roomId);
     if (!r || typeof id !== 'string') return;
-    store.bookmarks[r.id] = (store.bookmarks[r.id] || []).filter((x) => x.id !== id);
+    store.bookmarks[r.id] = (store.bookmarks[r.id] || []).filter((x) => x.id !== id || x.film!==filmKey(r.url));
     if (r.id === 'home') save();
-    io.to(r.id).emit('bm', store.bookmarks[r.id]);
+    io.to(r.id).emit('bm', marksFor(r));
   });
   s.on('bm:jump', (id) => {
     const r = rooms.get(s.roomId);
     if (!r) return;
-    const b = (store.bookmarks[r.id] || []).find((x) => x.id === id);
+    const b = marksFor(r).find((x) => x.id === id);
     if (!b) return;
     if (r.host !== s.user.id && !r.everyone) return;
     cancelCount(r);
@@ -720,5 +751,5 @@ io.on('connection', (s) => {
 });
 
 loadStore().finally(() => {
-  server.listen(PORT, () => console.log('Кинозал запущен на порту ' + PORT));
+  server.listen(PORT, () => console.log('Кадр запущен на порту ' + PORT));
 });

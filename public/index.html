@@ -3,160 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Кинозал</title>
-<meta name="theme-color" content="#15131c">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<title>Кадр — кино вместе</title>
+<meta name="theme-color" content="#f7f7fb">
+
 <!-- Telegram подставляет цвета темы, поэтому подключаем до отрисовки. socket.io и сам скрипт подключены внизу. -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>
-/* ==========================================================================
-   Кинозал: стили, тема «Сумерки»
-   1 Основа · 2 Кнопки и поля · 3 Главный экран · 4 Комната · 5 Чат и реакции
-   6 Оверлеи · 7 Панели (список, закладки, поиск) · 8 Альбомная и полный экран
-   9 Анимации
-   ========================================================================== */
-
-/* ---------- 1. Основа ---------- */
-*{box-sizing:border-box}
-:root {
-  --bg: #15131c;
-  --panel: #1e1b27;
-  --panel2: #262234;
-  --tint: #2b2545;
-  --text: #efeaf5;
-  --muted: #a8a2b8;
-  --accent: #b8a8ff;
-  --accent-soft: #d9d0ff;
-  --peach: #ffb59a;
-  --ink: #15131c;
-  --r: 22px;
-  --ease: cubic-bezier(.2,.7,0,1.15);
-}
-body {
-  margin: 0;
-  font-family: Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  height: 100vh; height: 100dvh;
-  display: flex; flex-direction: column;
-  -webkit-font-smoothing: antialiased;
-  overflow: hidden;
-}
-.hide { display: none !important; }
-
-/* ---------- 2. Кнопки и поля ---------- */
-input, button { font: inherit; font-size: 16px; }
-input {
-  width: 100%; min-width: 0; height: 52px;
-  border: 0; border-radius: 26px;
-  background: var(--panel); color: var(--text);
-  padding: 0 20px;
-}
-input::placeholder { color: var(--muted); }
-input:focus { outline: 2px solid var(--accent); }
-button {
-  height: 52px; padding: 0 24px;
-  border: 0; border-radius: 26px;
-  background: var(--accent); color: var(--ink);
-  font-weight: 800; cursor: pointer;
-  transition: transform .12s ease, background .15s;
-}
-button:active { transform: scale(.96); }
-button.sec { background: var(--panel2); color: var(--text); font-weight: 700; }
-button.danger { color: var(--peach); }
-button.sm { height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; }
-.ib {
-  width: 44px; height: 44px; padding: 0; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50%; background: var(--panel2); color: var(--text);
-}
-.i { width: 22px; height: 22px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.i.f { fill: currentColor; stroke: none; }
-.cd { background: var(--panel); border-radius: var(--r); }
-.cd input { background: var(--panel2); }
-.card-form { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.lb { margin: 20px 4px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
-
-/* ---------- 3. Главный экран ---------- */
-#err { margin: 12px 4px 0; min-height: 22px; font-size: 14px; font-weight: 600; color: var(--peach); }
-
-/* ---------- 4. Комната ---------- */
-#room { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; padding-top: env(safe-area-inset-top); }
-#topbar { flex: none; padding: 12px 16px 8px; display: flex; align-items: flex-start; gap: 8px; }
-#who { display: flex; gap: 8px; }
-.av { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 56px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.av span { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ava { width: 44px; height: 44px; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.av.host .ava { box-shadow: 0 0 0 2px var(--peach); color: var(--peach); }
-.spacer { flex: 1; }
-#net { height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel); display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
-#netDot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-
-#left {
-  position: relative; flex: none; aspect-ratio: 16/9;
-  margin: 0 16px; border-radius: 24px; overflow: hidden;
-  background: #000; box-shadow: 0 12px 32px rgba(0,0,0,.45);
-}
-#player { position: relative; width: 100%; height: 100%; background: #000; }
-#player video, #player iframe { width: 100%; height: 100%; border: 0; }
-#fsBtn { position: absolute; right: 8px; top: 8px; z-index: 6; background: rgba(21,19,28,.88); }
-#mode { position: absolute; left: 8px; top: 8px; z-index: 6; height: 44px; padding: 0 16px; font-size: 13px; background: rgba(21,19,28,.88); color: var(--accent-soft); }
-.ph { display: flex; align-items: center; justify-content: center; height: 100%; padding: 24px; text-align: center; opacity: .7; font-size: 15px; line-height: 1.5; }
-.ph.note { position: absolute; bottom: 8px; left: 0; right: 0; height: auto; padding: 4px; font-size: 13px; pointer-events: none; }
-
-#side { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
-
-/* пульт и таймлайн */
-#tport { flex: none; margin: 12px 16px 0; height: 88px; display: flex; align-items: center; justify-content: center; gap: 28px; }
-#tport .rc { width: 56px; height: 56px; padding: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 15px; font-weight: 700; }
-#tPlay { width: 88px; height: 88px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 28px rgba(184,168,255,.3); }
-#tPlay .i { width: 34px; height: 34px; }
-#tl { flex: none; margin: 4px 16px 0; }
-#tlTrack { position: relative; height: 44px; cursor: pointer; }
-#tlBar { position: absolute; left: 0; right: 0; top: 19px; height: 6px; border-radius: 3px; background: var(--panel2); }
-#tlFill { width: 0; height: 100%; border-radius: 3px; background: var(--accent); }
-#tlThumb { position: absolute; left: 0; top: 15px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text); }
-#tlMarks { position: absolute; inset: 0; pointer-events: none; }
-.mk { position: absolute; top: 8px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--peach); }
-#tlTimes { display: flex; justify-content: space-between; margin-top: -8px; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.nosync #tport, .nosync #tl { display: none; }
-
-/* плитки действий */
-#tiles { flex: none; margin: 12px 16px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.tile {
-  height: 64px; padding: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  border-radius: 20px; background: var(--panel); color: var(--text);
-  font-size: 12px; font-weight: 600;
-}
-.tile .i { color: var(--accent); }
-.tile.on { background: var(--tint); }
-#nv { flex: none; margin: 8px 16px 0; padding: 10px; display: flex; gap: 8px; border-radius: var(--r); background: var(--panel); }
-#nv input { height: 44px; background: var(--panel2); }
-#nv button { height: 44px; padding: 0 16px; }
-
-/* ---------- 5. Чат и реакции ---------- */
-#chat {
-  flex: 1 1 auto; min-height: 112px; margin: 12px 16px 0; padding: 8px 16px;
-  overflow-y: auto; border-radius: var(--r); background: var(--panel);
-  font-size: 14px; line-height: 24px;
-}
-#chat p { margin: 4px 0; word-break: break-word; }
-#chat b { margin-right: 8px; font-weight: 700; color: var(--accent); }
-#chat p.me b { color: var(--peach); }
-#react { flex: none; margin: 8px 16px 0; display: flex; gap: 6px; align-items: center; overflow-x: auto; }
-#react button { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; background: var(--panel); color: var(--text); font-size: 20px; display: flex; align-items: center; justify-content: center; }
-#react button.off { background: #3a2a2e; color: var(--peach); }
-#vstat { padding: 4px 20px 0; font-size: 13px; color: var(--muted); }
-#vstat:empty { display: none; }
-#send { flex: none; margin: 8px 16px 0; padding-bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
-#send input { background: var(--panel); }
-#sendBtn { width: 52px; padding: 0; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-
-/* ---------- 6. Оверлеи ---------- */
-#tap { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(21,19,28,.8); font-size: 17px; font-weight: 600; }
-#count {
+<style>#count {
   position: fixed; inset: 0; z-index: 70;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-size: 176px; line-height: 1; font-weight: 800; color: var(--accent);
@@ -233,30 +85,6 @@ button.sm { height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px;
 #seasonList.eps button:first-child { grid-column: 1 / -1; height: 44px; }
 #seasonList button { min-width: 56px; height: 52px; padding: 0 14px; border-radius: 18px; font-size: 16px; }
 
-/* ---------- 8. Альбомная ориентация и полный экран ---------- */
-@media (max-width: 420px) { #home h1 { font-size: 30px; } }
-@media (max-height: 760px) {
-  #tport { height: 72px; margin-top: 8px; gap: 22px; }
-  #tPlay { width: 68px; height: 68px; }
-  #tPlay .i { width: 28px; height: 28px; }
-  #tport .rc { width: 48px; height: 48px; }
-  .tile { height: 56px; }
-}
-@media (orientation: landscape) and (max-height: 540px) {
-  #room { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto 1fr; overflow: hidden; }
-  #left { grid-column: 1; grid-row: 1 / 3; aspect-ratio: auto; height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
-  #topbar { grid-column: 2; grid-row: 1; height: auto; padding: 6px 8px 0; }
-  #side { grid-column: 2; grid-row: 2; }
-  #tl { display: none; }
-  #tport { height: 64px; margin: 4px 8px 0; gap: 18px; }
-  #tPlay { width: 52px; height: 52px; }
-  #tPlay .i { width: 24px; height: 24px; }
-  #tport .rc { width: 44px; height: 44px; font-size: 13px; }
-  #tiles, #nv, #react, #send { margin-left: 8px; margin-right: 8px; }
-  #tiles { margin-top: 6px; gap: 6px; }
-  .tile { height: 48px; }
-  #chat { margin: 6px 8px 0; min-height: 60px; font-size: 13px; }
-}
 body.fs #left { position: fixed; inset: 0; z-index: 20; aspect-ratio: auto; margin: 0; border-radius: 0; box-shadow: none; }
 body.fs #topbar, body.fs #side, body.fs #fsBtn, body.fs #mode { display: none; }
 body.fs.chat #side {
@@ -287,179 +115,6 @@ body.fs:not(.chat) #float { display: block; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes titleIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 @keyframes countPulse { 0% { transform: scale(.8); opacity: .5; } 40% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
-#chat p { animation: msgIn .3s var(--ease); }
-#home h1 { animation: titleIn .55s var(--ease); }
-#nv:not(.hide) { animation: slideDown .25s cubic-bezier(.25,.8,.25,1); }
-#tap:not(.hide) { animation: fadeIn .28s cubic-bezier(.25,.8,.25,1); }
-#count { animation: countPulse .45s var(--ease); }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
-.filters { display:flex; gap:8px; align-items:center; margin:14px 0 8px; }
-.filters input { flex:1; min-width:0 }
-.filters button { white-space:nowrap; padding-inline:12px; font-size:13px }
-#wlPending[aria-pressed=true] { background:#b8a8ff; color:var(--ink) }
-#wlTotal { font-size:13px; color:var(--muted); margin:8px 4px }
-button:disabled { opacity:.48; cursor:default }
-:focus-visible { outline:2px solid var(--peach); outline-offset:2px }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms!important; transition-duration:.01ms!important } }
-@media (max-width:460px), (orientation:landscape) and (max-height:540px) {
-  #topbar { gap:4px; padding-inline:8px; min-width:0 }
-  #who { gap:4px; min-width:0; overflow-x:auto; padding:2px }
-  .av { width:46px; flex:none }
-  .av span { max-width:46px; font-size:11px }
-  #net { padding:0 6px; gap:4px; font-size:11px; white-space:nowrap }
-  #side { min-width:0 }
-}
-@media (max-width:350px), (orientation:landscape) and (max-height:540px) {
-  #netTxt { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-}
-:root {
- --bg:#110f1b;--panel:#201e30;--panel2:#302c41;--tint:#433248;--text:#fff8f2;--muted:#bcb5cd;--accent:#ffab87;--peach:#ffb899;--ink:#281526;--r:22px;--line:#ffffff19;
-}
-html[data-look="2"]{
- --bg:#f4eee1;--panel:#fffaf0;--panel2:#eae0cb;--tint:#ffdfca;--text:#30201a;--muted:#755f53;--accent:#be361e;--peach:#ab321a;--ink:#fff8ee;--r:12px;--line:#44291636;
-}
-html[data-look="3"]{
- --bg:#090c14;--panel:#151b27;--panel2:#212b3b;--tint:#283725;--text:#f6fafc;--muted:#a6b0c1;--accent:#d2fc60;--peach:#bcd8ff;--ink:#10170b;--r:14px;--line:#46546a77;
-}
-#home{max-width:510px;padding:calc(18px + env(safe-area-inset-top)) 18px 22px;display:flex;flex-direction:column;gap:16px;min-height:0}
-#home>*{flex:none}
-header,.brand,.look,.nav button,.tabs,.join,.titleRow,.entry{display:flex;align-items:center}
-header,.titleRow{justify-content:space-between}
-.brand{gap:9px}
-.brand svg{height:32px;width:32px;color:var(--accent)}
-#home h1{font-size:24px;letter-spacing:-1px}
-.look{position:relative;gap:7px;border-radius:22px;padding:0 12px;height:44px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:700}
-.look:before{content:'';border-radius:50%;background:var(--accent);height:10px;width:10px}
-.look select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
-.look:focus-within{outline:2px solid var(--accent)}
-#homeBtn{position:relative;isolation:isolate;width:100%;height:auto;aspect-ratio:1.55;border-radius:26px;overflow:hidden;box-shadow:none;background:#221933;color:white;text-align:left;justify-content:space-between;align-items:flex-end;padding:20px;gap:8px}
-.art{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:-1}
-[data-look="1"] .sun,[data-look="2"] .pop,[data-look="3"] .orbit{display:block}
-.entry{display:flex;align-items:flex-start;flex-direction:column;gap:3px}
-.entry b{font-size:clamp(23px,6.6vw,32px);letter-spacing:-1px;line-height:1.15}
-.entry small{font-size:13px;font-weight:500;opacity:.87}
-.entry em{font-size:11px;letter-spacing:1.7px;font-style:normal;text-transform:uppercase;display:none}
-.go{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--ink)}
-.go svg{height:26px;width:26px}
-.nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.nav button{height:106px;flex-direction:column;align-items:flex-start;justify-content:space-between;position:relative;background:var(--panel);color:var(--text);border-radius:var(--r);border:1px solid var(--line);font-size:15px;text-align:left;padding:15px;letter-spacing:-.3px}
-.nav button:first-child{background:linear-gradient(115deg,#383049,#282337)}
-.nav button:last-child{background:linear-gradient(115deg,#412933,#2d202b)}
-.nav button:after{content:'↗';position:absolute;right:15px;top:14px;font-weight:500;color:var(--muted)}
-.nav .i{color:var(--accent);stroke-width:1.7;width:24px;height:24px}
-.nav button:first-child .i{color:#c3abff}
-#home h2{margin:8px 0 0;font-size:20px;letter-spacing:-.7px}
-.tabs{gap:5px;padding:4px;background:var(--panel);border-radius:18px;margin:12px 0}
-.tabs button{background:none;color:var(--muted);height:44px;font-size:14px;padding:0;flex:1;border-radius:15px}
-.tabs button[aria-pressed=true]{color:var(--text);background:var(--panel2)}
-.form{display:grid;gap:10px}
-.form input{border:1px solid var(--line)}
-.form>*{border-radius:16px}
-#joinBtn{width:100%}
-.hint{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0 0;text-align:center}
-#err:empty{display:none}
-#left{border-radius:var(--r);box-shadow:none}
-#player:has(.ph:only-child){background:var(--panel)}
-#player .ph:only-child{color:var(--text);opacity:1;padding:20px 46px}
-#fsBtn,#fsCtl button,#tap,#float p,#count,.ph.note{color:white}
-body.fs.chat #side{background:var(--bg)}
-#tPlay{height:60px;width:60px;box-shadow:none}
-#tport{height:64px;gap:22px;margin-top:8px}
-#tport .rc{width:46px;height:46px;background:var(--panel)}
-#tl{margin-top:0;order:-1}
-#tlTimes{font-size:12px}
-#tlThumb{background:var(--accent)}
-#tiles{gap:6px;margin-top:10px}
-.tile{border-radius:calc(var(--r)*.7);height:54px;font-size:11px;gap:3px}
-.tile .i{width:20px;height:20px;stroke-width:1.8}
-#chat{border-radius:var(--r);min-height:96px;font-size:14px}
-#chat:empty:after{content:"Обсудите фильм в чате";color:var(--muted);display:block;text-align:center;margin:20px 0}
-#react{justify-content:space-between;gap:1px}
-#react button{background:none;width:41px}
-#sendBtn,#msg{height:48px}
-#sendBtn{width:48px}
-#wlPending[aria-pressed=true]{background:var(--accent)}
-.panel{padding-inline:max(16px,calc((100% - 560px)/2))}
-.panel-head{letter-spacing:-.65px}
-input,button:not(.ib){font-weight:600}
-input{font-weight:500}
-[data-look="2"] :is(h1,h2,.entry b,.panel-head b,.wt){font-family:Georgia,'Times New Roman',serif;font-weight:700}
-[data-look="2"] #home h1{font-size:31px}
-[data-look="2"] #homeBtn{aspect-ratio:1.7;background:#ffcd71;color:#392318;border:1px solid #42241e;border-radius:14px;box-shadow:0 4px #392318;flex-direction:column;align-items:flex-start;justify-content:center;gap:16px;padding:18px}
-[data-look="2"] .entry b{font-size:clamp(25px,7vw,34px);max-width:5em;line-height:.98}
-[data-look="2"] .entry em{display:block;margin-bottom:8px;font-size:10px}
-[data-look="2"] .entry small{display:none}
-[data-look="2"] .go,[data-look="3"] .go{height:44px;width:auto;padding:0 17px 0 12px;gap:6px;display:flex;font-size:14px}
-[data-look="2"] .go:after,[data-look="3"] .go:after{content:"Войти"}
-[data-look="2"] .go svg,[data-look="3"] .go svg{width:18px}
-[data-look="2"] .nav{display:flex;flex-direction:column;gap:0;order:3;border-block:1px solid var(--line)}
-[data-look="2"] .nav button{background:none;flex-direction:row;align-items:center;justify-content:start;gap:12px;padding:0 4px;border:none;height:58px}
-[data-look="2"] .nav button+button{border-top:1px dashed var(--line);border-radius:0}
-[data-look="2"] .nav button:after{top:auto}
-[data-look="2"] .nav .i{color:var(--accent)}
-[data-look="2"] #home h2{font-size:26px}
-[data-look="2"] .tabs{padding:0;background:none;margin-top:6px;border-radius:0;border-bottom:1px solid var(--line)}
-[data-look="2"] .tabs button{border-radius:0;background:none}
-[data-look="2"] .tabs button[aria-pressed=true]{border-bottom:3px solid var(--accent);color:var(--accent)}
-[data-look="2"] .form>*{border-radius:10px}
-[data-look="2"] #chat{border:1px dashed var(--line)}
-[data-look="2"] #react button.off{background:var(--tint)}
-[data-look="2"] #tl{order:0}
-[data-look="2"] #tiles{border-block:1px dashed var(--line);padding-block:7px}
-[data-look="2"] .tile{height:46px}
-[data-look="2"] #wlPick{background:var(--panel)}
-[data-look="3"] #home h1{text-transform:uppercase;font-size:21px;font-weight:900;letter-spacing:.3px}
-[data-look="3"] #homeBtn{border-radius:16px;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:18px;aspect-ratio:1.68}
-[data-look="3"] .entry b{font-size:clamp(26px,8vw,40px);max-width:5em;line-height:1}
-[data-look="3"] .entry small{display:none}
-[data-look="3"] .entry em{display:block;font:11px monospace;letter-spacing:1px;color:var(--accent);margin-bottom:8px}
-[data-look="3"] .nav{order:-1;gap:8px}
-[data-look="3"] header{order:-2}
-[data-look="3"] .nav button{height:50px;padding:0 10px;justify-content:center;align-items:center;gap:8px;font-size:13px;flex-direction:row;background:var(--panel)}
-[data-look="3"] .nav button:after{display:none}
-[data-look="3"] .nav button .i{width:19px;color:var(--accent)}
-[data-look="3"] .go,[data-look="3"] .form>*,[data-look="3"] .tabs,[data-look="3"] .tabs button{border-radius:10px}
-[data-look="3"] #home h2{font-size:14px;letter-spacing:1.5px;text-transform:uppercase}
-[data-look="3"] .tabs button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
-[data-look="3"] #tPlay{border-radius:16px;width:82px}
-[data-look="3"] #tiles{grid-template-columns:repeat(6,1fr);margin-inline:8px;gap:2px}
-[data-look="3"] .tile{background:none;font-size:10px;min-width:0}
-[data-look="3"] #readyTxt{font-size:0}
-[data-look="3"] #readyTxt:after{content:'Готов';font-size:10px}
-[data-look="3"] #ready.on{background:var(--tint)}
-[data-look="3"] #chat{background:none;border-block:1px solid var(--line);border-radius:0;padding-inline:4px}
-@media(max-width:355px),(orientation:landscape) and (max-height:540px){
- #home{padding-inline:12px;gap:12px}
- #homeBtn{padding:14px}
- .entry small{font-size:11px}
- [data-look="3"] #tiles{grid-template-columns:repeat(3,1fr)}
- [data-look="3"] .tile{background:var(--panel)}
- [data-look="3"] .nav button{font-size:12px;gap:4px}
- #react button{width:38px}
-}
-#home{margin-inline:auto;width:100%;overflow:auto}
-#homeBtn{display:flex}
-#home h1{margin:0;line-height:1.15}
-.nav button:after{content:'';height:11px;width:11px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 100%,85% 100%,85% 26%,10% 100%,0 90%,74% 15%,0 15%)}
-#homeBtn .go{font-weight:750}
-[data-look="1"] #homeBtn:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 46%,#120c21cc);z-index:-1}
-#homeBtn .entry small{color:white}
-[data-look="2"] .nav button:first-child .i{color:var(--accent)}
-[data-look="2"] .go{border-radius:24px}
-#side #react button{flex-shrink:0}
-[data-look="3"] #readyTxt{font-size:10px;white-space:normal}
-#homeBtn .entry b{font-weight:800}
-
-[data-look="3"] #readyTxt{font-size:10px;line-height:11px}
-[data-look="3"] #readyTxt:after{display:none}
-[data-look="2"] .entry b,[data-look="3"] .entry b{max-width:4.7em}
-[data-look="2"] .entry b{font-size:clamp(26px,8vw,36px)}
-[data-look="2"] .art{transform:translateX(6px)}
-#player:has(.ph:only-child){isolation:isolate;position:relative}
-#player:has(.ph:only-child) .ph{font-size:14px;font-weight:600;opacity:1;color:var(--text);background:var(--panel)}
-#player:has(.ph:only-child) .ph:before{content:''}
 #sources {display:flex;gap:4px;margin:12px 0}
 #sources button {flex:1;background:var(--panel);color:var(--text);padding:0 4px;font-size:13px;height:44px}
 #sources button[aria-pressed=true]{background:var(--accent);color:var(--ink)}
@@ -474,91 +129,147 @@ input{font-weight:500}
 #seasonTitle{font-size:19px;color:var(--text)}
 #searchResults section>button{margin-top:8px}
 </style>
+<link rel="stylesheet" href="assets/kadr.css">
 </head>
 <body>
-
-<!-- ===== Главный экран ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol viewBox="0 0 256 256" id="iArrowLeft"><path d="M228,128a12,12,0,0,1-12,12H69l51.52,51.51a12,12,0,0,1-17,17l-72-72a12,12,0,0,1,0-17l72-72a12,12,0,0,1,17,17L69,116H216A12,12,0,0,1,228,128Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iArrowRight"><path d="M224.49,136.49l-72,72a12,12,0,0,1-17-17L187,140H40a12,12,0,0,1,0-24H187L135.51,64.48a12,12,0,0,1,17-17l72,72A12,12,0,0,1,224.49,136.49Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iBookmark"><path d="M156,56H60A20,20,0,0,0,40,76V228a12,12,0,0,0,19,9.76l49-35,49,35A12,12,0,0,0,176,228V76A20,20,0,0,0,156,56Zm-4,148.68-37-26.45a12,12,0,0,0-14,0L64,204.68V80h88ZM216,36V188a12,12,0,0,1-24,0V40H92a12,12,0,0,1,0-24H196A20,20,0,0,1,216,36Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iBookmarkPlus"><path d="M184,28H72A20,20,0,0,0,52,48V224a12,12,0,0,0,18.36,10.18l57.63-36,57.65,36A12,12,0,0,0,204,224V48A20,20,0,0,0,184,28Zm-4,174.35-45.65-28.53a12,12,0,0,0-12.72,0L76,202.35V52H180Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iChevronRight"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iCircleCheck"><path d="M176.49,95.51a12,12,0,0,1,0,17l-56,56a12,12,0,0,1-17,0l-24-24a12,12,0,1,1,17-17L112,143l47.51-47.52A12,12,0,0,1,176.49,95.51ZM236,128A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iClapperboard"><path d="M216,100H132.92l78.14-20.63a12,12,0,0,0,8.52-14.75l-8.16-30a19.94,19.94,0,0,0-24.3-13.95L34.79,60.87a19.74,19.74,0,0,0-12.14,9.27,19.48,19.48,0,0,0-1.95,15L28,112v88a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V112A12,12,0,0,0,216,100ZM124.89,61.91l18.29,10.56-25.95,6.85L98.94,68.76Zm64.45-17,3.91,14.35-17.13,4.52L157.83,53.21ZM66,77.46,84.29,88l-35.4,9.35L45,83ZM204,196H52V124H204Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iListVideo"><path d="M28,64A12,12,0,0,1,40,52H216a12,12,0,0,1,0,24H40A12,12,0,0,1,28,64Zm12,76H156a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24Zm68,40H40a12,12,0,0,0,0,24h68a12,12,0,0,0,0-24Zm143.49-52.55a12,12,0,0,1-14.94,8L212,128.13V192a36,36,0,1,1-24-33.94V112a12,12,0,0,1,15.45-11.49l40,12A12,12,0,0,1,251.49,127.45ZM188,192a12,12,0,1,0-12,12A12,12,0,0,0,188,192Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iMaximize2"><path d="M220,48V88a12,12,0,0,1-24,0V60H168a12,12,0,0,1,0-24h40A12,12,0,0,1,220,48ZM88,196H60V168a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H88a12,12,0,0,0,0-24Zm120-40a12,12,0,0,0-12,12v28H168a12,12,0,0,0,0,24h40a12,12,0,0,0,12-12V168A12,12,0,0,0,208,156ZM88,36H48A12,12,0,0,0,36,48V88a12,12,0,0,0,24,0V60H88a12,12,0,0,0,0-24Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iPlay"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iPlus"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iRefreshCw"><path d="M228,48V96a12,12,0,0,1-12,12H168a12,12,0,0,1,0-24h19l-7.8-7.8a75.55,75.55,0,0,0-53.32-22.26h-.43A75.49,75.49,0,0,0,72.39,75.57,12,12,0,1,1,55.61,58.41a99.38,99.38,0,0,1,69.87-28.47H126A99.42,99.42,0,0,1,196.2,59.23L204,67V48a12,12,0,0,1,24,0ZM183.61,180.43a75.49,75.49,0,0,1-53.09,21.63h-.43A75.55,75.55,0,0,1,76.77,179.8L69,172H88a12,12,0,0,0,0-24H40a12,12,0,0,0-12,12v48a12,12,0,0,0,24,0V189l7.8,7.8A99.42,99.42,0,0,0,130,226.06h.56a99.38,99.38,0,0,0,69.87-28.47,12,12,0,0,0-16.78-17.16Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iSearch"><path d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iSend"><path d="M230.14,25.86a20,20,0,0,0-19.57-5.11l-.22.07L18.44,79a20,20,0,0,0-3.06,37.25L99,157l40.71,83.65a19.81,19.81,0,0,0,18,11.38c.57,0,1.15,0,1.73-.07A19.82,19.82,0,0,0,177,237.56L235.18,45.65a1.42,1.42,0,0,0,.07-.22A20,20,0,0,0,230.14,25.86ZM156.91,221.07l-34.37-70.64,46-45.95a12,12,0,0,0-17-17l-46,46L34.93,99.09,210,46Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iShuffle"><path d="M240.49,175.51a12,12,0,0,1,0,17l-24,24a12,12,0,0,1-17-17L203,196h-2.09a76.17,76.17,0,0,1-61.85-31.83L97.38,105.78A52.1,52.1,0,0,0,55.06,84H32a12,12,0,0,1,0-24H55.06a76.17,76.17,0,0,1,61.85,31.83l41.71,58.39A52.1,52.1,0,0,0,200.94,172H203l-3.52-3.51a12,12,0,0,1,17-17Zm-95.62-72.62a12,12,0,0,0,16.93-1.13A52,52,0,0,1,200.94,84H203l-3.52,3.51a12,12,0,0,0,17,17l24-24a12,12,0,0,0,0-17l-24-24a12,12,0,0,0-17,17L203,60h-2.09a76,76,0,0,0-57.2,26A12,12,0,0,0,144.87,102.89Zm-33.74,50.22a12,12,0,0,0-16.93,1.13A52,52,0,0,1,55.06,172H32a12,12,0,0,0,0,24H55.06a76,76,0,0,0,57.2-26A12,12,0,0,0,111.13,153.11Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iTicket"><path d="M232,108a12,12,0,0,0,12-12V64a20,20,0,0,0-20-20H32A20,20,0,0,0,12,64V96a12,12,0,0,0,12,12,20,20,0,0,1,0,40,12,12,0,0,0-12,12v32a20,20,0,0,0,20,20H224a20,20,0,0,0,20-20V160a12,12,0,0,0-12-12,20,20,0,0,1,0-40ZM36,170.34a44,44,0,0,0,0-84.68V68H88V188H36Zm184,0V188H112V68H220V85.66a44,44,0,0,0,0,84.68Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iUserRoundPlus"><path d="M256,136a12,12,0,0,1-12,12h-8v8a12,12,0,0,1-24,0v-8h-8a12,12,0,0,1,0-24h8v-8a12,12,0,0,1,24,0v8h8A12,12,0,0,1,256,136Zm-54.81,56.28a12,12,0,1,1-18.38,15.44C169.12,191.42,145,172,108,172c-28.89,0-55.46,12.68-74.81,35.72a12,12,0,0,1-18.38-15.44A124.08,124.08,0,0,1,63.5,156.53a72,72,0,1,1,89,0A124,124,0,0,1,201.19,192.28ZM108,148a48,48,0,1,0-48-48A48.05,48.05,0,0,0,108,148Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iUsers"><path d="M125.18,156.94a64,64,0,1,0-82.36,0,100.23,100.23,0,0,0-39.49,32,12,12,0,0,0,19.35,14.2,76,76,0,0,1,122.64,0,12,12,0,0,0,19.36-14.2A100.33,100.33,0,0,0,125.18,156.94ZM44,108a40,40,0,1,1,40,40A40,40,0,0,1,44,108Zm206.1,97.67a12,12,0,0,1-16.78-2.57A76.31,76.31,0,0,0,172,172a12,12,0,0,1,0-24,40,40,0,1,0-10.3-78.67,12,12,0,1,1-6.16-23.19,64,64,0,0,1,57.64,110.8,100.23,100.23,0,0,1,39.49,32A12,12,0,0,1,250.1,205.67Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iX"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iMoon"><path d="M236.37,139.4a12,12,0,0,0-12-3A84.07,84.07,0,0,1,119.6,31.59a12,12,0,0,0-15-15A108.86,108.86,0,0,0,49.69,55.07,108,108,0,0,0,136,228a107.09,107.09,0,0,0,64.93-21.69,108.86,108.86,0,0,0,38.44-54.94A12,12,0,0,0,236.37,139.4Zm-49.88,47.74A84,84,0,0,1,68.86,69.51,84.93,84.93,0,0,1,92.27,48.29Q92,52.13,92,56A108.12,108.12,0,0,0,200,164q3.87,0,7.71-.27A84.79,84.79,0,0,1,186.49,187.14Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iSun"><path d="M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iStar"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iArrow"><path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iBack"><path d="M232,71.84V184.16a15.92,15.92,0,0,1-24.48,13.34L128,146.86v37.3a15.92,15.92,0,0,1-24.48,13.34L15.33,141.34a15.8,15.8,0,0,1,0-26.68L103.52,58.5A15.91,15.91,0,0,1,128,71.84v37.3L207.52,58.5A15.91,15.91,0,0,1,232,71.84Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iNext"><path d="M256,128a15.76,15.76,0,0,1-7.33,13.34L160.48,197.5A15.91,15.91,0,0,1,136,184.16v-37.3L56.48,197.5A15.91,15.91,0,0,1,32,184.16V71.84A15.91,15.91,0,0,1,56.48,58.5L136,109.14V71.84A15.91,15.91,0,0,1,160.48,58.5l88.19,56.16A15.76,15.76,0,0,1,256,128Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iChat"><path d="M120,128a16,16,0,1,1-16-16A16,16,0,0,1,120,128Zm32-16a16,16,0,1,0,16,16A16,16,0,0,0,152,112Zm84,16A108,108,0,0,1,78.77,224.15L46.34,235A20,20,0,0,1,21,209.66l10.81-32.43A108,108,0,1,1,236,128Zm-24,0A84,84,0,1,0,55.27,170.06a12,12,0,0,1,1,9.81l-9.93,29.79,29.79-9.93a12.1,12.1,0,0,1,3.8-.62,12,12,0,0,1,6,1.62A84,84,0,0,0,212,128Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iMic"><path d="M128,180a52.06,52.06,0,0,0,52-52V64A52,52,0,0,0,76,64v64A52.06,52.06,0,0,0,128,180ZM100,64a28,28,0,0,1,56,0v64a28,28,0,0,1-56,0Zm40,155.22V240a12,12,0,0,1-24,0V219.22A92.14,92.14,0,0,1,36,128a12,12,0,0,1,24,0,68,68,0,0,0,136,0,12,12,0,0,1,24,0A92.14,92.14,0,0,1,140,219.22Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iSliders"><path d="M40,92H70.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24H137.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24Zm64-24A12,12,0,1,1,92,80,12,12,0,0,1,104,68Zm112,96H201.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24h94.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24Zm-48,24a12,12,0,1,1,12-12A12,12,0,0,1,168,188Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iHeart"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iDice"><path d="M192,28H64A36,36,0,0,0,28,64V192a36,36,0,0,0,36,36H192a36,36,0,0,0,36-36V64A36,36,0,0,0,192,28Zm12,164a12,12,0,0,1-12,12H64a12,12,0,0,1-12-12V64A12,12,0,0,1,64,52H192a12,12,0,0,1,12,12ZM104,88A16,16,0,1,1,88,72,16,16,0,0,1,104,88Zm40,40a16,16,0,1,1-16-16A16,16,0,0,1,144,128Zm40-40a16,16,0,1,1-16-16A16,16,0,0,1,184,88Zm-80,80a16,16,0,1,1-16-16A16,16,0,0,1,104,168Zm80,0a16,16,0,1,1-16-16A16,16,0,0,1,184,168Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iDots"><path d="M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z"/></symbol>
+<symbol viewBox="0 0 256 256" id="iClock"><path d="M140,80v41.21l34.17,20.5a12,12,0,1,1-12.34,20.58l-40-24A12,12,0,0,1,116,128V80a12,12,0,0,1,24,0ZM128,28A99.38,99.38,0,0,0,57.24,57.34c-4.69,4.74-9,9.37-13.24,14V64a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H72a12,12,0,0,0,0-24H57.77C63,86,68.37,80.22,74.26,74.26a76,76,0,1,1,1.58,109,12,12,0,0,0-16.48,17.46A100,100,0,1,0,128,28Z"/></symbol>
+</svg>
 <div id="home">
-  <header>
-    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="currentColor"/><path fill="var(--ink)" d="M12 8L24 16L12 24Z"/></svg><h1>Кинозал</h1></div>
-    <label class="look"><span id="lookName"></span><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 1L6 6L11 1" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
-    <select id="theme" aria-label="Оформление"><option value="1">Закат</option><option value="2">Премьер</option><option value="3">Орбита</option></select></label>
+  <header class="mast">
+    <button id="mainTab" aria-label="Кадр, главная"><svg viewBox="0 0 52 42" width="46" height="38" aria-hidden="true"><g fill="currentColor"><rect x="3" y="6" rx="8" width="30" height="32" transform="rotate(-12 18 22)"/><rect x="15" y="4" rx="9" width="33" height="34" transform="rotate(8 31 21)"/></g><path d="M25 14Q25 12 27 13L38 20Q40 21 38 22L27 29Q25 30 25 28Z" fill="white"/><circle cx="45" cy="6" r="6" fill="#bcf352" stroke="var(--bg)" stroke-width="2"/></svg><b>кадр</b></button>
+    <div id="presence" role="status">Связь…</div>
+    <button id="tone" class="ib" aria-label="Переключить тему"><svg class="i phIcon" aria-hidden="true"><use href="#iMoon"/></svg> <svg class="i phIcon" aria-hidden="true"><use href="#iSun"/></svg></button>
+    <button id="wlOpen" class="ib" aria-label="Общий список"><svg class="i phIcon" aria-hidden="true"><use href="#iBookmark"/></svg><span id="badge" hidden></span></button>
   </header>
-  <button id="homeBtn" aria-label="Войти в наш кинозал"><svg class="art sun" aria-hidden="true" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><linearGradient id="sky" x2="0" y2="1"><stop offset="0.00" stop-color="#443989"/><stop offset="0.33" stop-color="#ab699d"/><stop offset="0.67" stop-color="#ff9578"/><stop offset="1.00" stop-color="#ffd18e"/></linearGradient><linearGradient id="lake" x2="0" y2="1"><stop offset="0.00" stop-color="#ff997b"/><stop offset="0.33" stop-color="#904876"/><stop offset="0.67" stop-color="#241a3f"/><stop offset="1.00" stop-color="#100e23"/></linearGradient><path fill="url(#sky)" d="M0 0H400V132H0Z"/><circle cx="95.2" cy="114.3" r="0.6" opacity="0.70" fill="white"/><circle cx="250.3" cy="13.8" r="0.3" opacity="0.88" fill="white"/><circle cx="103.7" cy="49.2" r="1.1" opacity="0.60" fill="white"/><circle cx="334.6" cy="100.0" r="0.8" opacity="0.36" fill="white"/><circle cx="253.9" cy="182.3" r="0.7" opacity="0.81" fill="white"/><circle cx="268.6" cy="13.4" r="0.9" opacity="0.69" fill="white"/><circle cx="120.5" cy="6.5" r="1.0" opacity="0.60" fill="white"/><circle cx="287.5" cy="184.6" r="0.9" opacity="0.94" fill="white"/><circle cx="158.0" cy="168.2" r="0.6" opacity="0.95" fill="white"/><circle cx="351.5" cy="20.5" r="0.4" opacity="0.41" fill="white"/><circle cx="386.2" cy="91.6" r="0.8" opacity="0.48" fill="white"/><circle cx="202.9" cy="81.0" r="0.5" opacity="0.69" fill="white"/><circle cx="233.7" cy="189.9" r="0.8" opacity="0.95" fill="white"/><circle cx="342.6" cy="208.1" r="0.8" opacity="0.37" fill="white"/><circle cx="344.3" cy="202.6" r="1.0" opacity="0.68" fill="white"/><circle cx="285.5" cy="44.3" r="1.0" opacity="0.68" fill="white"/><circle cx="114.0" cy="13.3" r="1.0" opacity="0.99" fill="white"/><circle cx="35.4" cy="168.1" r="0.6" opacity="0.36" fill="white"/><circle cx="117.6" cy="161.4" r="1.0" opacity="0.28" fill="white"/><circle cx="245.8" cy="9.4" r="0.9" opacity="0.50" fill="white"/><circle cx="352.4" cy="205.9" r="0.7" opacity="1.00" fill="white"/><circle cx="123.9" cy="16.2" r="0.8" opacity="0.27" fill="white"/><circle cx="79.0" cy="85.7" r="0.8" opacity="0.37" fill="white"/><circle cx="17.0" cy="182.2" r="0.5" opacity="0.97" fill="white"/><circle cx="358.7" cy="79.3" r="0.6" opacity="0.64" fill="white"/><circle cx="257.6" cy="125.1" r="0.7" opacity="0.72" fill="white"/><circle cx="376.2" cy="106.5" r="0.6" opacity="0.79" fill="white"/><circle cx="95.1" cy="63.2" r="1.1" opacity="0.64" fill="white"/><circle cx="219.4" cy="2.4" r="0.6" opacity="0.68" fill="white"/><circle cx="8.0" cy="129.3" r="0.8" opacity="0.30" fill="white"/><circle cx="250.9" cy="97.9" r="0.8" opacity="0.51" fill="white"/><circle cx="282.8" cy="155.0" r="0.3" opacity="0.30" fill="white"/><circle cx="270.4" cy="202.3" r="0.5" opacity="0.59" fill="white"/><circle cx="237.1" cy="67.2" r="0.6" opacity="0.48" fill="white"/><circle cx="147.7" cy="125.1" r="0.5" opacity="0.53" fill="white"/><circle cx="308.9" cy="5.7" r="0.7" opacity="0.80" fill="white"/><circle cx="124.0" cy="46.7" r="0.9" opacity="0.43" fill="white"/><circle cx="75.0" cy="91.4" r="0.8" opacity="0.33" fill="white"/><circle cx="128.8" cy="70.1" r="1.0" opacity="0.58" fill="white"/><circle cx="342.2" cy="35.5" r="0.5" opacity="0.74" fill="white"/><circle cx="354.0" cy="94.7" r="0.4" opacity="0.34" fill="white"/><circle cx="211.9" cy="40.1" r="0.9" opacity="0.88" fill="white"/><circle cx="73.4" cy="58.5" r="0.9" opacity="0.73" fill="white"/><circle cx="322.5" cy="72.5" r="0.4" opacity="0.47" fill="white"/><circle cx="317.5" cy="56.9" r="0.5" opacity="0.56" fill="white"/><circle cx="167.9" cy="86.0" r="1.0" opacity="0.37" fill="white"/><circle cx="1.9" cy="198.1" r="1.0" opacity="0.99" fill="white"/><circle cx="173.7" cy="199.5" r="1.0" opacity="0.42" fill="white"/><circle cx="298.2" cy="175.7" r="0.8" opacity="0.64" fill="white"/><circle cx="115.6" cy="71.6" r="0.4" opacity="0.30" fill="white"/><circle cx="235.5" cy="60.3" r="0.9" opacity="0.28" fill="white"/><circle cx="361.4" cy="145.7" r="1.0" opacity="0.92" fill="white"/><circle cx="359.9" cy="121.2" r="0.3" opacity="0.81" fill="white"/><circle cx="68.7" cy="63.0" r="0.8" opacity="0.64" fill="white"/><circle cx="165.5" cy="197.2" r="0.8" opacity="0.51" fill="white"/><circle cx="248" cy="93" r="37" fill="#ffe5ae"/><path fill="url(#lake)" d="M0 132H400V240H0Z"/><path stroke="#ffdfa1" opacity=".55" d="M266.9 150.2h13.9"/><path stroke="#ffdfa1" opacity=".55" d="M240.9 186.2h6.3"/><path stroke="#ffdfa1" opacity=".55" d="M264.7 169.4h5.6"/><path stroke="#ffdfa1" opacity=".55" d="M270.0 186.8h22.8"/><path stroke="#ffdfa1" opacity=".55" d="M223.4 189.0h18.0"/><path stroke="#ffdfa1" opacity=".55" d="M225.5 191.7h8.3"/><path stroke="#ffdfa1" opacity=".55" d="M249.9 151.3h12.4"/><path stroke="#ffdfa1" opacity=".55" d="M262.6 165.2h1.0"/><path stroke="#ffdfa1" opacity=".55" d="M229.5 136.7h4.4"/><path stroke="#ffdfa1" opacity=".55" d="M272.7 137.7h24.1"/><path stroke="#ffdfa1" opacity=".55" d="M248.6 138.9h9.5"/><path stroke="#ffdfa1" opacity=".55" d="M240.9 154.4h18.5"/><path stroke="#ffdfa1" opacity=".55" d="M241.4 172.9h6.2"/><path stroke="#ffdfa1" opacity=".55" d="M229.3 155.4h16.0"/><path stroke="#ffdfa1" opacity=".55" d="M242.4 181.7h3.2"/><path stroke="#ffdfa1" opacity=".55" d="M242.0 145.1h17.3"/><path stroke="#ffdfa1" opacity=".55" d="M242.4 186.2h22.6"/><path stroke="#ffdfa1" opacity=".55" d="M245.0 175.4h11.1"/><path stroke="#ffdfa1" opacity=".55" d="M258.8 166.7h12.4"/><path stroke="#ffdfa1" opacity=".55" d="M246.5 180.2h7.6"/><path stroke="#ffdfa1" opacity=".55" d="M258.5 169.4h2.9"/><path stroke="#ffdfa1" opacity=".55" d="M244.7 161.9h24.8"/><path stroke="#ffdfa1" opacity=".55" d="M242.1 196.7h25.2"/><path stroke="#ffdfa1" opacity=".55" d="M236.4 186.8h13.5"/><path stroke="#ffdfa1" opacity=".55" d="M264.5 141.4h18.9"/><path stroke="#ffdfa1" opacity=".55" d="M263.4 193.3h19.0"/><path stroke="#ffdfa1" opacity=".55" d="M251.8 182.9h3.8"/><path stroke="#ffdfa1" opacity=".55" d="M223.2 173.0h4.9"/><path stroke="#ffdfa1" opacity=".55" d="M225.3 185.7h3.5"/><path stroke="#ffdfa1" opacity=".55" d="M267.9 139.8h5.8"/><path stroke="#ffdfa1" opacity=".55" d="M265.9 134.6h4.3"/><path stroke="#ffdfa1" opacity=".55" d="M257.4 190.4h23.6"/><path stroke="#ffdfa1" opacity=".55" d="M252.5 197.8h22.6"/><path stroke="#ffdfa1" opacity=".55" d="M262.1 135.5h14.8"/><path stroke="#ffdfa1" opacity=".55" d="M228.4 181.6h21.2"/><path stroke="#ffdfa1" opacity=".55" d="M226.1 196.6h9.8"/><path stroke="#ffdfa1" opacity=".55" d="M265.2 171.4h7.5"/><path stroke="#ffdfa1" opacity=".55" d="M235.7 145.2h17.6"/><path stroke="#ffdfa1" opacity=".55" d="M243.1 184.2h10.9"/><path stroke="#ffdfa1" opacity=".55" d="M240.9 160.0h12.3"/><path stroke="#ffdfa1" opacity=".55" d="M248.5 138.7h27.3"/><path stroke="#ffdfa1" opacity=".55" d="M261.1 161.1h5.3"/><path stroke="#ffdfa1" opacity=".55" d="M261.6 180.0h19.2"/><path stroke="#ffdfa1" opacity=".55" d="M247.7 168.2h18.4"/><path stroke="#ffdfa1" opacity=".55" d="M230.6 194.0h3.6"/><path stroke="#ffdfa1" opacity=".55" d="M269.7 183.9h15.0"/><path stroke="#ffdfa1" opacity=".55" d="M259.7 163.1h6.0"/><path stroke="#ffdfa1" opacity=".55" d="M233.2 151.2h16.8"/><path stroke="#ffdfa1" opacity=".55" d="M234.8 154.4h19.7"/><path stroke="#ffdfa1" opacity=".55" d="M238.1 197.8h20.0"/><path stroke="#ffdfa1" opacity=".55" d="M266.5 161.1h16.8"/><path stroke="#ffdfa1" opacity=".55" d="M234.1 151.2h1.6"/><path stroke="#ffdfa1" opacity=".55" d="M242.5 165.6h5.7"/><path stroke="#ffdfa1" opacity=".55" d="M239.4 157.5h21.9"/><path stroke="#ffdfa1" opacity=".55" d="M273.6 142.8h13.9"/><path stroke="#ffdfa1" opacity=".55" d="M246.9 173.7h23.5"/><path stroke="#ffdfa1" opacity=".55" d="M251.4 188.9h14.0"/><path stroke="#ffdfa1" opacity=".55" d="M266.7 182.0h11.8"/><path stroke="#ffdfa1" opacity=".55" d="M272.0 182.9h13.6"/><path stroke="#ffdfa1" opacity=".55" d="M235.0 148.6h20.4"/><path stroke="#ffdfa1" opacity=".55" d="M271.9 178.9h24.1"/><path stroke="#ffdfa1" opacity=".55" d="M232.7 149.5h8.0"/><path stroke="#ffdfa1" opacity=".55" d="M258.9 145.7h24.2"/><path stroke="#ffdfa1" opacity=".55" d="M236.0 194.2h24.4"/><path stroke="#ffdfa1" opacity=".55" d="M244.6 154.3h20.7"/><path stroke="#ffdfa1" opacity=".55" d="M227.7 138.8h23.5"/><path stroke="#ffdfa1" opacity=".55" d="M241.2 152.8h16.7"/><path stroke="#ffdfa1" opacity=".55" d="M223.4 178.9h10.0"/><path stroke="#ffdfa1" opacity=".55" d="M247.8 162.7h6.7"/><path stroke="#ffdfa1" opacity=".55" d="M271.7 172.8h11.6"/><path stroke="#ffdfa1" opacity=".55" d="M229.1 170.0h8.4"/><path stroke="#ffdfa1" opacity=".55" d="M228.7 178.2h25.0"/><path stroke="#ffdfa1" opacity=".55" d="M227.9 194.8h26.4"/><path stroke="#ffdfa1" opacity=".55" d="M262.4 158.4h21.4"/><path stroke="#ffdfa1" opacity=".55" d="M257.5 153.1h18.7"/><path stroke="#ffdfa1" opacity=".55" d="M236.5 187.8h21.4"/><path stroke="#ffdfa1" opacity=".55" d="M257.3 198.4h15.5"/><path stroke="#ffdfa1" opacity=".55" d="M248.2 140.7h10.5"/><path stroke="#ffdfa1" opacity=".55" d="M257.6 181.8h16.3"/><path stroke="#ffdfa1" opacity=".55" d="M255.9 145.4h18.0"/><path stroke="#ffdfa1" opacity=".55" d="M268.4 145.2h18.7"/><path stroke="#ffdfa1" opacity=".55" d="M270.5 141.4h4.8"/><path stroke="#ffdfa1" opacity=".55" d="M259.7 155.5h17.1"/><path stroke="#ffdfa1" opacity=".55" d="M256.0 170.7h13.4"/><path stroke="#ffdfa1" opacity=".55" d="M232.0 154.2h2.9"/><path stroke="#ffdfa1" opacity=".55" d="M261.5 181.7h15.7"/><path stroke="#ffdfa1" opacity=".55" d="M241.3 183.3h8.2"/><path stroke="#ffdfa1" opacity=".55" d="M267.5 159.1h2.1"/><path stroke="#ffdfa1" opacity=".55" d="M235.6 167.3h21.8"/><path stroke="#ffdfa1" opacity=".55" d="M240.0 157.1h11.9"/><path fill="#ac5977" d="M0 97L70 78 90 90 121 77 176 111 195 104 232 124 257 118 282 102 303 104 361 68 400 80V132H0Z"/><path fill="#733c70" d="M0 72L50 90 93 115 131 103 199 130 224 134H0ZM400 82L350 104 328 99 297 122 252 132H400Z"/><path fill="#422953" d="M0 96L78 129 162 140H0ZM400 90L350 119 287 137H400Z"/><path d="M114 51q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><path d="M130 62q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><path d="M146 43q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><path d="M162 54q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><g transform="translate(0 0) scale(1 1)" fill="#211935"><path d="M0 110L120 155L209 168L257 240H0Z"/><path transform="translate(78.5 146.6) scale(0.44)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(51.2 138.4) scale(0.63)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(16.3 127.9) scale(0.36)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(14.4 127.3) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.0 156.9) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(26.8 131.0) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(60.4 141.1) scale(0.52)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(118.3 158.5) scale(0.22)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(85.8 148.7) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(57.8 140.3) scale(0.21)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(76.5 146.0) scale(0.35)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(29.3 131.8) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.3 157.0) scale(0.05)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(116.5 157.9) scale(0.26)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(137.7 164.3) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(80.1 147.0) scale(0.34)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(91.9 150.6) scale(0.45)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(99.6 152.9) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(124.7 160.4) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(87.2 149.2) scale(0.37)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(0.3 123.1) scale(0.86)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(96.0 151.8) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(75.9 145.8) scale(0.30)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(28.0 131.4) scale(0.53)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(5.4 124.6) scale(0.59)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(93.7 151.1) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(82.1 147.6) scale(0.50)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(129.3 161.8) scale(0.05)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(114.9 157.5) scale(0.20)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(7.3 125.2) scale(0.46)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(33.8 133.2) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(78.1 146.4) scale(0.51)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(46.9 137.1) scale(0.67)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(100.7 153.2) scale(0.10)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(124.5 160.3) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(134.4 163.3) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(107.3 155.2) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(117.0 158.1) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(124.9 160.5) scale(0.12)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(109.7 155.9) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(15.8 127.7) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(11.3 126.4) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(23.3 130.0) scale(0.52)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(101.4 153.4) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(61.2 141.4) scale(0.46)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(44.2 136.3) scale(0.42)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(109.8 155.9) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(26.2 130.9) scale(0.82)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(104.4 154.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(53.8 139.1) scale(0.42)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(86.5 148.9) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(0.4 123.1) scale(0.34)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.6 157.1) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(66.7 143.0) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(30.3 132.1) scale(0.25)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(58.5 140.6) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(4.0 124.2) scale(0.25)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(24.4 130.3) scale(0.51)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(8.7 125.6) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(65.0 142.5) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(102.0 153.6) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(58.5 140.5) scale(0.33)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(3.9 124.2) scale(1.01)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.7 132.5) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(68.8 143.6) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(90.3 150.1) scale(0.20)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(18.0 128.4) scale(0.18)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(105.5 154.7) scale(0.14)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(114.2 157.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(135.3 163.6) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/></g><g transform="translate(400 0) scale(-1 1)" fill="#211935"><path d="M0 110L120 155L209 168L257 240H0Z"/><path transform="translate(36.2 133.9) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(118.1 158.4) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(50.0 138.0) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(98.9 152.7) scale(0.40)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(85.9 148.8) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(4.4 124.3) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(24.7 130.4) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(7.8 125.3) scale(0.72)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(130.5 162.2) scale(0.06)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(141.2 165.4) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(116.5 158.0) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(136.3 163.9) scale(0.03)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(44.2 136.3) scale(0.51)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(137.2 164.2) scale(0.03)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(42.5 135.8) scale(0.68)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(16.6 128.0) scale(0.46)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(48.5 137.5) scale(0.54)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(134.6 163.4) scale(0.05)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(107.3 155.2) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(121.2 159.4) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(133.9 163.2) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(60.1 141.0) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.0 156.9) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(39.1 134.7) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(104.5 154.3) scale(0.25)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(103.0 153.9) scale(0.18)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(70.6 144.2) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(103.1 153.9) scale(0.06)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(67.7 143.3) scale(0.49)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(98.2 152.5) scale(0.09)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(34.4 133.3) scale(0.73)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(93.1 150.9) scale(0.40)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(126.5 160.9) scale(0.12)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(130.0 162.0) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(48.4 137.5) scale(0.34)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(10.4 126.1) scale(0.48)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(138.6 164.6) scale(0.03)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(82.5 147.7) scale(0.12)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(11.7 126.5) scale(0.69)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(34.9 133.5) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(22.1 129.6) scale(0.64)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(84.9 148.5) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(33.3 133.0) scale(0.82)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.9 132.6) scale(0.53)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(60.8 141.3) scale(0.54)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(87.6 149.3) scale(0.40)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(77.6 146.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(25.8 130.7) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(119.7 158.9) scale(0.06)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(3.5 124.0) scale(1.02)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(28.9 131.7) scale(0.80)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(12.4 126.7) scale(0.53)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(32.3 132.7) scale(0.73)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(89.2 149.8) scale(0.33)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(110.4 156.1) scale(0.30)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(50.2 138.1) scale(0.48)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(64.6 142.4) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(121.1 159.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(118.1 158.4) scale(0.09)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(78.2 146.5) scale(0.30)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(105.6 154.7) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(50.2 138.1) scale(0.41)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(10.4 126.1) scale(0.62)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(106.6 155.0) scale(0.18)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(94.0 151.2) scale(0.29)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.1 132.3) scale(0.38)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(144.4 166.3) scale(0.04)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(62.5 141.7) scale(0.14)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.6 132.5) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(135.0 163.5) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/></g><path d="M0 185Q180 140 400 181V240H0Z" fill="#161126"/></svg><svg class="art pop" aria-hidden="true" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><g transform="translate(294 123) rotate(12)" stroke="#42241e" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="9" cy="82" rx="59" ry="7" fill="#492324" stroke="none"/><g transform="translate(-48 -25.5) rotate(43.8)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-24 -28.7) rotate(38.8)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(0 -29.6) rotate(-7.3)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(24 -24.6) rotate(36.3)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(48 -24.6) rotate(-1.4)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-36 -47.7) rotate(-8.4)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-12 -45.0) rotate(37.8)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(12 -53.5) rotate(39.1)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(36 -54.8) rotate(-36.4)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-24 -69.3) rotate(-18.5)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(0 -71.8) rotate(12.5)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(24 -77.5) rotate(22.1)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><path fill="#fff3d4" d="M-62-29H62L43 78H-43Z"/><path fill="#e5482d" stroke="none" d="M-59-27H-42L-31 76H-42ZM-26-27H-9L-7 76H-18ZM9-27H26L18 76H7ZM42-27H59L42 76H31Z"/><path fill="#fff3d4" d="M-65-34H65V-23H-65Z"/><circle cy="22" r="26" fill="#ffcc5e"/><path fill="#42241e" d="M-6 10L11 22L-6 33Z"/></g><path fill="#3c271c" transform="translate(215 52) scale(0.8)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(378 98) scale(0.68)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(214 157) scale(0.54)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(354 36) scale(0.69)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(365 190) scale(1)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/></svg><svg class="art orbit" aria-hidden="true" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><linearGradient id="space" x2="0" y2="1"><stop offset="0.00" stop-color="#2435a7"/><stop offset="0.50" stop-color="#0e1456"/><stop offset="1.00" stop-color="#090c22"/></linearGradient><radialGradient id="orb" cx="30%" cy="20%" r="80%"><stop offset="0.00" stop-color="#c2ffdb"/><stop offset="0.25" stop-color="#4a9cff"/><stop offset="0.50" stop-color="#2535fc"/><stop offset="0.75" stop-color="#100c50"/><stop offset="1.00" stop-color="#080b25"/></radialGradient><path fill="url(#space)" d="M0 0H400V240H0Z"/><circle cx="110.4" cy="90.8" r="0.5" opacity="0.81" fill="white"/><circle cx="298.7" cy="60.3" r="0.3" opacity="0.47" fill="white"/><circle cx="164.4" cy="16.3" r="0.4" opacity="0.82" fill="white"/><circle cx="280.2" cy="205.0" r="1.1" opacity="0.91" fill="white"/><circle cx="149.0" cy="33.9" r="0.5" opacity="0.60" fill="white"/><circle cx="210.4" cy="113.8" r="0.6" opacity="0.89" fill="white"/><circle cx="114.1" cy="97.3" r="1.0" opacity="0.86" fill="white"/><circle cx="119.0" cy="50.9" r="0.9" opacity="0.26" fill="white"/><circle cx="52.6" cy="111.5" r="0.7" opacity="0.37" fill="white"/><circle cx="20.1" cy="42.8" r="0.9" opacity="0.60" fill="white"/><circle cx="391.7" cy="165.0" r="1.1" opacity="0.28" fill="white"/><circle cx="74.0" cy="2.8" r="0.6" opacity="0.50" fill="white"/><circle cx="20.5" cy="114.7" r="0.3" opacity="0.48" fill="white"/><circle cx="98.9" cy="168.4" r="0.6" opacity="0.45" fill="white"/><circle cx="17.6" cy="90.2" r="0.8" opacity="0.76" fill="white"/><circle cx="365.0" cy="169.8" r="0.5" opacity="0.35" fill="white"/><circle cx="303.3" cy="165.8" r="0.7" opacity="0.87" fill="white"/><circle cx="220.7" cy="58.7" r="0.4" opacity="0.26" fill="white"/><circle cx="257.2" cy="188.4" r="1.0" opacity="0.60" fill="white"/><circle cx="266.2" cy="195.0" r="0.9" opacity="0.70" fill="white"/><circle cx="165.8" cy="108.9" r="0.4" opacity="0.39" fill="white"/><circle cx="273.5" cy="208.3" r="0.7" opacity="0.56" fill="white"/><circle cx="140.8" cy="95.5" r="0.9" opacity="0.59" fill="white"/><circle cx="383.7" cy="32.6" r="0.5" opacity="0.64" fill="white"/><circle cx="164.8" cy="178.7" r="1.0" opacity="0.95" fill="white"/><circle cx="245.0" cy="6.4" r="0.7" opacity="0.66" fill="white"/><circle cx="195.0" cy="58.8" r="0.9" opacity="0.93" fill="white"/><circle cx="41.0" cy="140.4" r="0.6" opacity="0.64" fill="white"/><circle cx="358.3" cy="201.7" r="0.8" opacity="0.40" fill="white"/><circle cx="368.3" cy="38.0" r="0.6" opacity="0.87" fill="white"/><circle cx="126.5" cy="56.9" r="1.1" opacity="0.96" fill="white"/><circle cx="127.0" cy="82.4" r="0.5" opacity="0.35" fill="white"/><circle cx="100.1" cy="205.8" r="0.3" opacity="0.42" fill="white"/><circle cx="80.0" cy="16.7" r="0.7" opacity="0.81" fill="white"/><circle cx="335.3" cy="132.5" r="0.9" opacity="0.25" fill="white"/><circle cx="112.9" cy="201.8" r="0.3" opacity="0.45" fill="white"/><circle cx="193.1" cy="56.3" r="0.7" opacity="0.29" fill="white"/><circle cx="94.4" cy="201.1" r="0.4" opacity="0.93" fill="white"/><circle cx="71.2" cy="208.5" r="0.8" opacity="0.74" fill="white"/><circle cx="56.9" cy="11.5" r="0.9" opacity="0.38" fill="white"/><circle cx="75.8" cy="172.8" r="1.0" opacity="0.29" fill="white"/><circle cx="384.3" cy="112.3" r="0.6" opacity="0.33" fill="white"/><circle cx="155.9" cy="207.4" r="0.5" opacity="0.35" fill="white"/><circle cx="58.1" cy="26.7" r="0.5" opacity="0.94" fill="white"/><circle cx="30.8" cy="40.3" r="1.0" opacity="1.00" fill="white"/><circle cx="392.0" cy="51.6" r="0.6" opacity="0.96" fill="white"/><circle cx="194.0" cy="147.7" r="0.5" opacity="0.27" fill="white"/><circle cx="138.1" cy="157.1" r="0.9" opacity="0.68" fill="white"/><circle cx="185.6" cy="113.0" r="0.6" opacity="0.65" fill="white"/><circle cx="333.2" cy="42.1" r="0.8" opacity="0.95" fill="white"/><circle cx="339.3" cy="37.7" r="1.1" opacity="0.88" fill="white"/><circle cx="67.2" cy="55.8" r="0.4" opacity="0.29" fill="white"/><circle cx="391.3" cy="86.0" r="1.0" opacity="0.34" fill="white"/><circle cx="5.6" cy="182.7" r="0.9" opacity="0.99" fill="white"/><circle cx="274.2" cy="110.3" r="0.9" opacity="0.32" fill="white"/><circle cx="216.2" cy="92.7" r="0.4" opacity="0.70" fill="white"/><circle cx="129.3" cy="106.3" r="0.6" opacity="0.49" fill="white"/><circle cx="143.4" cy="126.2" r="1.1" opacity="0.95" fill="white"/><circle cx="344.9" cy="175.4" r="0.5" opacity="0.98" fill="white"/><circle cx="107.9" cy="25.9" r="0.7" opacity="0.80" fill="white"/><circle cx="136.4" cy="135.5" r="0.5" opacity="0.98" fill="white"/><circle cx="181.2" cy="100.4" r="0.7" opacity="0.91" fill="white"/><circle cx="394.6" cy="111.0" r="0.6" opacity="0.71" fill="white"/><circle cx="27.7" cy="89.4" r="1.0" opacity="0.83" fill="white"/><circle cx="23.7" cy="179.4" r="0.6" opacity="0.99" fill="white"/><circle cx="146.6" cy="45.1" r="0.7" opacity="0.91" fill="white"/><circle cx="172.4" cy="182.2" r="0.9" opacity="0.52" fill="white"/><circle cx="120.2" cy="106.1" r="0.6" opacity="0.53" fill="white"/><circle cx="260.7" cy="183.8" r="0.7" opacity="0.36" fill="white"/><circle cx="88.0" cy="77.9" r="0.8" opacity="0.35" fill="white"/><circle cx="32.6" cy="67.3" r="0.5" opacity="0.27" fill="white"/><circle cx="215.5" cy="193.5" r="0.7" opacity="0.80" fill="white"/><circle cx="331.4" cy="175.9" r="1.0" opacity="0.58" fill="white"/><circle cx="273.0" cy="25.4" r="1.0" opacity="0.53" fill="white"/><circle cx="190.1" cy="187.0" r="0.5" opacity="0.39" fill="white"/><circle cx="329.4" cy="125.8" r="0.3" opacity="0.27" fill="white"/><circle cx="140.5" cy="1.6" r="1.0" opacity="0.39" fill="white"/><circle cx="109.7" cy="81.6" r="0.7" opacity="0.57" fill="white"/><circle cx="251.5" cy="138.6" r="0.6" opacity="0.32" fill="white"/><circle cx="391.6" cy="145.2" r="0.3" opacity="0.58" fill="white"/><circle cx="301.4" cy="208.3" r="0.3" opacity="0.26" fill="white"/><circle cx="192.0" cy="88.6" r="1.0" opacity="0.87" fill="white"/><circle cx="132.6" cy="87.9" r="0.7" opacity="0.91" fill="white"/><circle cx="80.8" cy="82.3" r="0.3" opacity="0.73" fill="white"/><circle cx="10.6" cy="196.4" r="0.7" opacity="0.68" fill="white"/><circle cx="34.1" cy="48.8" r="0.6" opacity="0.89" fill="white"/><circle cx="215.6" cy="59.8" r="1.1" opacity="0.75" fill="white"/><circle cx="211.4" cy="42.5" r="0.5" opacity="0.92" fill="white"/><circle cx="53.2" cy="111.6" r="0.8" opacity="0.52" fill="white"/><circle cx="307.5" cy="191.1" r="1.0" opacity="0.80" fill="white"/><circle cx="81.4" cy="12.6" r="0.6" opacity="0.48" fill="white"/><circle cx="77.6" cy="183.0" r="0.4" opacity="0.87" fill="white"/><circle cx="375.1" cy="25.1" r="1.0" opacity="0.55" fill="white"/><circle cx="84.8" cy="39.2" r="0.3" opacity="0.62" fill="white"/><circle cx="153.7" cy="178.8" r="1.0" opacity="0.29" fill="white"/><circle cx="160.5" cy="81.7" r="0.4" opacity="0.44" fill="white"/><circle cx="105.3" cy="145.8" r="0.5" opacity="0.33" fill="white"/><circle cx="88.2" cy="92.9" r="0.7" opacity="0.43" fill="white"/><circle cx="279.8" cy="45.2" r="0.8" opacity="0.71" fill="white"/><circle cx="70.3" cy="157.7" r="0.6" opacity="0.65" fill="white"/><circle cx="239.1" cy="131.9" r="0.6" opacity="0.29" fill="white"/><circle cx="314.7" cy="180.5" r="0.7" opacity="0.68" fill="white"/><circle cx="107.4" cy="188.7" r="0.8" opacity="0.42" fill="white"/><circle cx="327.0" cy="207.1" r="0.5" opacity="1.00" fill="white"/><circle cx="193.3" cy="37.5" r="0.9" opacity="0.50" fill="white"/><g transform="translate(305 105) rotate(-30)"><ellipse rx="163" ry="25" fill="none" stroke="#e1ff65" stroke-width="4"/><circle r="82" fill="url(#orb)"/><path d="M-163 0a163 25 0 0 0 326 0" fill="none" stroke="#dfff64" stroke-width="4"/><path d="M-172 0a172 31 0 0 0 344 0" fill="none" stroke="white" opacity=".7"/></g><circle cx="196" cy="48" r="9" fill="url(#orb)"/><circle cx="372" cy="191" r="19" fill="url(#orb)"/></svg>
-    <span class="entry"><em>Общий зал</em><b>Наш кинозал</b><small>Смотрите вместе без кода</small></span>
-    <span class="go"><svg class="i f" viewBox="0 0 24 24"><path d="M6 4v16l14-8z"/></svg></span>
-  </button>
-  <nav class="nav">
-    <button id="searchOpen"><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>Поиск фильмов</button>
-    <button id="wlOpen"><svg class="i" viewBox="0 0 24 24"><path d="M5 4Q5 2 7 2H17Q19 2 19 4V22L12 17L5 22Z"/></svg>Наш список</button>
-  </nav>
-  <section><h2>Комната по коду</h2>
-    <div class="tabs">
-      <button id="tabCreate" aria-pressed="true">Создать</button>
-      <button id="tabJoin" aria-pressed="false">Присоединиться</button>
+  <div class="lobby">
+    <button id="searchOpen"><svg class="i phIcon" aria-hidden="true"><use href="#iSearch"/></svg> <span>Фильм, сериал или видео</span><svg class="i phIcon" aria-hidden="true"><use href="#iArrowRight"/></svg></button>
+    <button id="homeBtn" aria-label="Войти в общий зал">
+      <span class="mascots"></span>
+      <strong>Смотрим<br>вместе<span>?</span></strong>
+      <span class="launch"><svg class="i phIcon" aria-hidden="true"><use href="#iPlay"/></svg> В общий зал</span>
+    </button>
+    <div class="actions">
+      <button id="openCreate"><span><svg class="i phIcon" aria-hidden="true"><use href="#iPlus"/></svg> <svg class="i phIcon" aria-hidden="true"><use href="#iArrow"/></svg></span>Создать зал</button>
+      <button id="openJoin"><span><svg class="i phIcon" aria-hidden="true"><use href="#iTicket"/></svg> <svg class="i phIcon" aria-hidden="true"><use href="#iArrow"/></svg></span>Войти по коду</button>
     </div>
-    <div class="form" id="createBox">
-      <input id="url" type="url" aria-label="Ссылка на видео" placeholder="Вставьте ссылку на видео">
-      <button id="create">Создать комнату</button>
-    </div>
-    <div class="form hide" id="joinBox">
-      <input id="code" autocapitalize="off" spellcheck="false" aria-label="Код комнаты" placeholder="Введите код комнаты">
-      <button id="joinBtn">Войти по коду</button>
-    </div>
-    <p class="hint" id="hint">YouTube, Rutube, VK Видео, MP4 и HLS</p>
+    <div id="err" role="status"></div>
+  </div>
+  <section id="recent" hidden>
+    <button id="recentOpen">
+      <span class="resumeIcon"><svg class="i phIcon" aria-hidden="true"><use href="#iPlay"/></svg></span>
+      <span class="resumeText"><small id="recentAction"></small><b id="recentTitle"></b><span id="recentInfo"></span></span>
+    </button>
+    <button id="recentRemove" aria-label="Скрыть последний зал"><svg class="i phIcon" aria-hidden="true"><use href="#iX"/></svg></button>
+    <progress id="recentProgress" max="1" value="0" aria-label="Просмотрено"></progress>
   </section>
-  <div id="err"></div>
+  <section id="queue" class="shelf" hidden>
+    <div class="shelfTop"><h2>Из списка</h2><button id="allSaved">Весь список <svg class="i phIcon" aria-hidden="true"><use href="#iChevronRight"/></svg></button></div>
+    <div id="queueList"></div>
+  </section>
+  <section class="shelf">
+    <div class="shelfTop"><h2>Кино на вечер</h2><button id="browse"><svg class="i phIcon" aria-hidden="true"><use href="#iDice"/></svg> Наугад</button></div>
+    <div id="rail"><div class="reel">
+      <button data-title="Ла-Ла Ленд"><span class="cover"></span><b>Ла-Ла Ленд</b><small>2016 · Мюзикл</small></button>
+      <button data-title="Марсианин"><span class="cover"></span><b>Марсианин</b><small>2015 · Фантастика</small></button>
+      <button data-title="Невероятная жизнь Уолтера Митти"><span class="cover"></span><b>Невероятная жизнь Уолтера Митти</b><small>2013 · Приключения</small></button>
+    </div></div>
+    <div class="railNav"><button id="railLeft" aria-label="Предыдущий фильм"><svg class="i phIcon" aria-hidden="true"><use href="#iArrowLeft"/></svg></button><div id="railLine"><i></i></div><button id="railRight" aria-label="Следующий фильм"><svg class="i phIcon" aria-hidden="true"><use href="#iArrowRight"/></svg></button></div>
+  </section>
 </div>
-
+<dialog id="setupSheet" aria-label="Личный зал">
+  <div class="sheetHead"><h2>Личный зал</h2><button class="ib" id="closeSheet" aria-label="Закрыть"><svg class="i phIcon" aria-hidden="true"><use href="#iX"/></svg></button></div>
+  <div class="tabs"><button id="tabCreate">Создать</button><button id="tabJoin">Войти по коду</button></div>
+  <div class="form" id="createBox">
+    <input id="url" type="url" aria-label="Ссылка на видео" placeholder="Вставьте ссылку на видео">
+    <button id="create">Создать зал <svg class="i phIcon" aria-hidden="true"><use href="#iArrowRight"/></svg></button>
+  </div>
+  <div class="form hide" id="joinBox">
+    <input id="code" autocapitalize="off" spellcheck="false" aria-label="Код комнаты" placeholder="Код от ведущего">
+    <button id="joinBtn">Присоединиться <svg class="i phIcon" aria-hidden="true"><use href="#iArrowRight"/></svg></button>
+  </div>
+  <p id="hint"></p><div id="sheetError" role="alert"></div>
+</dialog>
 <!-- ===== Комната ===== -->
 <div id="room" class="hide">
   <div id="topbar">
+    <button id="leave" class="ib" aria-label="Выйти из комнаты"><svg class="i phIcon" aria-hidden="true"><use href="#iArrowLeft"/></svg></button>
+    <div class="roomHead"><b id="roomLabel"></b><div id="net"><i id="netDot"></i><span id="netTxt"></span></div></div>
     <div id="who"></div>
-    <div class="av"><button id="invite" class="ib" aria-label="Позвать"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span>Позвать</span></div>
-    <div class="spacer"></div>
-    <div id="net"><i id="netDot"></i><span id="netTxt">связь…</span></div>
-    <div class="av"><button id="leave" class="ib" aria-label="Выйти из комнаты"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span>Выйти</span></div>
+    <button id="invite" class="ib" aria-label="Позвать друга"><svg class="i phIcon" aria-hidden="true"><use href="#iUserRoundPlus"/></svg></button>
   </div>
   <div id="left">
     <div id="player"></div>
     <div id="tap" class="hide">Нажмите, чтобы присоединиться</div>
     <button id="mode" class="hide"></button>
-    <button id="fsBtn" class="ib" aria-label="На весь экран"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="fsBtn" class="ib" aria-label="На весь экран"><svg class="i phIcon" aria-hidden="true"><use href="#iMaximize2"/></svg></button>
   </div>
-  <div id="side">
+  <div id="side" class="talking">
     <div id="tport">
-      <button id="tBack" class="rc" aria-label="Назад на 10 секунд">−10</button>
+      <button id="bmBtn" class="tile tool" aria-label="Моменты"><svg class="i phIcon" aria-hidden="true"><use href="#iBookmarkPlus"/></svg><span>Закладки</span></button><button id="tBack" class="rc" aria-label="Назад на 10 секунд"><svg class="i phIcon" aria-hidden="true"><use href="#iBack"/></svg> <span>10</span></button>
       <button id="tPlay" aria-label="Пауза"><svg id="icPause" class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg><svg id="icPlay" class="i f hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
-      <button id="tFwd" class="rc" aria-label="Вперёд на 10 секунд">+10</button>
-    </div>
+      <button id="tFwd" class="rc" aria-label="Вперёд на 10 секунд"><svg class="i phIcon" aria-hidden="true"><use href="#iNext"/></svg> <span>10</span></button>
+    <button id="force" class="tile tool" aria-label="Синхронизировать"><svg class="i phIcon" aria-hidden="true"><use href="#iRefreshCw"/></svg><span>Синхр.</span></button></div>
     <div id="tl">
       <div id="tlTrack"><div id="tlBar"><div id="tlFill"></div></div><div id="tlMarks"></div><div id="tlThumb" class="hide"></div></div>
       <div id="tlTimes"><span id="tCur">0:00</span><span id="roomCode"></span><span id="tDur">--:--</span></div>
     </div>
+    <div class="roomTabs"><button id="talk" aria-pressed="true"><svg class="i phIcon" aria-hidden="true"><use href="#iChat"/></svg> Чат</button><button id="remote" aria-pressed="false"><svg class="i phIcon" aria-hidden="true"><use href="#iSliders"/></svg> Пульт</button><div id="voiceSlot"></div></div>
     <div id="tiles">
-      <button id="newv" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 9l5 3-5 3z"/></svg><span>Видео</span></button>
-      <button id="ready" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span id="readyTxt">Готов?</span></button>
-      <button id="wlBtn" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Список</span></button>
-      <button id="bmBtn" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v17l-5-4-5 4z"/></svg><span>Закладки</span></button>
-      <button id="force" class="tile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg><span>Синхр.</span></button>
+      <button id="newv" class="tile"><svg class="i phIcon" aria-hidden="true"><use href="#iClapperboard"/></svg><span>Видео</span></button>
+      <button id="ready" class="tile"><svg class="i phIcon" aria-hidden="true"><use href="#iCircleCheck"/></svg><span id="readyTxt">Готов?</span></button>
+      <button id="wlBtn" class="tile"><svg class="i phIcon" aria-hidden="true"><use href="#iListVideo"/></svg><span>Список</span></button>
+      
+      
     </div>
-    <div id="nv" class="hide"><input id="nvu" aria-label="Новая ссылка" placeholder="Новая ссылка на видео"><button id="nvb">Загрузить</button></div>
-    <div id="chat"></div>
+    <div id="nv" class="hide"><input id="nvu" aria-label="Новая ссылка" placeholder="Новая ссылка на видео"><button id="searchInRoom" class="ib" aria-label="Найти фильм"><svg class="i phIcon" aria-hidden="true"><use href="#iSearch"/></svg></button><button id="nvb">Загрузить</button></div>
+    <div id="chat" role="log"></div>
     <div id="react"></div>
     <div id="vstat"></div>
-    <div id="send"><input id="msg" aria-label="Сообщение" placeholder="Написать сообщение…"><button id="sendBtn" aria-label="Отправить"><svg class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg></button></div>
+    <div id="send"><input id="msg" aria-label="Сообщение" placeholder="Написать сообщение…"><button id="sendBtn" aria-label="Отправить"><svg class="i phIcon" aria-hidden="true"><use href="#iSend"/></svg></button></div>
   </div>
 </div>
 
 <!-- ===== Панели ===== -->
 <div id="wl" class="panel hide">
-  <div class="panel-head"><b>Посмотрим вместе</b><button id="wlClose" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div id="wlAdd" class="cd card-form">
+  <div class="panel-head"><b>Наш список</b><button id="wlClose" class="ib" aria-label="Закрыть"><svg class="i phIcon" aria-hidden="true"><use href="#iX"/></svg></button></div>
+  <button id="addToggle" aria-expanded="false"><svg class="i phIcon" aria-hidden="true"><use href="#iPlus"/></svg> Добавить по ссылке</button>
+  <div id="wlAdd" hidden class="cd card-form">
     <input id="wlTitle" aria-label="Название" placeholder="Название (необязательно)">
     <div class="add-row"><input id="wlUrl" aria-label="Ссылка" placeholder="Ссылка на видео"><button id="wlAddBtn" aria-label="Добавить"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
   </div>
   <div id="wlMsg" role="status"></div>
-  <button id="wlRand" class="sec rand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01"/></svg>Выбрать случайный</button>
+  <button id="wlRand" class="sec rand"><svg class="i phIcon" aria-hidden="true"><use href="#iShuffle"/></svg>Выбрать случайный</button>
   <div id="wlPick" class="hide"></div>
   <div class="filters">
     <input id="wlFilter" type="search" aria-label="Поиск в списке" placeholder="Найти в списке">
@@ -569,19 +280,23 @@ input{font-weight:500}
 </div>
 
 <div id="bmPanel" class="panel hide">
-  <div class="panel-head"><b>Закладки моментов</b><button id="bmClose" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="panel-head"><b>Моменты</b><button id="bmClose" class="ib" aria-label="Закрыть"><svg class="i phIcon" aria-hidden="true"><use href="#iX"/></svg></button></div>
   <div class="cd card-form">
-    <input id="bmNote" aria-label="Заметка" placeholder="Заметка (необязательно)">
+    <div id="momentTitle"><span id="momentTime"></span><b id="momentFilm"></b></div>
+    <input maxlength="80" id="bmNote" aria-label="Заметка" placeholder="Заметка (необязательно)">
     <button id="bmAdd">Добавить момент</button>
   </div>
   <div id="bmList"></div>
 </div>
 
 <div id="searchPanel" class="panel hide">
-  <div class="panel-head"><b>Поиск</b><button id="searchClose" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="panel-head"><b>Поиск</b><button id="searchClose" class="ib" aria-label="Закрыть"><svg class="i phIcon" aria-hidden="true"><use href="#iX"/></svg></button></div>
   <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="searchInput" aria-label="Поиск" maxlength="100" type="search" enterkeyhint="search" placeholder="Название фильма или сериала"></div>
   <div id="sources"><button data-id="all" aria-pressed="true">Все</button><button data-id="rutube">Rutube</button><button data-id="tmdb">TMDB</button><button data-id="youtube">YouTube</button></div>
-  <div id="searchResults"></div>
+  <div id="suggestions">
+  <h3>Кино на вечер</h3><div id="quick"></div>
+  <p>Выберите фильм или введите название в поиске.</p>
+</div><div id="searchResults"></div>
   <div id="seasonPanel" class="hide">
     <button id="backResults" class="sec sm">← К результатам</button>
     <div id="seasonTitle" class="lb"></div>
@@ -595,6 +310,7 @@ input{font-weight:500}
 <div id="fsCtl"><button id="fsChat" aria-label="Чат"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button><button id="fsExit" aria-label="Выйти из полного экрана"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="float"></div>
 
+<script src="assets/embla.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 /* ==========================================================================
@@ -620,23 +336,81 @@ const tg = (window.Telegram?.WebApp?.initData && window.Telegram.WebApp) || {
 };
 try { tg.ready(); tg.expand(); } catch (e) {}
 const $ = (id) => document.getElementById(id);
-function chooseTheme(id) {
-  const selector = $('theme');
-  selector.value = ['1','2','3'].includes(id) ? id : '1';
-  document.documentElement.dataset.look = selector.value;
-  $('lookName').textContent = selector.selectedOptions[0].textContent;
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  document.querySelector('meta[name=theme-color]').content = bg;
-  try { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); } catch {}
+try { tg.setHeaderColor('#f7f7fb'); tg.setBackgroundColor('#f7f7fb'); } catch {}
+function setTone(night){
+  document.documentElement.classList.toggle('dark',night);
+  $('tone').setAttribute('aria-pressed',String(night));
+  const color=night?'#171924':'#f7f7fb';
+  document.querySelector('meta[name=theme-color]').content=color;
+  try {tg.setHeaderColor(color);tg.setBackgroundColor(color)}catch{}
 }
-let savedLook;
-try { savedLook = localStorage.getItem('cinemaTheme'); } catch {}
-chooseTheme(savedLook);
-$('theme').onchange = e => {
-  chooseTheme(e.target.value);
-  try { localStorage.setItem('cinemaTheme', e.target.value); } catch {}
+try{setTone(localStorage.getItem('kadrDark')==='1')}catch{setTone(false)}
+$('tone').onclick=()=>{
+  const night=!document.documentElement.classList.contains('dark');
+  setTone(night);
+  try{localStorage.setItem('kadrDark',night?'1':'0')}catch{}
 };
+$('addToggle').onclick=()=>{
+  $('wlAdd').hidden=!$('wlAdd').hidden;
+  $('addToggle').setAttribute('aria-expanded',!$('wlAdd').hidden);
+  if(!$('wlAdd').hidden)$('wlTitle').focus();
+};
+function panelMode(chat){
+  $('side').classList.toggle('talking',chat);
+  $('talk').setAttribute('aria-pressed',chat);
+  $('remote').setAttribute('aria-pressed',!chat);
+  if(chat) $('chat').scrollTop=1e9;
+}
+$('talk').onclick=()=>panelMode(true);
+$('remote').onclick=()=>panelMode(false);
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  import('./assets/auto.js').then(({default:animate})=>{
+    animate($('chat'),{duration:180});
+    animate($('bmList'),{duration:170});
+  }).catch(()=>{});
+}
+
+const sheet=$('setupSheet');
+function openSetup(join) {
+  sheet.showModal();
+  showJoin(join);
+  $(join?'code':'url').focus();
+}
+$('openCreate').onclick=()=>openSetup(false);
+$('openJoin').onclick=()=>openSetup(true);
+$('closeSheet').onclick=()=>sheet.close();
+sheet.onclick=e=>{if(e.target===sheet && e.clientY<sheet.getBoundingClientRect().top)sheet.close()};
+$('mainTab').onclick=()=>$('home').scrollTo({top:0,behavior:'smooth'});
+$('browse').onclick=()=>{ const picks=document.querySelectorAll('[data-title]');picks[Math.floor(Math.random()*picks.length)].click(); };
+for(const b of document.querySelectorAll('[data-title]')){
+  const item=b.cloneNode(true);
+  item.removeAttribute('data-title');
+  item.onclick=()=>b.click();
+  $('quick').append(item);
+  b.onclick=()=>{
+    $('searchOpen').click();
+    $('searchInput').blur();
+    $('searchInput').value=b.dataset.title;
+    document.querySelector('#sources [data-id="all"]').click();
+    $('searchPanel').scrollTop=0;
+  };
+}
+if(window.EmblaCarousel){
+  const rail=EmblaCarousel($('rail'),{align:'start',containScroll:'trimSnaps',duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:22});
+  const update=()=>{
+    $('railLeft').disabled=!rail.canScrollPrev();
+    $('railRight').disabled=!rail.canScrollNext();
+    $('railLine').firstElementChild.style.transform='translateX('+Math.min(100,Math.max(0,rail.scrollProgress()*100))+'%)';
+    document.querySelector('.railNav').hidden=rail.scrollSnapList().length<2;
+  };
+  rail.on('scroll',update).on('select',update).on('reInit',update);
+  $('railLeft').onclick=()=>rail.scrollPrev();
+  $('railRight').onclick=()=>rail.scrollNext();
+  update();
+}else{ $('rail').style.overflowX='auto';document.querySelector('.railNav').hidden=true; }
+
 function showJoin(join) {
+  $('sheetError').textContent='';
   $('tabCreate').setAttribute('aria-pressed', !join);
   $('tabJoin').setAttribute('aria-pressed', join);
   $('createBox').classList.toggle('hide', join);
@@ -681,7 +455,7 @@ function svgEl(d, fill) {
   return s;
 }
 
-const showMsg = (msg) => { $('err').textContent = msg; try { tg.showAlert && tg.showAlert(msg); } catch(e) {} };
+const showMsg = (msg) => { if(sheet.open){$('sheetError').textContent=msg;return;} $('err').textContent = msg; try { tg.showAlert && tg.showAlert(msg); } catch(e) {} };
 
 /* ---------- 4. СВЯЗЬ С СЕРВЕРОМ: сокет, часы, статус сети ---------- */
 // Все запросы к серверу подписываем данными Telegram — чужие их не получат
@@ -709,6 +483,8 @@ setInterval(() => room && sock.connected && syncClock().catch(() => {}), 60000);
 
 let ping = 0;
 function setNet(state) {
+  $('presence').textContent=state==='ok'?'Онлайн':state==='wait'?'Подключение':'Нет связи';
+  $('presence').classList.toggle('live',state==='ok');
   $('net').title = state === 'ok' ? ping + ' мс' : 'Нет связи';
   $('netDot').style.background = state === 'ok' ? (ping < 150 ? '#41b988' : ping < 400 ? '#ffd28a' : '#ffb59a') : state === 'wait' ? '#ffd28a' : '#ff8a8a';
   $('netTxt').textContent = state === 'ok' ? (ping ? ping + ' мс' : 'онлайн') : state === 'wait' ? 'связь…' : 'нет связи';
@@ -802,7 +578,11 @@ async function setup(url) {
   curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
   if (hls) { hls.destroy(); hls = null; }
   $('player').innerHTML = ''; $('tap').classList.add('hide');
-  if (!url) { ph('Выберите фильм в списке или добавьте ссылку через «Видео».'); return; }
+  if (!url) {
+    ph('<b>Что посмотрим?</b><button id="pickInRoom">Выбрать фильм</button>');
+    $('pickInRoom').onclick=()=>$('searchOpen').click();
+    return;
+  }
   const src = toPlayable(url);
   const rid = rtId(src), id = ytId(src), vk = vkId(src), kpid = kpId(src), p0 = Math.floor(expected());
   const isFile = /\.(mp4|webm|m3u8|mov|m4v|ogv)(\?|#|$)/i.test(src);
@@ -929,8 +709,9 @@ function send(a) {
 }
 sock.on('state', (s) => {
   if (!room || s.v < st.v) return;
+  setFilm(s);
   st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
-  if (s.url !== curUrl) setup(s.url); else apply(expected(), st.playing);
+  if (s.url !== curUrl) {setup(s.url);rememberRoom();} else apply(expected(), st.playing);
   tlTick();
 });
 
@@ -1015,10 +796,98 @@ function tlTick() {
 setInterval(tlTick, 500);
 
 /* ---------- 7. КОМНАТА: вход и выход, участники, готовность, полный экран ---------- */
+// Последний зал. Не храним в этой записи ссылку, название или содержимое чата.
+const recentKey='kinozal:last-room:'+(tg.initDataUnsafe?.user?.id || 'guest');
+let lastRoom, previewId=0;
+try { lastRoom=JSON.parse(localStorage.getItem(recentKey)); } catch {}
+function rememberRoom(){
+  if(!room || !curUrl || !room.film) return;
+  lastRoom={id:room.id,film:room.film,duration:duration()};
+  try { localStorage.setItem(recentKey,JSON.stringify(lastRoom)); } catch {}
+}
+function removeRecent(){
+  ++previewId;
+  lastRoom=null;
+  $('recent').hidden=true;
+  try {localStorage.removeItem(recentKey);} catch {}
+}
+function refreshRecent(){
+  if(room || !lastRoom?.id || !sock.connected) return;
+  const request=++previewId;
+  sock.timeout(5500).emit('recent', lastRoom.id, (err,info)=>{
+    if(request!==previewId || room || err) return;
+    if(!info) return removeRecent();
+    const same=lastRoom.film===info.film;
+    const d=same ? lastRoom.duration : 0;
+    const pos=Math.max(0,info.pos||0);
+    if(!info.viewers && d && pos >= d-.1) return removeRecent();
+    $('recentTitle').textContent=info.title || (info.id==='home'?'Общий зал':'Личный зал');
+    $('recentAction').textContent=info.viewers ? 'Вернуться в зал' : same && pos>0 ? 'Продолжить' : 'Открыть зал';
+    const label=info.viewers ? 'В зале: '+info.viewers : info.id==='home'?'Общий зал':'Личный зал';
+    $('recentInfo').textContent=label+(pos>0?' · '+fmt(pos)+(d?' из '+fmt(d):''):'');
+    $('recentProgress').hidden=!d;
+    $('recentProgress').value=d ? Math.min(1,pos/d) : 0;
+    $('recent').hidden=false;
+  });
+}
+$('recentOpen').onclick=()=>{
+  if (!sock.connected) return showMsg('Нет связи с залом');
+  if (lastRoom) join(lastRoom.id);
+};
+$('recentRemove').onclick=removeRecent;
+window.addEventListener('pagehide',rememberRoom);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) rememberRoom(); else refreshRecent();
+});
+setInterval(()=>{ if(!document.hidden && !room) refreshRecent(); },30000);
+
+function setFilm(data){
+  if(room.film!==data.film) {
+    $('bmPanel').classList.add('hide');
+    $('bmNote').value='';
+  }
+  room.film=data.film;
+  room.url=data.url;
+  const title=data.title || wlData.find(it=>it.url===data.url)?.title;
+  $('roomLabel').textContent=title && !/^https?:/i.test(title) ? title :
+    (room.id==='home'?'Общий зал':'Личный зал');
+  $('roomLabel').title=$('roomLabel').textContent;
+}
+
+function renderQueue(){
+  const score=it=>{
+    const values=Object.values(it.rate||{});
+    return values.length ? values.reduce((a,b)=>a+b,0)/values.length : 0;
+  };
+  const pending=wlData.filter(i=>!i.watched).reverse().sort((a,b)=>score(b)-score(a));
+  $('queue').hidden=!pending.length;
+  const list=$('queueList');
+  list.replaceChildren();
+  for(const item of pending.slice(0,5)){
+    const b=line(list,'button','');
+    const icon=line(b,'span','');
+    icon.className='poster';
+    const fallback=()=>{icon.replaceChildren($('wlOpen').querySelector('svg').cloneNode(true));};
+    if(item.poster){
+      const image=document.createElement('img');
+      image.alt=''; image.loading='lazy'; image.referrerPolicy='no-referrer';
+      image.onerror=fallback; image.src=item.poster; icon.append(image);
+    }else fallback();
+    const info=line(b,'span','');
+    line(info,'b',item.title);
+    line(info,'small',(score(item)?'★ '+score(item).toFixed(1)+' · ':'')+item.by);
+    const arrow=$('allSaved').querySelector('svg').cloneNode(true); b.append(arrow);
+    b.onclick=()=>playItem(item);
+  }
+}
+$('allSaved').onclick=()=>$('wlOpen').click();
+$('searchInRoom').onclick=()=>{ $('nv').classList.add('hide'); $('searchOpen').click(); };
+
 function join(id) {
   sock.emit('join', id, (r) => {
     if (!r || !r.ok) {
-      showMsg('Комната не найдена');
+      if(lastRoom?.id===id) removeRecent();
+      showMsg('Комната не найдена или уже закрыта');
       if (room) doLeave(false); // комната пропала, пока нас не было
       return;
     }
@@ -1046,18 +915,24 @@ $('joinBtn').onclick = () => {
 };
 
 function enter(r) {
+  sheet.close();
+  if(!room) panelMode(true);
+  $('roomLabel').textContent=r.id==='home'?'Общий зал':'Личный зал';
   keepAwake();
   const first = !room;
   room = r;
+  setFilm(r);
+  $('recent').hidden=true;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
   $('chat').innerHTML = ''; r.chat.forEach(addMsg);
-  $('roomCode').textContent = 'код ' + r.id;
+  $('roomCode').textContent = r.id==='home' ? 'Общий зал' : 'Код '+r.id;
   setMembers(r);
   sock.emit('bm:get', (d) => { bmData = d || []; });
   updateReady(r.ready);
   st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
   if (!first && voiceOn) reconnectVoice();
   if (!first && r.url === curUrl && kind) apply(expected(), st.playing); else setup(r.url);
+  rememberRoom();
   tlTick();
 }
 function setMembers(m) {
@@ -1074,6 +949,7 @@ function renderWho() {
   const add = (txt, label, host) => {
     const a = document.createElement('div'); a.className = 'av' + (host ? ' host' : '');
     const c = document.createElement('div'); c.className = 'ava'; c.textContent = txt;
+    a.title=label; a.setAttribute('aria-label',label);
     const n = document.createElement('span'); n.textContent = label;
     a.appendChild(c); a.appendChild(n); box.appendChild(a);
   };
@@ -1113,7 +989,7 @@ $('invite').onclick = () => {
     : cfg.bot ? 'https://t.me/' + cfg.bot + '?start=room_' + room.id : '';
   if (!link) return tg.showAlert('Ссылка не готова. Код комнаты для друга: ' + room.id);
   tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
-    '&text=' + encodeURIComponent('Смотрим кино вместе 🎬 Код комнаты: ' + room.id));
+    '&text=' + encodeURIComponent('Смотрим вместе в «Кадре» 🎬 Код комнаты: ' + room.id));
 };
 
 // ---------- Выйти из комнаты ----------
@@ -1125,6 +1001,7 @@ function ask(msg, yes) {
   if (confirm(msg)) yes();
 }
 function doLeave(notify = true) {
+  if(notify) rememberRoom();
   resetPlayer();
   clearInterval(cdTimer);
   for (const id of ['count','nv','bmPanel','wl','searchPanel','seasonPanel']) $(id).classList.add('hide');
@@ -1137,6 +1014,7 @@ function doLeave(notify = true) {
   bmData = []; $('tlMarks').innerHTML = ''; marksKey = '';
   $('room').classList.add('hide');
   $('home').classList.remove('hide');
+  refreshRecent();
   if (fs) setFs(false);
   if (wl) { wl.release().catch(() => {}); wl = null; }
 }
@@ -1164,9 +1042,28 @@ function setFs(on) {
   document.body.classList.toggle('fs', on);
   if (!on) document.body.classList.remove('chat');
   try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) on ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (e) {}
-  try { on ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
+  syncBackButton();
 }
-try { tg.BackButton.onClick(() => fs && setFs(false)); } catch (e) {}
+function closeTopLayer() {
+  if(sheet.open) return sheet.close();
+  for(const id of ['search','bm','wl']){
+    const panel=$(id==='wl'?'wl':id+'Panel');
+    if(!panel.classList.contains('hide')) return $(id+'Close').click();
+  }
+  if(fs) setFs(false);
+  else if(room) $('leave').click();
+}
+try { tg.BackButton.onClick(closeTopLayer); } catch {}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !sheet.open) closeTopLayer(); });
+function syncBackButton(){
+  try {
+    const active=room || sheet.open || document.querySelector('.panel:not(.hide)');
+    active ? tg.BackButton.show() : tg.BackButton.hide();
+  } catch {}
+}
+const layers=new MutationObserver(syncBackButton);
+for(const el of [sheet,$('room'),...document.querySelectorAll('.panel')])
+  layers.observe(el,{attributes:true,attributeFilter:['class','open']});
 
 function floatMsg(m) {
   const f = $('float'), p = document.createElement('p');
@@ -1316,11 +1213,11 @@ function leaveVoice() {
 }
 function addVoiceButtons() {
   const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'tile';
-  m.appendChild(svgEl(SV.mic)); const mt = document.createElement('span'); mt.id = 'micTxt'; m.appendChild(mt);
+  m.innerHTML='<svg class="i phIcon" aria-hidden="true"><use href="#iMic"/></svg>'; const mt = document.createElement('span'); mt.id = 'micTxt'; m.appendChild(mt);
   const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'hide';
   m.onclick = () => (voiceOn || requesting ? leaveVoice() : joinVoice());
   u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); } };
-  $('tiles').appendChild(m); $('react').appendChild(u); voiceUi();
+  $('voiceSlot').appendChild(m); $('react').appendChild(u); voiceUi();
 }
 addVoiceButtons();
 $('vstat').onclick = () => { if (actx) actx.resume(); peers.forEach((o) => o.a.play().catch(() => {})); };
@@ -1332,6 +1229,7 @@ $('wlOpen').onclick = wlShow; $('wlBtn').onclick = wlShow;
 $('wlClose').onclick = () => $('wl').classList.add('hide');
 sock.on('wl', (d) => { wlData = d; wlRender(); try { localStorage.setItem('wl_backup', JSON.stringify(d)); } catch (e) {} });
 function playItem(it) {
+  if(!sock.connected) return tg.showAlert('Нет связи с залом');
   const match=it.url.match(/^https:\/\/(?:vidsrc\.to\/embed\/|(?:www\.)?themoviedb\.org\/)(tv|movie)\/(\d+)\/?$/i);
   if(match){
     $('wl').classList.add('hide');
@@ -1342,7 +1240,7 @@ function playItem(it) {
   }
   if (room && !can()) { tg.showAlert('Менять видео может только ведущий. Попросите включить «Все управляют».'); return; }
   $('wl').classList.add('hide');
-  const go = () => sock.emit('ctl', { a: 'load', url: it.url });
+  const go = () => curUrl!==it.url && sock.emit('ctl', { a: 'load', url: it.url, title:it.title });
   if (room) go(); else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
 $('wlFilter').oninput = wlRender;
@@ -1352,6 +1250,10 @@ $('wlPending').onclick = () => {
   wlRender();
 };
 function wlRender() {
+  renderQueue();
+  const count=wlData.filter(it=>!it.watched).length;
+  $('badge').hidden=!count;
+  $('badge').textContent=count;
   const query = $('wlFilter').value.trim().toLowerCase();
   const pending = $('wlPending').getAttribute('aria-pressed') === 'true';
   const items = wlData.filter(it => (!pending || !it.watched) && it.title.toLowerCase().includes(query));
@@ -1389,7 +1291,13 @@ function wlRender() {
       else { del.dataset.s = '1'; del.className = 'ib arm'; del.textContent = 'Точно?'; setTimeout(() => { del.dataset.s = ''; delIcon(); }, 3000); }
     };
     row2.appendChild(stars); row2.appendChild(del);
-    d.appendChild(t); d.appendChild(by); d.appendChild(row); d.appendChild(row2); box.appendChild(d);
+    const head=document.createElement('div'); head.className='wlHead';
+    const meta=document.createElement('div'); meta.append(t,by);
+    const art=document.createElement('span'); art.className='miniPoster';
+    const idx=Array.from(document.querySelectorAll('[data-title]')).findIndex(b=>b.dataset.title===it.title);
+    if(idx>=0) art.dataset.art=idx;
+    else if(it.poster){ const pic=new Image();pic.loading='lazy';pic.alt='';pic.referrerPolicy='no-referrer';pic.src=it.poster;pic.onerror=()=>pic.remove();art.append(pic); }
+    head.append(art,meta);d.append(head); d.appendChild(row); d.appendChild(row2); box.appendChild(d);
   });
 }
 $('wlAddBtn').onclick = () => {
@@ -1432,11 +1340,11 @@ sock.on('wl:picked', (id) => {
 
 /* ---------- 11. ЗАКЛАДКИ МОМЕНТОВ ---------- */
 // ---------- Закладки ----------
-let bmData = [];
+let bmData = [], momentAt=0;
 function bmRender() {
   const box = $('bmList'); box.innerHTML = '';
   if (!bmData.length) { box.innerHTML = '<p>Пока нет закладок. Нажмите «Добавить момент».</p>'; return; }
-  bmData.forEach((b) => {
+  [...bmData].sort((a,b)=>a.t-b.t).forEach((b) => {
     const d = document.createElement('div'); d.className = 'bmi';
     const tm = document.createElement('div'); tm.className = 'bmt'; tm.textContent = fmt(b.t);
     const nt = document.createElement('div'); nt.className = 'bmn';
@@ -1446,20 +1354,27 @@ function bmRender() {
     const jump = document.createElement('button'); jump.className = 'ib go'; jump.setAttribute('aria-label', 'Перейти к моменту'); jump.appendChild(svgEl(SV.play, true));
     jump.onclick = () => { if (!can()) return deny(); sock.emit('bm:jump', b.id); $('bmPanel').classList.add('hide'); };
     const del = document.createElement('button'); del.className = 'ib rm'; del.setAttribute('aria-label', 'Удалить'); del.appendChild(svgEl(SV.trash));
-    del.onclick = () => sock.emit('bm:del', b.id);
+    del.onclick = () => ask('Удалить закладку «'+b.note+'»?',()=>sock.emit('bm:del', b.id));
     d.appendChild(tm); d.appendChild(nt); d.appendChild(jump); d.appendChild(del); box.appendChild(d);
   });
 }
 $('bmBtn').onclick = () => {
+  momentAt=expected();
+  $('momentTime').textContent=fmt(momentAt);
+  $('momentFilm').textContent=$('roomLabel').textContent;
   $('bmPanel').classList.remove('hide');
   sock.emit('bm:get', (d) => { bmData = d; bmRender(); });
 };
 $('bmClose').onclick = () => $('bmPanel').classList.add('hide');
 $('bmAdd').onclick = () => {
   const note = $('bmNote').value.trim();
-  sock.emit('bm:add', { t: expected(), note });
+  if(!sock.connected) return tg.showAlert('Нет связи. Попробуйте ещё раз.');
+  sock.emit('bm:add', { t: momentAt, note, film:room.film });
+  momentAt=expected();
+  $('momentTime').textContent=fmt(momentAt);
   $('bmNote').value = '';
 };
+$('bmNote').onkeydown=e=>{if(e.key==='Enter' && !e.isComposing)$('bmAdd').click()};
 sock.on('bm', (d) => { bmData = d; tlTick(); if (!$('bmPanel').classList.contains('hide')) bmRender(); });
 
 /* ---------- 12. ПОИСК ФИЛЬМОВ И СЕРИАЛОВ ---------- */
@@ -1475,6 +1390,7 @@ $('backResults').onclick = backToSearch;
 $('searchOpen').onclick = () => {
   $('searchPanel').classList.remove('hide');
   backToSearch();
+  $('suggestions').hidden=!!$('searchInput').value.trim();
   $('searchInput').focus();
 };
 $('searchClose').onclick = () => {
@@ -1482,6 +1398,7 @@ $('searchClose').onclick = () => {
   backToSearch();
 };
 $('searchInput').oninput = () => {
+  $('suggestions').hidden=!!$('searchInput').value.trim();
   ++searchSeq;
   backToSearch();
   $('searchResults').replaceChildren();
@@ -1530,6 +1447,8 @@ function doSearch(){
   const q=$('searchInput').value.replace(/[«»“”„"]/g,' ').replace(/\s+/g,' ').trim();
   const root=$('searchResults');
   root.replaceChildren();
+  $('suggestions').hidden=!!q;
+  if(!q) return;
   if(q.length<2) return line(root,'p','Введите минимум два символа.');
   const sources=filter==='all'?['rutube','tmdb','youtube'].filter(s=>cfg[s]!==false):[filter];
   for(const source of sources){
@@ -1703,7 +1622,7 @@ function addToWatchlist(it, btn) {
     url = 'https://rutube.ru/video/' + it.id + '/';
   }
   if (!url) return;
-  addFilm({ title: it.title, url }, btn, (ok, message) => {
+  addFilm({ title: it.title, url, poster:it.poster }, btn, (ok, message) => {
     if (!ok) return tg.showAlert(message);
     btn.textContent = '✓';
     setTimeout(() => btn.replaceChildren(svgEl(SV.plus)), 1500);
@@ -1728,7 +1647,7 @@ function playSearch(it, season, episode) {
   if (room && !can()) { tg.showAlert('Менять видео может только ведущий. Попросите включить «Все управляют».'); return; }
   $('searchPanel').classList.add('hide');
   backToSearch();
-  const go = () => sock.emit('ctl', { a: 'load', url });
+  const go = () => curUrl!==url && sock.emit('ctl', { a: 'load', url, title:it.title+(season?' · '+season+' сезон '+episode+' серия':'') });
   if (room) go();
   else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
@@ -1748,6 +1667,7 @@ sock.on('connect', async () => {
   setNet('ok');
   $('err').textContent = '';
   loadCfg();
+  refreshRecent();
   sock.emit('wl:get', (d) => {
     if (d && d.length) {
       wlData = d;
