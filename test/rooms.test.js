@@ -109,4 +109,36 @@ test('Кинозал', {timeout: 15000}, async t => {
     b.emit('leave');
     assert.equal((await b.ask('recent',room.id)).title,'Третья серия');
   });
+  await t.test('Подтверждение чата привязано к комнате, повтор не дублирует текст',async()=>{
+    const r=(await a.ask('create',url)).room;
+    await b.ask('join',r.id);
+    const msg={text:'Поехали!',id:'m1',roomId:r.id};
+    assert.equal(await a.ask('chat',msg),true);
+    assert.equal(await a.ask('chat',msg),true);
+    assert.equal((await b.ask('join',r.id)).room.chat.length,1);
+    await a.ask('home');
+    assert.equal(await a.ask('chat',msg),false);
+  });
+  await t.test('Случайный фильм показывается только тому, кто его выбирал',async()=>{
+    let interrupted=false;
+    const mark=()=>{interrupted=true};
+    b.on('wl:picked',mark);
+    const picked=once(a,'wl:picked');
+    a.emit('wl:pick');
+    assert.equal((await picked)[0],(await a.ask('wl:get'))[0].id);
+    await b.ask('ts');
+    b.off('wl:picked',mark);
+    assert.equal(interrupted,false);
+  });
+  await t.test('Переход к закладке помечен как точная перемотка', async()=>{
+    const r=(await a.ask('create',url)).room;
+    await b.ask('join',r.id);
+    a.emit('bm:add',{t:1.15,note:'Начало'});
+    const [mark]=await a.ask('bm:get');
+    const next=once(b,'state');
+    a.emit('bm:jump',mark.id);
+    const [state]=await next;
+    assert.equal(state.seek,true);
+    assert.equal(state.pos,1.15);
+  });
 });

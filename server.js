@@ -26,8 +26,14 @@ app.disable('x-powered-by');
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 3e5 }); // 300 КБ на сообщение, чтобы не засыпали мегабайтами
 
-app.use(compression()); // gzip: страница ~58 КБ → ~15 КБ
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(compression());
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res, file) {
+    if (/\.[a-f0-9]{10}\.webp$/.test(file)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    else if (/\.(woff2|webp)$/.test(file)) res.set('Cache-Control', 'public, max-age=86400');
+    else res.set('Cache-Control', 'no-cache');
+  }
+}));
 
 // fetch с таймаутом, чтобы внешний сервис не мог повесить сервер
 const fetchT = (url, opts = {}, ms = 7000) => fetch(url, { ...opts, signal: AbortSignal.timeout(ms) });
@@ -130,7 +136,7 @@ app.get('/search', authApi, async (req, res) => {
     try {
       return await searchRutube(query,russian,fetchT);
     } catch (e) {
-      const reason = e.name === 'TimeoutError' ? 'нет ответа за 20 секунд'
+      const reason = e.name === 'TimeoutError' ? 'истекло время ожидания'
         : /^HTTP [0-9]{3}$/.test(e.message) ? e.message : 'сервис недоступен';
       warn.push('Rutube — ' + reason);
       return [];
@@ -147,22 +153,24 @@ app.get('/search', authApi, async (req, res) => {
 
 app.get('/tmdb/seasons', authApi, async (req, res) => {
   const id = String(req.query.id || '');
-  if (!TMDB_KEY || !/^\d{1,9}$/.test(id)) return res.json({ seasons: [] });
+  if (!TMDB_KEY) return res.status(503).json({error:'config'});
+  if (!/^\d{1,9}$/.test(id)) return res.status(400).json({error:'id'});
   try {
     const r = await fetchT('https://api.themoviedb.org/3/tv/' + id + '?api_key=' + TMDB_KEY + '&language=ru-RU');
     const data = await r.json();
-    const seasons = (data.seasons || [])
+    if (!r.ok || !Array.isArray(data.seasons)) return res.status(502).json({error:'tmdb'});
+    const seasons = data.seasons
       .filter((s) => s.season_number > 0 && s.episode_count > 0)
       .map((s) => ({ number: s.season_number, name: s.name, episodes: s.episode_count }));
     res.json({ seasons, name: data.name });
   } catch (e) {
-    res.json({ seasons: [] });
+    res.status(502).json({error:'tmdb'});
   }
 });
 
 app.get('/health', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ ok: true, uptime: Math.round(process.uptime()), ts: Date.now() });
+  res.json({ ok: true, version: require('./package.json').version, uptime: Math.round(process.uptime()), ts: Date.now() });
 });
 
 let botName = '';
@@ -293,14 +301,23 @@ async function loadStore() {
   }
 }
 
-let saveTimer = null, saving = false, pending = false;
-function save() {
-  if (!sbOn || !storeLoaded) return;
-  if (saving) { pending = true; return; }
-  if (saveTimer) return;
-  saveTimer = setTimeout(async () => {
-    saveTimer = null;
-    saving = true;
+let saveTimer = null, saving = null, dirty = false;
+function save(immediate = false) {
+  if (!sbOn) return true;
+  if (!storeLoaded) return false;
+  dirty = true;
+  if (immediate) return flushStore();
+  if (!saveTimer) saveTimer = setTimeout(flushStore, 1500);
+}
+
+// Один POST за раз. Изменения во время записи попадают в следующий снимок.
+async function flushStore() {
+  while (saving) await saving;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (!dirty) return true;
+  dirty = false;
+  saving = (async () => {
     try {
       const value = { ...store, bookmarks: store.bookmarks.home ? { home: store.bookmarks.home } : {} };
       const r = await fetchT(sbTable + '?on_conflict=key', {
@@ -309,15 +326,15 @@ function save() {
         body: JSON.stringify({ key: 'state', value })
       }, 10000);
       if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
-      console.log('Store saved,', store.watch.length, 'items');
+      return true;
     } catch (e) {
       console.error('save store failed:', e.message, '— повтор через 15 с');
-      setTimeout(save, 15000);
-    } finally {
-      saving = false;
-      if (pending) { pending = false; save(); }
+      dirty = true;
+      if (!saveTimer) saveTimer = setTimeout(flushStore, 15000);
+      return false;
     }
-  }, 1500);
+  })().finally(() => { saving = null; });
+  return saving;
 }
 
 // ---------- Комнаты ----------
@@ -349,6 +366,7 @@ function posterUrl(value) {
   }catch{return '';}
 }
 const titleFor = r => r.title || store.watch.find(it=>it.url===r.url)?.title || '';
+const filmYear = y => /^\d{4}$/.test(String(y)) ? String(y) : '';
 const newRoom = (id, o = {}) => ({
   id,
   url: '',
@@ -583,7 +601,7 @@ io.on('connection', (s) => {
     } else return;
     r.v++;
     persistHome(r);
-    io.to(r.id).emit('state', stateOf(r));
+    io.to(r.id).emit('state', { ...stateOf(r), seek: m.a === 'seek' });
   });
 
   s.on('ready', () => {
@@ -595,14 +613,14 @@ io.on('connection', (s) => {
   });
 
   // Список «Посмотрим вместе»
-  const wlSend = () => {
+  const wlSend = (immediate = false) => {
     io.to('all').emit('wl', store.watch);
-    save();
+    return save(immediate);
   };
   const wlFind = (id) => store.watch.find((x) => x.id === id);
 
   s.on('wl:get', (cb) => typeof cb === 'function' && cb(store.watch));
-  s.on('wl:add', (m, cb) => {
+  s.on('wl:add', async (m, cb) => {
     const reply = ack(cb);
     if (!m || !validUrl(m.url)) return reply('invalid');
     const url = m.url.trim();
@@ -612,14 +630,14 @@ io.on('connection', (s) => {
     store.watch.push({
       id: crypto.randomBytes(4).toString('hex'),
       title,
+      year:filmYear(m.year),
       poster:posterUrl(m.poster),
       url,
       by: s.user.name,
       watched: false,
       rate: {}
     });
-    wlSend();
-    reply('ok');
+    reply(await wlSend(true) ? 'ok' : 'pending');
   });
   // Восстановление списка из копии на телефоне, если на сервере пусто и Supabase не хранит данные
   s.on('wl:restore', (arr) => {
@@ -638,6 +656,7 @@ io.on('connection', (s) => {
         id: crypto.randomBytes(4).toString('hex'),
         title: String(it.title || '').trim().slice(0, 100) || it.url.slice(0, 60),
         url: it.url.trim(),
+        year:filmYear(it.year),
         poster:posterUrl(it.poster),
         by: String(it.by || s.user.name).slice(0, 40),
         watched: !!it.watched,
@@ -669,7 +688,7 @@ io.on('connection', (s) => {
   });
   s.on('wl:pick', () => {
     const c = store.watch.filter((x) => !x.watched);
-    if (c.length) io.to('all').emit('wl:picked', c[Math.floor(Math.random() * c.length)].id);
+    if (c.length) s.emit('wl:picked', c[Math.floor(Math.random() * c.length)].id);
   });
 
   s.on('everyone', (v) => {
@@ -679,15 +698,21 @@ io.on('connection', (s) => {
     io.to(r.id).emit('members', membersMsg(r));
   });
 
-  s.on('chat', (text) => {
+  s.on('chat', (data, cb) => {
     const r = rooms.get(s.roomId);
-    if (!r || typeof text !== 'string') return;
-    text = text.trim().slice(0, 300);
-    if (!text) return;
-    const m = { uid: s.user.id, name: s.user.name, text };
+    const reply = ack(cb);
+    const legacy = typeof data === 'string';
+    const raw = legacy ? data : data?.text;
+    if (!r || typeof raw !== 'string' || (!legacy && data.roomId !== r.id)) return reply(false);
+    const text = raw.trim().slice(0, 300);
+    if (!text) return reply(false);
+    const id = !legacy && typeof data.id === 'string' ? data.id.slice(0, 64) : '';
+    if (id && r.chat.some(m => m.id === id && m.uid === s.user.id)) return reply(true);
+    const m = { uid: s.user.id, name: s.user.name, text, id };
     r.chat.push(m);
     if (r.chat.length > 100) r.chat.shift();
     io.to(r.id).emit('chat', m);
+    reply(true);
   });
 
   s.on('react', (e) => {
@@ -732,7 +757,7 @@ io.on('connection', (s) => {
     r.at = Date.now();
     r.v++;
     persistHome(r);
-    io.to(r.id).emit('state', stateOf(r));
+    io.to(r.id).emit('state', { ...stateOf(r), seek: true });
   });
 
   // Принудительная синхронизация
@@ -749,6 +774,20 @@ io.on('connection', (s) => {
   s.on('leave', exitRoom);
   s.on('disconnect', exitRoom);
 });
+
+async function stopServer() {
+  const deadline = setTimeout(() => process.exit(1), 12000);
+  deadline.unref();
+  io.disconnectSockets(true);
+  const home = rooms.get('home');
+  if (home) persistHome(home);
+  const closed = new Promise(resolve => io.close(resolve));
+  const stored = await flushStore();
+  await closed;
+  process.exit(stored ? 0 : 1);
+}
+process.once('SIGTERM', stopServer);
+process.once('SIGINT', stopServer);
 
 loadStore().finally(() => {
   server.listen(PORT, () => console.log('Кадр запущен на порту ' + PORT));

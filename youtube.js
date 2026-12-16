@@ -39,7 +39,10 @@ async function queryYouTube(q,ru,key,fetchT) {
   }
   if(!videos.size) return [];
   // Если метод videos недоступен, сохраняем результаты первого запроса.
-  const details=await request('videos',{part:'contentDetails,status,snippet',id:[...videos.keys()].join(',')},key,fetchT).catch(()=>[]);
+  const details=await request('videos',{part:'contentDetails,status,snippet',id:[...videos.keys()].join(',')},key,fetchT).catch(()=>null);
+  if (!details) return [...videos.values()].map(v=>({...v,unverified:true}));
+  const available=new Set(details.map(item=>item.id));
+  for (const id of videos.keys()) if (!available.has(id)) videos.delete(id);
   for(const item of details){
     const v=videos.get(item.id);
     if(!v) continue;

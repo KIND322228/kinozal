@@ -1,0 +1,427 @@
+"""Read-only regression checks for Kadr. Use with a clean local checkout and Python Playwright."""
+
+import os
+import shutil
+import socket
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+root = Path(
+    sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
+).resolve()
+
+
+@contextmanager
+def local():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    with tempfile.TemporaryDirectory() as td:
+        for f in ["server.js", "rutube.js", "youtube.js", "package.json"]:
+            shutil.copyfile(root / f, Path(td) / f)
+        (Path(td) / "node_modules").symlink_to(
+            root / "node_modules", target_is_directory=True
+        )
+        shutil.copytree(root / "public", Path(td) / "public")
+        clip = Path(td) / "public" / "sample.webm"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=192x108:r=8",
+                "-t",
+                "40",
+                "-c:v",
+                "libvpx",
+                "-b:v",
+                "64k",
+                str(clip),
+            ],
+            check=True,
+        )
+        srv = subprocess.Popen(
+            ["node", "server.js"],
+            cwd=td,
+            env={"PATH": os.environ["PATH"], "ALLOW_GUEST": "1", "PORT": str(port)},
+            stdout=subprocess.DEVNULL,
+        )
+        try:
+            for _ in range(60):
+                if srv.poll() is not None:
+                    raise RuntimeError("npm ci required")
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.15):
+                        break
+                except OSError:
+                    time.sleep(0.1)
+            yield "http://127.0.0.1:" + str(port)
+        finally:
+            srv.terminate()
+            srv.wait(timeout=5)
+
+
+issues = []
+
+
+def check(name, good, detail=""):
+    print("PASS" if good else "FAIL", name, detail, flush=True)
+    if not good:
+        issues.append(name)
+
+
+def ready(p):
+    p.wait_for_function('document.querySelector("video")?.duration>0')
+
+
+def create(p):
+    p.click("#openCreate")
+    p.fill("#url", base + "/sample.webm")
+    p.press("#url", "Enter")
+    ready(p)
+    return p.inner_text("#roomCode").split()[-1]
+
+
+def leave(p):
+    p.click("#leave")
+    p.wait_for_selector("#home")
+
+
+def media(p):
+    return p.evaluate("[st.pos,vid.currentTime,vid.paused]")
+
+
+def search_stub(r):
+    if "/tmdb/seasons" in r.request.url:
+        if "id=125" in r.request.url:
+            return r.fulfill(json={"seasons": [{"number": 2, "episodes": 4}]})
+        return r.fulfill(status=503, json={"seasons": []})
+    value = {
+        "source": "tmdb",
+        "id": 123,
+        "type": "tv",
+        "title": "Тестовый сериал",
+        "year": "2020",
+    }
+    if "seriescase" in r.request.url:
+        value.update(id=125)
+    if "moviecase" in r.request.url:
+        value.update(type="movie", title="Вечер", id=124)
+    r.fulfill(json={"results": [value] if "source=tmdb" in r.request.url else []})
+
+
+with local() as base, sync_playwright() as pw:
+    b = pw.chromium.launch(
+        executable_path=os.getenv("CHROMIUM") or None,
+        args=["--autoplay-policy=no-user-gesture-required"],
+    )
+    errors = []
+
+    def tab(w, h):
+        p = b.new_page(
+            viewport={"width": w, "height": h}, is_mobile=True, has_touch=True
+        )
+        p.set_default_timeout(5000)
+        p.on("pageerror", lambda e: errors.append(str(e)))
+        p.on("dialog", lambda d: d.accept())
+        p.route("https://**", lambda r: r.abort())
+        p.route(base + "/search?*", search_stub)
+        p.route(base + "/tmdb/seasons?*", search_stub)
+        p.goto(base)
+        p.wait_for_selector("#offline", state="hidden")
+        p.wait_for_timeout(400)
+        return p
+
+    a = tab(390, 844)
+    print("Chromium", b.version)
+    res = a.evaluate(
+        """[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')].filter(e=>e.name.startsWith(location.origin)&&!e.name.includes('?')&&!e.name.endsWith('/config')).map(e=>[new URL(e.name).pathname,e.encodedBodySize,e.decodedBodySize])"""
+    )
+    print("Local assets (compressed, decoded)", res, "SUM", sum(v[1] for v in res))
+    check("Mobile resources under 500 KiB", 0 < sum(v[1] for v in res) < 500 * 1024)
+    check("One poster sheet loaded", len([x for x in res if "films." in x[0]]) == 1)
+    a.click("#tone")
+    a.reload()
+    a.wait_for_selector("#offline", state="hidden")
+    check(
+        "Theme saved", a.evaluate("document.documentElement.classList.contains('dark')")
+    )
+    a.click("#tone")
+    a.click("#wlOpen")
+    a.click("#addToggle")
+    a.fill("#wlUrl", base + "/sample.webm")
+    a.fill("#wlTitle", "Экран")
+    a.click("#wlAddBtn")
+    a.wait_for_selector(".wi")
+    a.click("#wlClose")
+    r = create(a)
+    c = tab(320, 640)
+    c.click("#openJoin")
+    c.fill("#code", r)
+    c.click("#joinBtn")
+    ready(c)
+    check("Same room", c.inner_text("#roomCode").endswith(r))
+    a.click("#tPlay")
+    c.wait_for_function("vid.currentTime>.4")
+    a.click("#tPlay")
+    c.wait_for_function("vid.paused")
+    a.click("#tFwd")
+    a.wait_for_timeout(350)
+    print("after jump", media(a), media(c))
+    c.wait_for_function("vid.currentTime>10")
+    check(
+        "Two-player play/pause/+10",
+        abs(media(c)[1] - media(a)[1]) < 0.2,
+        [media(a), media(c)],
+    )
+    a.fill("#msg", "Привет")
+    a.press("#msg", "Enter")
+    c.wait_for_selector("#chat p")
+    check("Message delivered", "Привет" in c.inner_text("#chat"))
+    rect = a.locator("#tlTrack").bounding_box()
+    a.mouse.click(rect["x"] + rect["width"] * (media(a)[0] + 1.2) / 40, rect["y"] + 12)
+    a.wait_for_timeout(650)
+    check(
+        "Paused short seek matches player",
+        abs(media(a)[0] - media(a)[1]) < 0.2,
+        [media(a), media(c)],
+    )
+    a.click("#fsBtn")
+    a.wait_for_timeout(150)
+    check(
+        "Visible playback controls in fullscreen",
+        a.is_visible("#tPlay") or a.evaluate("vid.controls"),
+        a.evaluate(
+            "Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth).map(b=>b.id)"
+        ),
+    )
+    a.click("#tFwd")
+    c.wait_for_function("vid.currentTime>20")
+    check(
+        "Fullscreen seek reaches the other viewer", abs(media(c)[1] - media(a)[1]) < 0.2
+    )
+    a.click("#tPlay")
+    c.wait_for_function("!vid.paused")
+    a.click("#tPlay")
+    c.wait_for_function("vid.paused")
+    a.click("#fsControls")
+    a.wait_for_selector("#tPlay", state="hidden")
+    a.click("#fsControls")
+    check("Fullscreen controls toggle", a.is_visible("#tPlay"))
+    a.click("#fsChat")
+    check("Fullscreen chat visible", a.is_visible("#send"))
+    for w, h in [(390, 844), (844, 390)]:
+        a.set_viewport_size({"width": w, "height": h})
+        a.wait_for_timeout(120)
+        player = a.locator("#left").bounding_box()
+        side = a.locator("#side").bounding_box()
+        check(
+            f"Chat outside the video {w}x{h}",
+            player["x"] + player["width"] <= side["x"] + 1
+            or player["y"] + player["height"] <= side["y"] + 1,
+        )
+    a.click("#fsExit")
+    for w, h in [
+        (320, 640),
+        (360, 760),
+        (390, 844),
+        (412, 915),
+        (768, 1024),
+        (844, 390),
+        (1280, 720),
+        (390, 350),
+    ]:
+        a.set_viewport_size({"width": w, "height": h})
+        a.wait_for_timeout(150)
+        bounds = a.evaluate("""() => {
+            const size=id=>[$(id).clientWidth,$(id).clientHeight];
+            return [size("left"),size("chat"),Math.round($("msg").getBoundingClientRect().bottom),document.body.scrollWidth]
+        }""")
+        check(
+            f"Layout {w}x{h}",
+            bounds[-1] <= w and bounds[-2] <= h and bounds[0][0] > w * 0.4,
+            bounds,
+        )
+    a.set_viewport_size({"width": 390, "height": 844})
+    a.fill("#msg", "Черновик первого зала")
+    leave(a)
+    c.wait_for_selector("#mode")
+    check("Host transferred", c.is_visible("#mode"))
+    r2 = create(a)
+    check(
+        "Chat draft cleared in another room",
+        not a.input_value("#msg"),
+        a.input_value("#msg"),
+    )
+    a.fill("#msg", "")
+    a.click("#tPlay")
+    a.wait_for_function("vid.currentTime>.3")
+    c.click("#remote")
+    c.click("#wlBtn")
+    c.click("#wlRand")
+    c.wait_for_selector("#wlPick")
+    a.wait_for_timeout(350)
+    check(
+        "Random pick only shown to intended viewers",
+        not a.is_visible("#wlPick"),
+        [r != r2, a.is_visible("#wl"), media(a)],
+    )
+    if a.is_visible("#wl"):
+        a.click("#wlClose")
+    c.click("#wlClose")
+    a.click("#tPlay")
+    a.wait_for_function("vid.paused")
+    leave(a)
+    a.wait_for_selector("#recentOpen")
+    a.click("#recentOpen")
+    ready(a)
+    check("Continue after leave", r2 in a.inner_text("#roomCode"))
+    leave(a)
+    a.click("#searchOpen")
+    a.click("[data-id=tmdb]")
+    a.fill("#searchInput", "Тестовый сериал")
+    a.press("#searchInput", "Enter")
+    a.click(".sitem .title")
+    a.wait_for_selector("#seasonList button")
+    check(
+        "TMDB HTTP error distinguished from empty",
+        "не найдены" not in a.inner_text("#seasonList"),
+        a.inner_text("#seasonList").strip(),
+    )
+    a.click("#seasonList button")
+    a.locator("#seasonList button.sec").last.click()
+    a.wait_for_selector("#player iframe")
+    link = a.locator("#player iframe").get_attribute("src")
+    check("TV fallback never opens movie ID", "/movie/" not in link, link)
+    leave(a)
+    a.click("#searchOpen")
+    a.fill("#searchInput", "seriescase")
+    a.press("#searchInput", "Enter")
+    a.click(".sitem .title")
+    a.click("#seasonList button")
+    a.locator("#seasonList button").nth(3).click()
+    a.locator("#seasonList button.sec").last.click()
+    a.wait_for_selector("#player iframe")
+    link = a.locator("#player iframe").get_attribute("src")
+    check("TV series with valid season data", link.endswith("/tv/125/2/3"), link)
+    leave(a)
+    a.click("#searchOpen")
+    a.fill("#searchInput", "moviecase")
+    a.press("#searchInput", "Enter")
+    a.wait_for_selector(".sitem")
+    a.click(".sitem .ib")
+    a.wait_for_function("wlData.length===2")
+    a.click("#searchClose")
+    a.click("#wlOpen")
+    a.locator(".wi .wr button:first-child").last.click()
+    a.wait_for_selector("#seasonTitle")
+    check(
+        "TMDB saved year retained",
+        "2020" in a.inner_text("#seasonTitle"),
+        a.inner_text("#seasonTitle"),
+    )
+    a.click("#searchClose")
+    calls = []
+    a.on(
+        "request",
+        lambda r: (
+            calls.append(r.url)
+            if "/search?" in r.url and "afterclose" in r.url
+            else None
+        ),
+    )
+    a.click("#searchOpen")
+    a.fill("#searchInput", "afterclose")
+    a.click("#searchClose")
+    a.wait_for_timeout(800)
+    check("Scheduled search cancelled on close", not calls, len(calls))
+    a.evaluate("""() => {window.testwl = count => {
+      wlData=Array.from({length:count},(_,i)=>({id:i,title:'Серия '+i,url:'https://example.org/'+i,by:'Тест',rate:{1:4,2:3},watched:false}));
+      const start=performance.now();wlRender();const end=performance.now();
+      return [end-start,document.querySelectorAll('#wlList *').length,$('wl').offsetWidth];
+    }}""")
+    for count in (0, 20, 200):
+        times = [a.evaluate("testwl", count) for i in range(9)]
+        print(
+            "Hidden watchlist",
+            count,
+            "nodes",
+            times[-1][1],
+            "width",
+            times[-1][2],
+            "median ms",
+            round(statistics.median(t[0] for t in times), 2),
+        )
+    check("Hidden list creates no card nodes", a.locator("#wlList *").count() == 0)
+    a.click("#wlOpen")
+    check("Initial page of 200 films", a.locator(".wi").count() == 20)
+    a.click("#wlMore")
+    check("Second page of 200 films", a.locator(".wi").count() == 40)
+    a.fill("#wlFilter", "Серия 192")
+    check("Filter covers all pages", a.locator(".wi").count() == 1)
+    a.fill("#wlFilter", "")
+    a.evaluate("""() => {
+        window.originalCard=$('wlList').children[1];
+        wlData[0].rate[2]=5;
+        wlRender();
+    }""")
+    check(
+        "Other cards are reused", a.evaluate("originalCard===$('wlList').children[1]")
+    )
+    a.click("#wlClose")
+    # Simulate the app losing the local transport while the user is typing.
+    a.click("#homeBtn")
+    a.wait_for_timeout(300)
+    a.fill("#msg", "После обрыва")
+    a.evaluate("() => {sock.disconnect()}")
+    a.wait_for_selector("#offline")
+    a.click("#sendBtn")
+    kept = bool(a.input_value("#msg"))
+    a.evaluate("() => {sock.connect()}")
+    a.wait_for_selector("#offline", state="hidden")
+    a.wait_for_function("!!room && room.members.some(u=>u.id===me)")
+    a.wait_for_timeout(550)
+    check(
+        "Unsent message kept or delivered after reconnect",
+        kept or "После обрыва" in a.inner_text("#chat"),
+        [kept, a.inner_text("#chat")],
+    )
+    if kept:
+        a.click("#sendBtn")
+        a.wait_for_selector("#chat .me")
+        check("Send after reconnect", "После обрыва" in a.inner_text("#chat"))
+    leave(a)
+    create(a)
+    a.evaluate("""() => {window.stopped=false;
+      navigator.mediaDevices.getUserMedia=()=>new Promise(r=>window.resolveMic=()=>r({getTracks:()=>[{stop:()=>window.stopped=true}]}))}""")
+    a.click("#micBtn")
+    a.wait_for_function("!!window.resolveMic")
+    leave(a)
+    a.evaluate("resolveMic()")
+    a.wait_for_timeout(200)
+    check("Late microphone grant released after exit", a.evaluate("window.stopped"))
+    create(a)
+    a.evaluate("window.stopped=false")
+    a.click("#micBtn")
+    a.wait_for_function("requesting")
+    leave(a)
+    a.wait_for_timeout(10500)
+    a.evaluate("resolveMic()")
+    a.wait_for_timeout(250)
+    check(
+        "Microphone grant released after exit and timeout", a.evaluate("window.stopped")
+    )
+    check("JS errors absent", not errors, errors)
+    print("Failed checks:", len(issues))
+    b.close()
+sys.exit(bool(issues))

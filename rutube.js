@@ -5,9 +5,11 @@ function unpack(data) {
   if (!arrays.length) throw Error('format');
   return arrays.flat();
 }
-const clean = q => q.normalize('NFKC').replace(/[«»“”„"]/g,' ').replace(/\s+/g,' ').trim();
+const ordinal = s => s.replace(/(\d+)\s*[-–—]?\s*(?:й|ой|ый|го|я|ая|ю|ую)\s+(?=сезон|серия)/gi,'$1 ');
+const clean = q => ordinal(q.normalize('NFKC')).replace(/[«»“”„"]/g,' ').replace(/\s+/g,' ').trim();
 function baseTitle(q) {
-  return clean(q).replace(/(?:^|\s)(?:сериал|русская озвучка|русский дубляж|на русском(?: языке)?|дубляж|полный фильм|фильм|(?:19|20)\d{2}|s\d{1,2}e\d{1,3}|\d+\s*(?:сезон|серия)|(?:сезон|серия)\s*\d+)(?=\s|$)/gi,' ').replace(/\s+/g,' ').trim() || clean(q);
+  const title = clean(q).replace(/(?:^|\s)(?:сериал|русская озвучка|русский дубляж|на русском(?: языке)?|дубляж|полный фильм|фильм|s\d{1,2}e\d{1,3}|\d+\s*(?:сезон|серия)|(?:сезон|серия)\s*\d+)(?=\s|$)/gi,' ').replace(/\s+/g,' ').trim();
+  return title.replace(/\s+(?:19|20)\d{2}$/,'') || clean(q);
 }
 function numbers(text) {
   const code=text.match(/(?:^|\s)s(\d{1,2})e(\d{1,3})(?:\s|$)/);
@@ -23,9 +25,8 @@ function numbers(text) {
 
 function parseRutube(data, query, russian = false) {
   const rows=unpack(data);
-  const seen = new Set();
-  const results = [];
-  const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
+  const best = new Map();
+  const norm = s => ordinal(s).toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
   const core=norm(baseTitle(query)) || norm(query);
   const wanted=numbers(norm(query));
   const words = core.split(' ').filter(x => x.length > 1 && !/^\d+$/.test(x));
@@ -36,11 +37,11 @@ function parseRutube(data, query, russian = false) {
     if (!v || v.is_hidden || v.is_deleted || v.is_adult || v.is_audio) continue;
     const id = [v.id,v.video_id,v.pk,v.video_url,v.embed_url,v.url]
       .map(x => String(x || '').match(/(?:^|\/)([a-f0-9]{32})(?:[/?#]|$)/i)?.[1]?.toLowerCase()).find(Boolean);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
+    if (!id) continue;
     const title = String(v.title || v.name || 'Видео').slice(0,240);
     const duration = Number(v.duration) || 0;
     const text = norm(title);
+    if (/^\d+$/.test(core) && !text.split(' ').includes(core)) continue;
     const yearMatch=year && text.includes(year);
     const header=numbers(text);
     const desc=numbers(norm(String(v.description || '').slice(0,200)));
@@ -58,22 +59,23 @@ function parseRutube(data, query, russian = false) {
     const score = (yearMatch?12:0) + (seriesMatch?45:0) + Math.round(match*50) + (text.includes(core) ? 20 : 0)
       + (russian && tag ? 25 : 0) + (duration>=3600 ? 23 : duration>=2400 ? 14 : duration>=900 ? 8 : 0)
       + (text.startsWith(core) ? 8 : 0) + (v.is_official ? 6 : 0) - (clip ? 45 : 0);
-    results.push({ source:'rutube', id, title, type:'video', year:'',
+    if (best.has(id) && best.get(id).score >= score) continue;
+    best.set(id,{ source:'rutube', id, title, type:'video', year:'',
       poster:v.thumbnail_url || v.preview_url || '', duration, tag, label, paid:!!v.is_paid,
       overview:String(v.author?.name || (typeof v.author==='string' ? v.author : '')).slice(0,90), score });
   }
-  return results.sort((a,b)=>b.score-a.score || a.title.localeCompare(b.title,'ru',{numeric:true}));
+  return [...best.values()].sort((a,b)=>b.score-a.score || a.title.localeCompare(b.title,'ru',{numeric:true}));
 }
 
 const cache = new Map();
-async function loadRows(q, fetchT, alternate=false) {
+async function loadRows(q, fetchT, alternate=false, timeout=20000) {
   const key=(alternate?'alt:':'main:')+q.toLowerCase();
   let hit=cache.get(key);
   if(!hit || hit.until<Date.now()){
     if(cache.size>=60) cache.delete(cache.keys().next().value);
     const task=(async()=>{
       const url='https://rutube.ru/api/search/video/?query='+encodeURIComponent(q)+'&page=1&'+(alternate?'per_page=20':'format=json');
-      const response=await fetchT(url,{headers:{Accept:'application/json'}},20000);
+      const response=await fetchT(url,{headers:{Accept:'application/json'}},timeout);
       if(!response.ok) throw Error('HTTP '+response.status);
       return unpack(await response.json()).slice(0,150);
     })();
@@ -88,13 +90,28 @@ async function searchRutube(query,russian,fetchT) {
   if(q.length<2) return [];
   const title=baseTitle(q);
   const variants=[...new Set([title,q])];
-  const responses=await Promise.allSettled(variants.map(v=>loadRows(v,fetchT)));
+  const deadline=Date.now()+24000;
+  const tasks=variants.map(v=>loadRows(v,fetchT));
+  const all=Promise.allSettled(tasks);
+  // При точном совпадении серии не задерживаем ответ из-за второго варианта.
+  const target=numbers(q.toLowerCase());
+  if(tasks.length>1 && target.season && target.episode) {
+    const first=await Promise.race(tasks).catch(()=>null);
+    if(first){
+      const hit=parseRutube(first,q,russian);
+      if(hit[0]?.label===target.season+' сезон · '+target.episode+' серия' && hit[0].duration>=180)
+        return hit.slice(0,15);
+    }
+  }
+  const responses=await all;
   const rows=responses.flatMap(r=>r.status==='fulfilled'?r.value:[]);
   let result=parseRutube(rows,q,russian);
   const failed=responses.find(r=>r.status==='rejected');
-  if(!result.length && failed) throw failed.reason;
-  if(!result.length && !rows.length){
-    result=parseRutube(await loadRows(title,fetchT,true),q,russian);
+  if(!result.length && failed && responses.every(r=>r.status==='rejected')) throw failed.reason;
+  if(!result.length){
+    const remaining=Math.max(1,Math.min(20000,deadline-Date.now()));
+    result=parseRutube(await loadRows(title,fetchT,true,remaining),q,russian);
+    if(!result.length && failed) throw failed.reason;
   }
   return result.slice(0,15);
 }

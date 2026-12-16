@@ -59,7 +59,7 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 .reel{display:flex;touch-action:pan-y pinch-zoom;gap:13px}
 .reel button{flex:0 0 43%;min-width:0;text-align:left;height:auto;padding:0;background:none;color:var(--text);border-radius:0}
 .cover,.miniPoster{display:block;position:relative;overflow:hidden;border-radius:20px;aspect-ratio:.77;margin-bottom:9px;background:var(--tint)}
-.cover:before,.miniPoster[data-art]:before{content:'';position:absolute;inset:0;background:url(films.webp) left 48%/300% auto no-repeat}
+.cover:before,.miniPoster[data-art]:before{content:'';position:absolute;inset:0;background:url(films.5ff858f156.webp) left 48%/300% auto no-repeat}
 button:nth-child(2)>.cover:before,.miniPoster[data-art="1"]:before{background-position:center 55%}
 button:nth-child(3)>.cover:before,.miniPoster[data-art="2"]:before{background-position:right 52%}
 .reel b,.reel small,#quick small,#recentTitle,#queueList b,#queueList small,.roomHead b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -205,3 +205,38 @@ body.fs.chat #side{background:var(--bg);padding-top:12px}
  #topbar,#side{grid-column:2}
 }
 @media(max-height:680px){#side{gap:4px}#topbar{padding-block:5px}#tport #tPlay{width:44px;height:44px}}
+
+/* Для экранов высокой плотности с крупными карточками. */
+@media(min-width:540px) and (min-resolution:2dppx){
+  .cover:before{background-image:url(films.webp)}
+}
+#chatHint{font-size:13px;color:var(--peach);padding:0 6px}
+#chatHint:empty,body:not(.fs) #side:not(.talking) #chatHint{display:none}
+#wlMore{display:block;width:100%;margin-top:14px}
+#fsTransport{display:none}
+body.fs #room:not(.nosync) #fsTransport:not(.faded){
+  display:flex;flex-direction:column;position:fixed;z-index:39;
+  left:50%;transform:translateX(-50%);bottom:calc(79px + env(safe-area-inset-bottom) + var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px));
+  width:min(440px,94vw);padding:2px 12px 6px;background:var(--bg);border-radius:24px;
+  box-shadow:0 6px 24px #11133035;
+}
+#room.nosync ~ #fsCtl #fsControls{display:none}
+#fsTransport #tport{margin:0}
+#fsTransport #tport #tPlay{width:44px;height:44px}
+#fsTransport #tl{padding-top:0}
+#fsTransport #tlTrack{height:24px}
+#fsTransport #tlTimes{margin-bottom:3px}
+@media(orientation:portrait){
+ body.fs.chat #left{bottom:calc(44% + 66px)}
+ body.fs.chat #room:not(.nosync) #fsTransport:not(.faded){bottom:calc(44% + 66px)}
+ body.fs.chat #room:not(.nosync):has(#fsTransport:not(.faded)) #left{bottom:min(74%,calc(44% + 166px))}
+}
+@media(orientation:landscape){
+ body.fs.chat #room:not(.nosync) #fsTransport:not(.faded){left:32%;width:min(420px,60vw);bottom:74px}
+}
+@media(max-height:480px) and (max-width:535px){
+ body:not(.fs) #room{display:flex}
+ body:not(.fs) #left{height:clamp(90px,31dvh,145px)}
+ body:not(.fs) #side{padding-bottom:4px}
+ body:not(.fs) #send{position:sticky;bottom:0;z-index:1}
+}
