@@ -59,9 +59,9 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 .reel{display:flex;touch-action:pan-y pinch-zoom;gap:13px}
 .reel button{flex:0 0 43%;min-width:0;text-align:left;height:auto;padding:0;background:none;color:var(--text);border-radius:0}
 .cover,.miniPoster{display:block;position:relative;overflow:hidden;border-radius:20px;aspect-ratio:.77;margin-bottom:9px;background:var(--tint)}
-.cover:before,.miniPoster[data-art]:before{content:'';position:absolute;inset:0;background:url(films.5ff858f156.webp) left 48%/300% auto no-repeat}
-button:nth-child(2)>.cover:before,.miniPoster[data-art="1"]:before{background-position:center 55%}
-button:nth-child(3)>.cover:before,.miniPoster[data-art="2"]:before{background-position:right 52%}
+.cover[data-art]:before,.miniPoster[data-art]:before{content:'';position:absolute;inset:0;background:url(films.5ff858f156.webp) left 48%/300% auto no-repeat}
+.cover[data-art="1"]:before,.miniPoster[data-art="1"]:before{background-position:center 55%}
+.cover[data-art="2"]:before,.miniPoster[data-art="2"]:before{background-position:right 52%}
 .reel b,.reel small,#quick small,#recentTitle,#queueList b,#queueList small,.roomHead b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .reel b{font-size:16px;letter-spacing:-.6px}
 .reel small,#quick small,#recentInfo,#queueList small{font-size:12px;color:var(--muted);font-weight:560;margin-top:3px}
@@ -208,7 +208,7 @@ body.fs.chat #side{background:var(--bg);padding-top:12px}
 
 /* Для экранов высокой плотности с крупными карточками. */
 @media(min-width:540px) and (min-resolution:2dppx){
-  .cover:before{background-image:url(films.webp)}
+  .cover[data-art]:before{background-image:url(films.webp)}
 }
 #chatHint{font-size:13px;color:var(--peach);padding:0 6px}
 #chatHint:empty,body:not(.fs) #side:not(.talking) #chatHint{display:none}
@@ -240,3 +240,11 @@ body.fs #room:not(.nosync) #fsTransport:not(.faded){
  body:not(.fs) #side{padding-bottom:4px}
  body:not(.fs) #send{position:sticky;bottom:0;z-index:1}
 }
+.filmActions{display:flex;align-items:center}
+#browse{justify-content:center;width:44px}
+#refreshFilms{font-size:13px;gap:4px}
+.cover:not([data-art]){display:flex;align-items:flex-end;isolation:isolate;color:white;background:radial-gradient(circle at 75% 27%,#fff5 0 17%,transparent 17.5% 21%,#fff2 21.5% 22%,transparent 22.5%),linear-gradient(155deg,hsl(var(--h) 82% 67%),hsl(calc(var(--h) + 35) 60% 19%) 86%)}
+.cover>span{padding:10%;font-weight:800;font-size:clamp(16px,4.9vw,24px);line-height:1.12;overflow-wrap:anywhere}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#quick .cover>span{font-size:10px}
+@media(max-width:365px){.shelfTop h2{font-size:19px}}

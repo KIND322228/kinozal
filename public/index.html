@@ -198,12 +198,11 @@ body.fs:not(.chat) #float { display: block; }
     <div id="queueList"></div>
   </section>
   <section class="shelf">
-    <div class="shelfTop"><h2>Кино на вечер</h2><button id="browse"><svg class="i phIcon" aria-hidden="true"><use href="#iDice"/></svg> Наугад</button></div>
-    <div id="rail"><div class="reel">
-      <button data-title="Ла-Ла Ленд"><span class="cover"></span><b>Ла-Ла Ленд</b><small>2016 · Мюзикл</small></button>
-      <button data-title="Марсианин"><span class="cover"></span><b>Марсианин</b><small>2015 · Фантастика</small></button>
-      <button data-title="Невероятная жизнь Уолтера Митти"><span class="cover"></span><b>Невероятная жизнь Уолтера Митти</b><small>2013 · Приключения</small></button>
+    <div class="shelfTop"><h2>Кино на вечер</h2><div class="filmActions">
+      <button id="browse" aria-label="Выбрать наугад"><svg class="i phIcon" aria-hidden="true"><use href="#iDice"/></svg></button>
+      <button id="refreshFilms" aria-label="Обновить подборку"><svg class="i phIcon" aria-hidden="true"><use href="#iRefreshCw"/></svg> Обновить</button>
     </div></div>
+    <div id="rail"><div class="reel" aria-live="polite"></div></div>
     <div class="railNav"><button id="railLeft" aria-label="Предыдущий фильм"><svg class="i phIcon" aria-hidden="true"><use href="#iArrowLeft"/></svg></button><div id="railLine"><i></i></div><button id="railRight" aria-label="Следующий фильм"><svg class="i phIcon" aria-hidden="true"><use href="#iArrowRight"/></svg></button></div>
   </section>
 </div>
@@ -384,22 +383,100 @@ $('openJoin').onclick=()=>openSetup(true);
 $('closeSheet').onclick=()=>sheet.close();
 sheet.onclick=e=>{if(e.target===sheet && e.clientY<sheet.getBoundingClientRect().top)sheet.close()};
 $('mainTab').onclick=()=>$('home').scrollTo({top:0,behavior:'smooth'});
-$('browse').onclick=()=>{ const picks=document.querySelectorAll('[data-title]');picks[Math.floor(Math.random()*picks.length)].click(); };
-for(const b of document.querySelectorAll('[data-title]')){
-  const item=b.cloneNode(true);
-  item.removeAttribute('data-title');
-  item.onclick=()=>b.click();
-  $('quick').append(item);
-  b.onclick=()=>{
+const localFilms = [
+  ['Ла-Ла Ленд',2016,'Мюзикл'], ['Марсианин',2015,'Фантастика'],
+  ['Невероятная жизнь Уолтера Митти',2013,'Приключения'],
+  ['Достать ножи',2019,'Детектив'], ['Москва слезам не верит',1979,'Мелодрама'],
+  ['Начало',2010,'Фантастика'], ['Отель «Гранд Будапешт»',2014,'Комедия'],
+  ['Интерстеллар',2014,'Фантастика'], ['Зелёная книга',2018,'Драма'],
+  ['Остров собак',2018,'Анимация'], ['Пятый элемент',1997,'Фантастика'],
+  ['Курьер',1986,'Драма'], ['День сурка',1993,'Комедия'], ['Прибытие',2016,'Фантастика'],
+  ['Тайна Коко',2017,'Анимация'], ['Крупная рыба',2003,'Приключения'],
+  ['Престиж',2006,'Детектив'], ['Бриллиантовая рука',1968,'Комедия']
+].map(([title,year,genre])=>({title,year,genre}));
+const coverTitles=localFilms.slice(0,3).map(f=>f.title);
+// По одной иллюстрированной карточке на каждые шесть локальных фильмов.
+const reserve=localFilms.slice(3);
+reserve.splice(0,0,localFilms[0]);
+reserve.splice(6,0,localFilms[1]);
+reserve.splice(12,0,localFilms[2]);
+const filmDay=()=>Math.floor((Date.now()+3*3600000)/86400000);
+let day=filmDay(), offset=0, pool=reserve, carousel, pickRequest=0;
+try {
+  const saved=JSON.parse(localStorage.getItem('kadr:evening'));
+  if(saved?.day===day && Number.isSafeInteger(saved.offset) && saved.offset>=0) offset=saved.offset;
+} catch {}
+function filmCard(film,quick){
+  const button=document.createElement('button');
+  if(!quick) button.dataset.title=film.title;
+  const cover=line(button,'span','');
+  cover.className='cover';
+  const art=coverTitles.indexOf(film.title);
+  if(art>=0) cover.dataset.art=art;
+  else {
+    cover.style.setProperty('--h',String((film.title.charCodeAt(0)*29+Number(film.year||0)*17)%360));
+    const label=line(cover,'span',film.title);
+    label.setAttribute('aria-hidden','true');
+    if(film.poster){
+      const img=new Image();
+      img.alt=''; img.loading='lazy'; img.referrerPolicy='no-referrer';
+      img.onerror=()=>img.remove(); img.src=film.poster; cover.append(img);
+    }
+  }
+  line(button,'b',film.title);
+  line(button,'small',[film.year,film.genre].filter(Boolean).join(' · '));
+  button.onclick=()=>{
     $('searchOpen').click();
     $('searchInput').blur();
-    $('searchInput').value=b.dataset.title;
+    $('searchInput').value=film.title;
     document.querySelector('#sources [data-id="all"]').click();
     $('searchPanel').scrollTop=0;
   };
+  return button;
 }
+function drawFilms(){
+  const films=Array.from({length:6},(_,i)=>pool[(day*7+offset+i)%pool.length]);
+  const reel=$('rail').firstElementChild;
+  reel.replaceChildren(...films.map(f=>filmCard(f,false)));
+  $('quick').replaceChildren(...films.map(f=>filmCard(f,true)));
+  if(carousel){carousel.reInit();carousel.scrollTo(0,true);}
+  else $('rail').scrollLeft=0;
+}
+async function loadFilms(){
+  const request=++pickRequest;
+  try {
+    const res=await api('/evening');
+    if(!res.ok) return;
+    const {films}=await res.json();
+    if(request!==pickRequest || !films?.length) return;
+    const names=new Set(films.map(f=>f.title));
+    const extra=reserve.filter(f=>!names.has(f.title));
+    pool=films.length>=12 ? films : films.concat(extra);
+    drawFilms();
+  } catch {} // Подборка доступна и без сети.
+}
+function nextDay(){
+  if(filmDay()===day) return;
+  day=filmDay(); offset=0;
+  drawFilms();
+  if(sock.connected) loadFilms();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) nextDay();});
+setInterval(nextDay,60000);
+$('refreshFilms').onclick=()=>{
+  ++pickRequest;
+  offset=(offset+6)%pool.length;
+  try {localStorage.setItem('kadr:evening',JSON.stringify({day,offset}));} catch {}
+  drawFilms();
+  $('refreshFilms').querySelector('svg').animate?.([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:350});
+};
+$('browse').onclick=()=>{
+  const picks=document.querySelectorAll('[data-title]');
+  picks[Math.floor(Math.random()*picks.length)].click();
+};
+drawFilms();
 if(window.EmblaCarousel){
-  const rail=EmblaCarousel($('rail'),{align:'start',containScroll:'trimSnaps',duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:22});
+  const rail=carousel=EmblaCarousel($('rail'),{align:'start',containScroll:'trimSnaps',duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:22});
   const update=()=>{
     $('railLeft').disabled=!rail.canScrollPrev();
     $('railRight').disabled=!rail.canScrollNext();
@@ -1335,7 +1412,7 @@ function wlRender() {
   $('badge').textContent=count;
   if (!$('wl').classList.contains('hide')) renderList();
 }
-const coverTitles = [...document.querySelectorAll('[data-title]')].map(b=>b.dataset.title);
+
 function renderList() {
   const query = $('wlFilter').value.trim().toLowerCase();
   const pending = $('wlPending').getAttribute('aria-pressed') === 'true';
@@ -1794,6 +1871,7 @@ sock.on('connect', async () => {
   setNet('ok');
   $('err').textContent = '';
   loadCfg();
+  loadFilms();
   refreshRecent();
   sock.emit('wl:get', (d) => {
     if (d && d.length) {

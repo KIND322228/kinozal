@@ -87,6 +87,30 @@ const TMDB_KEY = process.env.TMDB_KEY || '';
 const {searchYouTube,getYouTubeKey} = require('./youtube');
 const YT_KEY = getYouTubeKey();
 
+// Один общий запрос на шесть часов. Ключ остаётся на сервере.
+let picks=[], refreshAt=0, pendingFilms;
+app.get('/evening',authApi,async (req,res)=>{
+  if(TMDB_KEY && Date.now()>=refreshAt){
+    if(!pendingFilms) pendingFilms=(async()=>{
+      try{
+        const r=await fetchT('https://api.themoviedb.org/3/movie/popular?language=ru-RU&api_key='+encodeURIComponent(TMDB_KEY),{},5000);
+        if(!r.ok) throw Error();
+        const data=await r.json();
+        const unique=new Map();
+        for(const m of data.results){
+          if(!m?.title || m.adult || !m.poster_path || !m.release_date || m.release_date>new Date().toISOString().slice(0,10)) continue;
+          unique.set(m.title,{title:m.title,year:m.release_date.slice(0,4),genre:'TMDB',poster:'https://image.tmdb.org/t/p/w342'+m.poster_path});
+        }
+        if(!unique.size) throw Error();
+        picks=[...unique.values()];
+        refreshAt=Date.now()+6*3600000;
+      }catch{refreshAt=Date.now()+60000;}
+    })().finally(()=>{pendingFilms=null;});
+    await pendingFilms;
+  }
+  res.json({films:picks});
+});
+
 app.get('/search', authApi, async (req, res) => {
   const query = String(req.query.q || '').trim().slice(0, 100);
   if (query.length < 2) return res.json({ results: [] });
