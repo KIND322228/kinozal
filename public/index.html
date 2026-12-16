@@ -79,38 +79,6 @@ button.sm { height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px;
 .lb { margin: 20px 4px 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
 
 /* ---------- 3. Главный экран ---------- */
-#home {
-  padding: 24px 16px 40px;
-  max-width: 440px; margin: 0 auto; width: 100%;
-  overflow-y: auto;
-}
-#home h1 { margin: 0; font-size: 34px; font-weight: 800; line-height: 40px; letter-spacing: -.5px; }
-.subtitle { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
-.hero {
-  position: relative; margin-top: 20px; height: 170px;
-  border-radius: 24px; overflow: hidden;
-  background: linear-gradient(160deg, #3a2f5c, #120f1a);
-  box-shadow: 0 12px 32px rgba(0,0,0,.45);
-}
-.hero-bar {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 14px 16px; display: flex; align-items: center; gap: 12px;
-  background: rgba(21,19,28,.9);
-}
-.hero-t { flex: 1; min-width: 0; }
-.hero-t b { display: block; font-size: 18px; font-weight: 800; }
-.hero-t span { font-size: 13px; color: var(--muted); }
-#homeBtn { width: 56px; height: 56px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 8px 22px rgba(184,168,255,.3); }
-.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-.tile2 {
-  height: 96px; padding: 14px 16px;
-  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
-  border-radius: var(--r); background: var(--panel); color: var(--text);
-  font-size: 15px; font-weight: 700; text-align: left;
-}
-.tile2 .i { color: var(--accent); }
-.card-row { padding: 12px; display: flex; gap: 8px; }
-#joinBtn { width: 104px; padding: 0; flex: none; }
 #err { margin: 12px 4px 0; min-height: 22px; font-size: 14px; font-weight: 600; color: var(--peach); }
 
 /* ---------- 4. Комната ---------- */
@@ -141,7 +109,7 @@ button.sm { height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px;
 
 /* пульт и таймлайн */
 #tport { flex: none; margin: 12px 16px 0; height: 88px; display: flex; align-items: center; justify-content: center; gap: 28px; }
-#tport .rc { width: 56px; height: 56px; padding: 0; background: var(--panel2); color: var(--text); font-size: 15px; font-weight: 700; }
+#tport .rc { width: 56px; height: 56px; padding: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 15px; font-weight: 700; }
 #tPlay { width: 88px; height: 88px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 28px rgba(184,168,255,.3); }
 #tPlay .i { width: 34px; height: 34px; }
 #tl { flex: none; margin: 4px 16px 0; }
@@ -198,7 +166,7 @@ button.sm { height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px;
 #count::after { content: "Все готовы. Начинаем вместе"; margin-top: 12px; font-size: 16px; font-weight: 600; color: var(--accent-soft); text-shadow: none; }
 #offline { position: fixed; z-index: 60; top: 0; left: 0; right: 0; padding: 10px; padding-top: calc(10px + env(safe-area-inset-top)); text-align: center; font-size: 14px; font-weight: 600; background: var(--peach); color: var(--ink); }
 .fly { position: fixed; z-index: 50; bottom: 110px; font-size: 26px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards; pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
-#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: 88px; max-width: 64%; pointer-events: none; }
+#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: calc(24px + env(safe-area-inset-bottom)); max-width: calc(100% - 140px); pointer-events: none; }
 #float p { margin: 5px 0; padding: 8px 14px; border-radius: 16px; background: rgba(21,19,28,.85); font-size: 14px; animation: fade 6.5s forwards; }
 
 /* заглушки в плеере */
@@ -301,7 +269,11 @@ body.fs #tport, body.fs #tl, body.fs #tiles, body.fs #nv, body.fs #vstat { displ
   body.fs.chat #left { right: 36%; }
   body.fs.chat #side { top: 0; height: 100%; width: 36%; border-radius: 0; }
 }
-#fsCtl { display: none; position: fixed; z-index: 40; top: calc(12px + env(safe-area-inset-top)); right: 14px; gap: 8px; }
+/* Кнопки чата и выхода из полного экрана: правый нижний угол, подальше от кнопок Telegram сверху */
+#fsCtl { display: none; position: fixed; z-index: 40; gap: 8px;
+  right: calc(14px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom) + var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)); }
+body.fs.chat #fsCtl { bottom: calc(55% + 12px); }
+@media (orientation: landscape) { body.fs.chat #fsCtl { bottom: calc(20px + env(safe-area-inset-bottom)); right: calc(36% + 14px); } }
 body.fs #fsCtl { display: flex; }
 #fsCtl button { width: 44px; height: 44px; padding: 0; background: rgba(21,19,28,.85); color: var(--text); display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 body.fs:not(.chat) #float { display: block; }
@@ -323,28 +295,218 @@ body.fs:not(.chat) #float { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.filters { display:flex; gap:8px; align-items:center; margin:14px 0 8px; }
+.filters input { flex:1; min-width:0 }
+.filters button { white-space:nowrap; padding-inline:12px; font-size:13px }
+#wlPending[aria-pressed=true] { background:#b8a8ff; color:var(--ink) }
+#wlTotal { font-size:13px; color:var(--muted); margin:8px 4px }
+button:disabled { opacity:.48; cursor:default }
+:focus-visible { outline:2px solid var(--peach); outline-offset:2px }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms!important; transition-duration:.01ms!important } }
+@media (max-width:460px), (orientation:landscape) and (max-height:540px) {
+  #topbar { gap:4px; padding-inline:8px; min-width:0 }
+  #who { gap:4px; min-width:0; overflow-x:auto; padding:2px }
+  .av { width:46px; flex:none }
+  .av span { max-width:46px; font-size:11px }
+  #net { padding:0 6px; gap:4px; font-size:11px; white-space:nowrap }
+  #side { min-width:0 }
+}
+@media (max-width:350px), (orientation:landscape) and (max-height:540px) {
+  #netTxt { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+}
+:root {
+ --bg:#110f1b;--panel:#201e30;--panel2:#302c41;--tint:#433248;--text:#fff8f2;--muted:#bcb5cd;--accent:#ffab87;--peach:#ffb899;--ink:#281526;--r:22px;--line:#ffffff19;
+}
+html[data-look="2"]{
+ --bg:#f4eee1;--panel:#fffaf0;--panel2:#eae0cb;--tint:#ffdfca;--text:#30201a;--muted:#755f53;--accent:#be361e;--peach:#ab321a;--ink:#fff8ee;--r:12px;--line:#44291636;
+}
+html[data-look="3"]{
+ --bg:#090c14;--panel:#151b27;--panel2:#212b3b;--tint:#283725;--text:#f6fafc;--muted:#a6b0c1;--accent:#d2fc60;--peach:#bcd8ff;--ink:#10170b;--r:14px;--line:#46546a77;
+}
+#home{max-width:510px;padding:calc(18px + env(safe-area-inset-top)) 18px 22px;display:flex;flex-direction:column;gap:16px;min-height:0}
+#home>*{flex:none}
+header,.brand,.look,.nav button,.tabs,.join,.titleRow,.entry{display:flex;align-items:center}
+header,.titleRow{justify-content:space-between}
+.brand{gap:9px}
+.brand svg{height:32px;width:32px;color:var(--accent)}
+#home h1{font-size:24px;letter-spacing:-1px}
+.look{position:relative;gap:7px;border-radius:22px;padding:0 12px;height:44px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:700}
+.look:before{content:'';border-radius:50%;background:var(--accent);height:10px;width:10px}
+.look select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.look:focus-within{outline:2px solid var(--accent)}
+#homeBtn{position:relative;isolation:isolate;width:100%;height:auto;aspect-ratio:1.55;border-radius:26px;overflow:hidden;box-shadow:none;background:#221933;color:white;text-align:left;justify-content:space-between;align-items:flex-end;padding:20px;gap:8px}
+.art{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:-1}
+[data-look="1"] .sun,[data-look="2"] .pop,[data-look="3"] .orbit{display:block}
+.entry{display:flex;align-items:flex-start;flex-direction:column;gap:3px}
+.entry b{font-size:clamp(23px,6.6vw,32px);letter-spacing:-1px;line-height:1.15}
+.entry small{font-size:13px;font-weight:500;opacity:.87}
+.entry em{font-size:11px;letter-spacing:1.7px;font-style:normal;text-transform:uppercase;display:none}
+.go{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--ink)}
+.go svg{height:26px;width:26px}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nav button{height:106px;flex-direction:column;align-items:flex-start;justify-content:space-between;position:relative;background:var(--panel);color:var(--text);border-radius:var(--r);border:1px solid var(--line);font-size:15px;text-align:left;padding:15px;letter-spacing:-.3px}
+.nav button:first-child{background:linear-gradient(115deg,#383049,#282337)}
+.nav button:last-child{background:linear-gradient(115deg,#412933,#2d202b)}
+.nav button:after{content:'↗';position:absolute;right:15px;top:14px;font-weight:500;color:var(--muted)}
+.nav .i{color:var(--accent);stroke-width:1.7;width:24px;height:24px}
+.nav button:first-child .i{color:#c3abff}
+#home h2{margin:8px 0 0;font-size:20px;letter-spacing:-.7px}
+.tabs{gap:5px;padding:4px;background:var(--panel);border-radius:18px;margin:12px 0}
+.tabs button{background:none;color:var(--muted);height:44px;font-size:14px;padding:0;flex:1;border-radius:15px}
+.tabs button[aria-pressed=true]{color:var(--text);background:var(--panel2)}
+.form{display:grid;gap:10px}
+.form input{border:1px solid var(--line)}
+.form>*{border-radius:16px}
+#joinBtn{width:100%}
+.hint{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0 0;text-align:center}
+#err:empty{display:none}
+#left{border-radius:var(--r);box-shadow:none}
+#player:has(.ph:only-child){background:var(--panel)}
+#player .ph:only-child{color:var(--text);opacity:1;padding:20px 46px}
+#fsBtn,#fsCtl button,#tap,#float p,#count,.ph.note{color:white}
+body.fs.chat #side{background:var(--bg)}
+#tPlay{height:60px;width:60px;box-shadow:none}
+#tport{height:64px;gap:22px;margin-top:8px}
+#tport .rc{width:46px;height:46px;background:var(--panel)}
+#tl{margin-top:0;order:-1}
+#tlTimes{font-size:12px}
+#tlThumb{background:var(--accent)}
+#tiles{gap:6px;margin-top:10px}
+.tile{border-radius:calc(var(--r)*.7);height:54px;font-size:11px;gap:3px}
+.tile .i{width:20px;height:20px;stroke-width:1.8}
+#chat{border-radius:var(--r);min-height:96px;font-size:14px}
+#chat:empty:after{content:"Обсудите фильм в чате";color:var(--muted);display:block;text-align:center;margin:20px 0}
+#react{justify-content:space-between;gap:1px}
+#react button{background:none;width:41px}
+#sendBtn,#msg{height:48px}
+#sendBtn{width:48px}
+#wlPending[aria-pressed=true]{background:var(--accent)}
+.panel{padding-inline:max(16px,calc((100% - 560px)/2))}
+.panel-head{letter-spacing:-.65px}
+input,button:not(.ib){font-weight:600}
+input{font-weight:500}
+[data-look="2"] :is(h1,h2,.entry b,.panel-head b,.wt){font-family:Georgia,'Times New Roman',serif;font-weight:700}
+[data-look="2"] #home h1{font-size:31px}
+[data-look="2"] #homeBtn{aspect-ratio:1.7;background:#ffcd71;color:#392318;border:1px solid #42241e;border-radius:14px;box-shadow:0 4px #392318;flex-direction:column;align-items:flex-start;justify-content:center;gap:16px;padding:18px}
+[data-look="2"] .entry b{font-size:clamp(25px,7vw,34px);max-width:5em;line-height:.98}
+[data-look="2"] .entry em{display:block;margin-bottom:8px;font-size:10px}
+[data-look="2"] .entry small{display:none}
+[data-look="2"] .go,[data-look="3"] .go{height:44px;width:auto;padding:0 17px 0 12px;gap:6px;display:flex;font-size:14px}
+[data-look="2"] .go:after,[data-look="3"] .go:after{content:"Войти"}
+[data-look="2"] .go svg,[data-look="3"] .go svg{width:18px}
+[data-look="2"] .nav{display:flex;flex-direction:column;gap:0;order:3;border-block:1px solid var(--line)}
+[data-look="2"] .nav button{background:none;flex-direction:row;align-items:center;justify-content:start;gap:12px;padding:0 4px;border:none;height:58px}
+[data-look="2"] .nav button+button{border-top:1px dashed var(--line);border-radius:0}
+[data-look="2"] .nav button:after{top:auto}
+[data-look="2"] .nav .i{color:var(--accent)}
+[data-look="2"] #home h2{font-size:26px}
+[data-look="2"] .tabs{padding:0;background:none;margin-top:6px;border-radius:0;border-bottom:1px solid var(--line)}
+[data-look="2"] .tabs button{border-radius:0;background:none}
+[data-look="2"] .tabs button[aria-pressed=true]{border-bottom:3px solid var(--accent);color:var(--accent)}
+[data-look="2"] .form>*{border-radius:10px}
+[data-look="2"] #chat{border:1px dashed var(--line)}
+[data-look="2"] #react button.off{background:var(--tint)}
+[data-look="2"] #tl{order:0}
+[data-look="2"] #tiles{border-block:1px dashed var(--line);padding-block:7px}
+[data-look="2"] .tile{height:46px}
+[data-look="2"] #wlPick{background:var(--panel)}
+[data-look="3"] #home h1{text-transform:uppercase;font-size:21px;font-weight:900;letter-spacing:.3px}
+[data-look="3"] #homeBtn{border-radius:16px;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:18px;aspect-ratio:1.68}
+[data-look="3"] .entry b{font-size:clamp(26px,8vw,40px);max-width:5em;line-height:1}
+[data-look="3"] .entry small{display:none}
+[data-look="3"] .entry em{display:block;font:11px monospace;letter-spacing:1px;color:var(--accent);margin-bottom:8px}
+[data-look="3"] .nav{order:-1;gap:8px}
+[data-look="3"] header{order:-2}
+[data-look="3"] .nav button{height:50px;padding:0 10px;justify-content:center;align-items:center;gap:8px;font-size:13px;flex-direction:row;background:var(--panel)}
+[data-look="3"] .nav button:after{display:none}
+[data-look="3"] .nav button .i{width:19px;color:var(--accent)}
+[data-look="3"] .go,[data-look="3"] .form>*,[data-look="3"] .tabs,[data-look="3"] .tabs button{border-radius:10px}
+[data-look="3"] #home h2{font-size:14px;letter-spacing:1.5px;text-transform:uppercase}
+[data-look="3"] .tabs button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+[data-look="3"] #tPlay{border-radius:16px;width:82px}
+[data-look="3"] #tiles{grid-template-columns:repeat(6,1fr);margin-inline:8px;gap:2px}
+[data-look="3"] .tile{background:none;font-size:10px;min-width:0}
+[data-look="3"] #readyTxt{font-size:0}
+[data-look="3"] #readyTxt:after{content:'Готов';font-size:10px}
+[data-look="3"] #ready.on{background:var(--tint)}
+[data-look="3"] #chat{background:none;border-block:1px solid var(--line);border-radius:0;padding-inline:4px}
+@media(max-width:355px),(orientation:landscape) and (max-height:540px){
+ #home{padding-inline:12px;gap:12px}
+ #homeBtn{padding:14px}
+ .entry small{font-size:11px}
+ [data-look="3"] #tiles{grid-template-columns:repeat(3,1fr)}
+ [data-look="3"] .tile{background:var(--panel)}
+ [data-look="3"] .nav button{font-size:12px;gap:4px}
+ #react button{width:38px}
+}
+#home{margin-inline:auto;width:100%;overflow:auto}
+#homeBtn{display:flex}
+#home h1{margin:0;line-height:1.15}
+.nav button:after{content:'';height:11px;width:11px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 100%,85% 100%,85% 26%,10% 100%,0 90%,74% 15%,0 15%)}
+#homeBtn .go{font-weight:750}
+[data-look="1"] #homeBtn:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 46%,#120c21cc);z-index:-1}
+#homeBtn .entry small{color:white}
+[data-look="2"] .nav button:first-child .i{color:var(--accent)}
+[data-look="2"] .go{border-radius:24px}
+#side #react button{flex-shrink:0}
+[data-look="3"] #readyTxt{font-size:10px;white-space:normal}
+#homeBtn .entry b{font-weight:800}
+
+[data-look="3"] #readyTxt{font-size:10px;line-height:11px}
+[data-look="3"] #readyTxt:after{display:none}
+[data-look="2"] .entry b,[data-look="3"] .entry b{max-width:4.7em}
+[data-look="2"] .entry b{font-size:clamp(26px,8vw,36px)}
+[data-look="2"] .art{transform:translateX(6px)}
+#player:has(.ph:only-child){isolation:isolate;position:relative}
+#player:has(.ph:only-child) .ph{font-size:14px;font-weight:600;opacity:1;color:var(--text);background:var(--panel)}
+#player:has(.ph:only-child) .ph:before{content:''}
+#sources {display:flex;gap:4px;margin:12px 0}
+#sources button {flex:1;background:var(--panel);color:var(--text);padding:0 4px;font-size:13px;height:44px}
+#sources button[aria-pressed=true]{background:var(--accent);color:var(--ink)}
+#searchPanel a {display:block;padding:13px 0;color:var(--accent);font-size:14px}
+#searchPanel h3{margin:18px 0 6px;font-size:17px}
+#searchPanel p{line-height:1.45}
+#searchPanel .src{color:var(--accent)}
+.sitem{overflow-wrap:anywhere;gap:9px}
+.sitem .meta{line-height:1.35}
+#seasonList.versions{display:block}
+#seasonList.versions .ib{min-width:44px;padding:0;height:44px}
+#seasonTitle{font-size:19px;color:var(--text)}
+#searchResults section>button{margin-top:8px}
 </style>
 </head>
 <body>
 
 <!-- ===== Главный экран ===== -->
 <div id="home">
-  <h1>Кинозал</h1>
-  <p class="subtitle">Смотрите вместе в реальном времени</p>
-  <div class="hero">
-    <div class="hero-bar">
-      <div class="hero-t"><b>Наш кинозал</b><span>Общая комната, всегда открыта</span></div>
-      <button id="homeBtn" aria-label="Войти в Наш кинозал"><svg class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+  <header>
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="currentColor"/><path fill="var(--ink)" d="M12 8L24 16L12 24Z"/></svg><h1>Кинозал</h1></div>
+    <label class="look"><span id="lookName"></span><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 1L6 6L11 1" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+    <select id="theme" aria-label="Оформление"><option value="1">Закат</option><option value="2">Премьер</option><option value="3">Орбита</option></select></label>
+  </header>
+  <button id="homeBtn" aria-label="Войти в наш кинозал"><svg class="art sun" aria-hidden="true" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><linearGradient id="sky" x2="0" y2="1"><stop offset="0.00" stop-color="#443989"/><stop offset="0.33" stop-color="#ab699d"/><stop offset="0.67" stop-color="#ff9578"/><stop offset="1.00" stop-color="#ffd18e"/></linearGradient><linearGradient id="lake" x2="0" y2="1"><stop offset="0.00" stop-color="#ff997b"/><stop offset="0.33" stop-color="#904876"/><stop offset="0.67" stop-color="#241a3f"/><stop offset="1.00" stop-color="#100e23"/></linearGradient><path fill="url(#sky)" d="M0 0H400V132H0Z"/><circle cx="95.2" cy="114.3" r="0.6" opacity="0.70" fill="white"/><circle cx="250.3" cy="13.8" r="0.3" opacity="0.88" fill="white"/><circle cx="103.7" cy="49.2" r="1.1" opacity="0.60" fill="white"/><circle cx="334.6" cy="100.0" r="0.8" opacity="0.36" fill="white"/><circle cx="253.9" cy="182.3" r="0.7" opacity="0.81" fill="white"/><circle cx="268.6" cy="13.4" r="0.9" opacity="0.69" fill="white"/><circle cx="120.5" cy="6.5" r="1.0" opacity="0.60" fill="white"/><circle cx="287.5" cy="184.6" r="0.9" opacity="0.94" fill="white"/><circle cx="158.0" cy="168.2" r="0.6" opacity="0.95" fill="white"/><circle cx="351.5" cy="20.5" r="0.4" opacity="0.41" fill="white"/><circle cx="386.2" cy="91.6" r="0.8" opacity="0.48" fill="white"/><circle cx="202.9" cy="81.0" r="0.5" opacity="0.69" fill="white"/><circle cx="233.7" cy="189.9" r="0.8" opacity="0.95" fill="white"/><circle cx="342.6" cy="208.1" r="0.8" opacity="0.37" fill="white"/><circle cx="344.3" cy="202.6" r="1.0" opacity="0.68" fill="white"/><circle cx="285.5" cy="44.3" r="1.0" opacity="0.68" fill="white"/><circle cx="114.0" cy="13.3" r="1.0" opacity="0.99" fill="white"/><circle cx="35.4" cy="168.1" r="0.6" opacity="0.36" fill="white"/><circle cx="117.6" cy="161.4" r="1.0" opacity="0.28" fill="white"/><circle cx="245.8" cy="9.4" r="0.9" opacity="0.50" fill="white"/><circle cx="352.4" cy="205.9" r="0.7" opacity="1.00" fill="white"/><circle cx="123.9" cy="16.2" r="0.8" opacity="0.27" fill="white"/><circle cx="79.0" cy="85.7" r="0.8" opacity="0.37" fill="white"/><circle cx="17.0" cy="182.2" r="0.5" opacity="0.97" fill="white"/><circle cx="358.7" cy="79.3" r="0.6" opacity="0.64" fill="white"/><circle cx="257.6" cy="125.1" r="0.7" opacity="0.72" fill="white"/><circle cx="376.2" cy="106.5" r="0.6" opacity="0.79" fill="white"/><circle cx="95.1" cy="63.2" r="1.1" opacity="0.64" fill="white"/><circle cx="219.4" cy="2.4" r="0.6" opacity="0.68" fill="white"/><circle cx="8.0" cy="129.3" r="0.8" opacity="0.30" fill="white"/><circle cx="250.9" cy="97.9" r="0.8" opacity="0.51" fill="white"/><circle cx="282.8" cy="155.0" r="0.3" opacity="0.30" fill="white"/><circle cx="270.4" cy="202.3" r="0.5" opacity="0.59" fill="white"/><circle cx="237.1" cy="67.2" r="0.6" opacity="0.48" fill="white"/><circle cx="147.7" cy="125.1" r="0.5" opacity="0.53" fill="white"/><circle cx="308.9" cy="5.7" r="0.7" opacity="0.80" fill="white"/><circle cx="124.0" cy="46.7" r="0.9" opacity="0.43" fill="white"/><circle cx="75.0" cy="91.4" r="0.8" opacity="0.33" fill="white"/><circle cx="128.8" cy="70.1" r="1.0" opacity="0.58" fill="white"/><circle cx="342.2" cy="35.5" r="0.5" opacity="0.74" fill="white"/><circle cx="354.0" cy="94.7" r="0.4" opacity="0.34" fill="white"/><circle cx="211.9" cy="40.1" r="0.9" opacity="0.88" fill="white"/><circle cx="73.4" cy="58.5" r="0.9" opacity="0.73" fill="white"/><circle cx="322.5" cy="72.5" r="0.4" opacity="0.47" fill="white"/><circle cx="317.5" cy="56.9" r="0.5" opacity="0.56" fill="white"/><circle cx="167.9" cy="86.0" r="1.0" opacity="0.37" fill="white"/><circle cx="1.9" cy="198.1" r="1.0" opacity="0.99" fill="white"/><circle cx="173.7" cy="199.5" r="1.0" opacity="0.42" fill="white"/><circle cx="298.2" cy="175.7" r="0.8" opacity="0.64" fill="white"/><circle cx="115.6" cy="71.6" r="0.4" opacity="0.30" fill="white"/><circle cx="235.5" cy="60.3" r="0.9" opacity="0.28" fill="white"/><circle cx="361.4" cy="145.7" r="1.0" opacity="0.92" fill="white"/><circle cx="359.9" cy="121.2" r="0.3" opacity="0.81" fill="white"/><circle cx="68.7" cy="63.0" r="0.8" opacity="0.64" fill="white"/><circle cx="165.5" cy="197.2" r="0.8" opacity="0.51" fill="white"/><circle cx="248" cy="93" r="37" fill="#ffe5ae"/><path fill="url(#lake)" d="M0 132H400V240H0Z"/><path stroke="#ffdfa1" opacity=".55" d="M266.9 150.2h13.9"/><path stroke="#ffdfa1" opacity=".55" d="M240.9 186.2h6.3"/><path stroke="#ffdfa1" opacity=".55" d="M264.7 169.4h5.6"/><path stroke="#ffdfa1" opacity=".55" d="M270.0 186.8h22.8"/><path stroke="#ffdfa1" opacity=".55" d="M223.4 189.0h18.0"/><path stroke="#ffdfa1" opacity=".55" d="M225.5 191.7h8.3"/><path stroke="#ffdfa1" opacity=".55" d="M249.9 151.3h12.4"/><path stroke="#ffdfa1" opacity=".55" d="M262.6 165.2h1.0"/><path stroke="#ffdfa1" opacity=".55" d="M229.5 136.7h4.4"/><path stroke="#ffdfa1" opacity=".55" d="M272.7 137.7h24.1"/><path stroke="#ffdfa1" opacity=".55" d="M248.6 138.9h9.5"/><path stroke="#ffdfa1" opacity=".55" d="M240.9 154.4h18.5"/><path stroke="#ffdfa1" opacity=".55" d="M241.4 172.9h6.2"/><path stroke="#ffdfa1" opacity=".55" d="M229.3 155.4h16.0"/><path stroke="#ffdfa1" opacity=".55" d="M242.4 181.7h3.2"/><path stroke="#ffdfa1" opacity=".55" d="M242.0 145.1h17.3"/><path stroke="#ffdfa1" opacity=".55" d="M242.4 186.2h22.6"/><path stroke="#ffdfa1" opacity=".55" d="M245.0 175.4h11.1"/><path stroke="#ffdfa1" opacity=".55" d="M258.8 166.7h12.4"/><path stroke="#ffdfa1" opacity=".55" d="M246.5 180.2h7.6"/><path stroke="#ffdfa1" opacity=".55" d="M258.5 169.4h2.9"/><path stroke="#ffdfa1" opacity=".55" d="M244.7 161.9h24.8"/><path stroke="#ffdfa1" opacity=".55" d="M242.1 196.7h25.2"/><path stroke="#ffdfa1" opacity=".55" d="M236.4 186.8h13.5"/><path stroke="#ffdfa1" opacity=".55" d="M264.5 141.4h18.9"/><path stroke="#ffdfa1" opacity=".55" d="M263.4 193.3h19.0"/><path stroke="#ffdfa1" opacity=".55" d="M251.8 182.9h3.8"/><path stroke="#ffdfa1" opacity=".55" d="M223.2 173.0h4.9"/><path stroke="#ffdfa1" opacity=".55" d="M225.3 185.7h3.5"/><path stroke="#ffdfa1" opacity=".55" d="M267.9 139.8h5.8"/><path stroke="#ffdfa1" opacity=".55" d="M265.9 134.6h4.3"/><path stroke="#ffdfa1" opacity=".55" d="M257.4 190.4h23.6"/><path stroke="#ffdfa1" opacity=".55" d="M252.5 197.8h22.6"/><path stroke="#ffdfa1" opacity=".55" d="M262.1 135.5h14.8"/><path stroke="#ffdfa1" opacity=".55" d="M228.4 181.6h21.2"/><path stroke="#ffdfa1" opacity=".55" d="M226.1 196.6h9.8"/><path stroke="#ffdfa1" opacity=".55" d="M265.2 171.4h7.5"/><path stroke="#ffdfa1" opacity=".55" d="M235.7 145.2h17.6"/><path stroke="#ffdfa1" opacity=".55" d="M243.1 184.2h10.9"/><path stroke="#ffdfa1" opacity=".55" d="M240.9 160.0h12.3"/><path stroke="#ffdfa1" opacity=".55" d="M248.5 138.7h27.3"/><path stroke="#ffdfa1" opacity=".55" d="M261.1 161.1h5.3"/><path stroke="#ffdfa1" opacity=".55" d="M261.6 180.0h19.2"/><path stroke="#ffdfa1" opacity=".55" d="M247.7 168.2h18.4"/><path stroke="#ffdfa1" opacity=".55" d="M230.6 194.0h3.6"/><path stroke="#ffdfa1" opacity=".55" d="M269.7 183.9h15.0"/><path stroke="#ffdfa1" opacity=".55" d="M259.7 163.1h6.0"/><path stroke="#ffdfa1" opacity=".55" d="M233.2 151.2h16.8"/><path stroke="#ffdfa1" opacity=".55" d="M234.8 154.4h19.7"/><path stroke="#ffdfa1" opacity=".55" d="M238.1 197.8h20.0"/><path stroke="#ffdfa1" opacity=".55" d="M266.5 161.1h16.8"/><path stroke="#ffdfa1" opacity=".55" d="M234.1 151.2h1.6"/><path stroke="#ffdfa1" opacity=".55" d="M242.5 165.6h5.7"/><path stroke="#ffdfa1" opacity=".55" d="M239.4 157.5h21.9"/><path stroke="#ffdfa1" opacity=".55" d="M273.6 142.8h13.9"/><path stroke="#ffdfa1" opacity=".55" d="M246.9 173.7h23.5"/><path stroke="#ffdfa1" opacity=".55" d="M251.4 188.9h14.0"/><path stroke="#ffdfa1" opacity=".55" d="M266.7 182.0h11.8"/><path stroke="#ffdfa1" opacity=".55" d="M272.0 182.9h13.6"/><path stroke="#ffdfa1" opacity=".55" d="M235.0 148.6h20.4"/><path stroke="#ffdfa1" opacity=".55" d="M271.9 178.9h24.1"/><path stroke="#ffdfa1" opacity=".55" d="M232.7 149.5h8.0"/><path stroke="#ffdfa1" opacity=".55" d="M258.9 145.7h24.2"/><path stroke="#ffdfa1" opacity=".55" d="M236.0 194.2h24.4"/><path stroke="#ffdfa1" opacity=".55" d="M244.6 154.3h20.7"/><path stroke="#ffdfa1" opacity=".55" d="M227.7 138.8h23.5"/><path stroke="#ffdfa1" opacity=".55" d="M241.2 152.8h16.7"/><path stroke="#ffdfa1" opacity=".55" d="M223.4 178.9h10.0"/><path stroke="#ffdfa1" opacity=".55" d="M247.8 162.7h6.7"/><path stroke="#ffdfa1" opacity=".55" d="M271.7 172.8h11.6"/><path stroke="#ffdfa1" opacity=".55" d="M229.1 170.0h8.4"/><path stroke="#ffdfa1" opacity=".55" d="M228.7 178.2h25.0"/><path stroke="#ffdfa1" opacity=".55" d="M227.9 194.8h26.4"/><path stroke="#ffdfa1" opacity=".55" d="M262.4 158.4h21.4"/><path stroke="#ffdfa1" opacity=".55" d="M257.5 153.1h18.7"/><path stroke="#ffdfa1" opacity=".55" d="M236.5 187.8h21.4"/><path stroke="#ffdfa1" opacity=".55" d="M257.3 198.4h15.5"/><path stroke="#ffdfa1" opacity=".55" d="M248.2 140.7h10.5"/><path stroke="#ffdfa1" opacity=".55" d="M257.6 181.8h16.3"/><path stroke="#ffdfa1" opacity=".55" d="M255.9 145.4h18.0"/><path stroke="#ffdfa1" opacity=".55" d="M268.4 145.2h18.7"/><path stroke="#ffdfa1" opacity=".55" d="M270.5 141.4h4.8"/><path stroke="#ffdfa1" opacity=".55" d="M259.7 155.5h17.1"/><path stroke="#ffdfa1" opacity=".55" d="M256.0 170.7h13.4"/><path stroke="#ffdfa1" opacity=".55" d="M232.0 154.2h2.9"/><path stroke="#ffdfa1" opacity=".55" d="M261.5 181.7h15.7"/><path stroke="#ffdfa1" opacity=".55" d="M241.3 183.3h8.2"/><path stroke="#ffdfa1" opacity=".55" d="M267.5 159.1h2.1"/><path stroke="#ffdfa1" opacity=".55" d="M235.6 167.3h21.8"/><path stroke="#ffdfa1" opacity=".55" d="M240.0 157.1h11.9"/><path fill="#ac5977" d="M0 97L70 78 90 90 121 77 176 111 195 104 232 124 257 118 282 102 303 104 361 68 400 80V132H0Z"/><path fill="#733c70" d="M0 72L50 90 93 115 131 103 199 130 224 134H0ZM400 82L350 104 328 99 297 122 252 132H400Z"/><path fill="#422953" d="M0 96L78 129 162 140H0ZM400 90L350 119 287 137H400Z"/><path d="M114 51q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><path d="M130 62q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><path d="M146 43q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><path d="M162 54q5 0 7 4q2-4 7-5" fill="none" stroke="#382441" stroke-width="1.5"/><g transform="translate(0 0) scale(1 1)" fill="#211935"><path d="M0 110L120 155L209 168L257 240H0Z"/><path transform="translate(78.5 146.6) scale(0.44)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(51.2 138.4) scale(0.63)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(16.3 127.9) scale(0.36)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(14.4 127.3) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.0 156.9) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(26.8 131.0) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(60.4 141.1) scale(0.52)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(118.3 158.5) scale(0.22)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(85.8 148.7) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(57.8 140.3) scale(0.21)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(76.5 146.0) scale(0.35)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(29.3 131.8) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.3 157.0) scale(0.05)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(116.5 157.9) scale(0.26)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(137.7 164.3) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(80.1 147.0) scale(0.34)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(91.9 150.6) scale(0.45)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(99.6 152.9) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(124.7 160.4) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(87.2 149.2) scale(0.37)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(0.3 123.1) scale(0.86)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(96.0 151.8) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(75.9 145.8) scale(0.30)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(28.0 131.4) scale(0.53)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(5.4 124.6) scale(0.59)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(93.7 151.1) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(82.1 147.6) scale(0.50)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(129.3 161.8) scale(0.05)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(114.9 157.5) scale(0.20)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(7.3 125.2) scale(0.46)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(33.8 133.2) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(78.1 146.4) scale(0.51)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(46.9 137.1) scale(0.67)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(100.7 153.2) scale(0.10)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(124.5 160.3) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(134.4 163.3) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(107.3 155.2) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(117.0 158.1) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(124.9 160.5) scale(0.12)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(109.7 155.9) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(15.8 127.7) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(11.3 126.4) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(23.3 130.0) scale(0.52)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(101.4 153.4) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(61.2 141.4) scale(0.46)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(44.2 136.3) scale(0.42)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(109.8 155.9) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(26.2 130.9) scale(0.82)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(104.4 154.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(53.8 139.1) scale(0.42)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(86.5 148.9) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(0.4 123.1) scale(0.34)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.6 157.1) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(66.7 143.0) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(30.3 132.1) scale(0.25)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(58.5 140.6) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(4.0 124.2) scale(0.25)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(24.4 130.3) scale(0.51)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(8.7 125.6) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(65.0 142.5) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(102.0 153.6) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(58.5 140.5) scale(0.33)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(3.9 124.2) scale(1.01)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.7 132.5) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(68.8 143.6) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(90.3 150.1) scale(0.20)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(18.0 128.4) scale(0.18)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(105.5 154.7) scale(0.14)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(114.2 157.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(135.3 163.6) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/></g><g transform="translate(400 0) scale(-1 1)" fill="#211935"><path d="M0 110L120 155L209 168L257 240H0Z"/><path transform="translate(36.2 133.9) scale(0.31)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(118.1 158.4) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(50.0 138.0) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(98.9 152.7) scale(0.40)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(85.9 148.8) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(4.4 124.3) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(24.7 130.4) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(7.8 125.3) scale(0.72)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(130.5 162.2) scale(0.06)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(141.2 165.4) scale(0.07)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(116.5 158.0) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(136.3 163.9) scale(0.03)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(44.2 136.3) scale(0.51)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(137.2 164.2) scale(0.03)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(42.5 135.8) scale(0.68)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(16.6 128.0) scale(0.46)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(48.5 137.5) scale(0.54)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(134.6 163.4) scale(0.05)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(107.3 155.2) scale(0.27)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(121.2 159.4) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(133.9 163.2) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(60.1 141.0) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(113.0 156.9) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(39.1 134.7) scale(0.23)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(104.5 154.3) scale(0.25)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(103.0 153.9) scale(0.18)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(70.6 144.2) scale(0.16)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(103.1 153.9) scale(0.06)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(67.7 143.3) scale(0.49)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(98.2 152.5) scale(0.09)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(34.4 133.3) scale(0.73)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(93.1 150.9) scale(0.40)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(126.5 160.9) scale(0.12)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(130.0 162.0) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(48.4 137.5) scale(0.34)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(10.4 126.1) scale(0.48)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(138.6 164.6) scale(0.03)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(82.5 147.7) scale(0.12)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(11.7 126.5) scale(0.69)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(34.9 133.5) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(22.1 129.6) scale(0.64)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(84.9 148.5) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(33.3 133.0) scale(0.82)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.9 132.6) scale(0.53)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(60.8 141.3) scale(0.54)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(87.6 149.3) scale(0.40)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(77.6 146.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(25.8 130.7) scale(0.19)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(119.7 158.9) scale(0.06)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(3.5 124.0) scale(1.02)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(28.9 131.7) scale(0.80)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(12.4 126.7) scale(0.53)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(32.3 132.7) scale(0.73)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(89.2 149.8) scale(0.33)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(110.4 156.1) scale(0.30)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(50.2 138.1) scale(0.48)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(64.6 142.4) scale(0.15)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(121.1 159.3) scale(0.17)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(118.1 158.4) scale(0.09)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(78.2 146.5) scale(0.30)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(105.6 154.7) scale(0.08)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(50.2 138.1) scale(0.41)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(10.4 126.1) scale(0.62)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(106.6 155.0) scale(0.18)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(94.0 151.2) scale(0.29)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.1 132.3) scale(0.38)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(144.4 166.3) scale(0.04)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(62.5 141.7) scale(0.14)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(31.6 132.5) scale(0.24)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/><path transform="translate(135.0 163.5) scale(0.13)" d="M0-100L-10-60H-5L-17-32H-9L-23 0H23L9-32H17L5-60H10Z"/></g><path d="M0 185Q180 140 400 181V240H0Z" fill="#161126"/></svg><svg class="art pop" aria-hidden="true" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><g transform="translate(294 123) rotate(12)" stroke="#42241e" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="9" cy="82" rx="59" ry="7" fill="#492324" stroke="none"/><g transform="translate(-48 -25.5) rotate(43.8)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-24 -28.7) rotate(38.8)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(0 -29.6) rotate(-7.3)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(24 -24.6) rotate(36.3)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(48 -24.6) rotate(-1.4)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-36 -47.7) rotate(-8.4)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-12 -45.0) rotate(37.8)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(12 -53.5) rotate(39.1)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(36 -54.8) rotate(-36.4)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(-24 -69.3) rotate(-18.5)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(0 -71.8) rotate(12.5)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><g transform="translate(24 -77.5) rotate(22.1)"><path fill="#fff5da" d="M-11 7C-24 0-17-13-8-12C-6-25 12-21 12-9C26-5 18 12 7 10Q-3 19-11 7Z"/><path d="M-7 1Q-6-7 3-4L6 2" fill="#ffb331" stroke-width="1.5"/></g><path fill="#fff3d4" d="M-62-29H62L43 78H-43Z"/><path fill="#e5482d" stroke="none" d="M-59-27H-42L-31 76H-42ZM-26-27H-9L-7 76H-18ZM9-27H26L18 76H7ZM42-27H59L42 76H31Z"/><path fill="#fff3d4" d="M-65-34H65V-23H-65Z"/><circle cy="22" r="26" fill="#ffcc5e"/><path fill="#42241e" d="M-6 10L11 22L-6 33Z"/></g><path fill="#3c271c" transform="translate(215 52) scale(0.8)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(378 98) scale(0.68)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(214 157) scale(0.54)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(354 36) scale(0.69)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/><path fill="#3c271c" transform="translate(365 190) scale(1)" d="M0-17Q1-2 12 0Q1 2 0 17Q-1 2-12 0Q-1-2 0-17"/></svg><svg class="art orbit" aria-hidden="true" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><linearGradient id="space" x2="0" y2="1"><stop offset="0.00" stop-color="#2435a7"/><stop offset="0.50" stop-color="#0e1456"/><stop offset="1.00" stop-color="#090c22"/></linearGradient><radialGradient id="orb" cx="30%" cy="20%" r="80%"><stop offset="0.00" stop-color="#c2ffdb"/><stop offset="0.25" stop-color="#4a9cff"/><stop offset="0.50" stop-color="#2535fc"/><stop offset="0.75" stop-color="#100c50"/><stop offset="1.00" stop-color="#080b25"/></radialGradient><path fill="url(#space)" d="M0 0H400V240H0Z"/><circle cx="110.4" cy="90.8" r="0.5" opacity="0.81" fill="white"/><circle cx="298.7" cy="60.3" r="0.3" opacity="0.47" fill="white"/><circle cx="164.4" cy="16.3" r="0.4" opacity="0.82" fill="white"/><circle cx="280.2" cy="205.0" r="1.1" opacity="0.91" fill="white"/><circle cx="149.0" cy="33.9" r="0.5" opacity="0.60" fill="white"/><circle cx="210.4" cy="113.8" r="0.6" opacity="0.89" fill="white"/><circle cx="114.1" cy="97.3" r="1.0" opacity="0.86" fill="white"/><circle cx="119.0" cy="50.9" r="0.9" opacity="0.26" fill="white"/><circle cx="52.6" cy="111.5" r="0.7" opacity="0.37" fill="white"/><circle cx="20.1" cy="42.8" r="0.9" opacity="0.60" fill="white"/><circle cx="391.7" cy="165.0" r="1.1" opacity="0.28" fill="white"/><circle cx="74.0" cy="2.8" r="0.6" opacity="0.50" fill="white"/><circle cx="20.5" cy="114.7" r="0.3" opacity="0.48" fill="white"/><circle cx="98.9" cy="168.4" r="0.6" opacity="0.45" fill="white"/><circle cx="17.6" cy="90.2" r="0.8" opacity="0.76" fill="white"/><circle cx="365.0" cy="169.8" r="0.5" opacity="0.35" fill="white"/><circle cx="303.3" cy="165.8" r="0.7" opacity="0.87" fill="white"/><circle cx="220.7" cy="58.7" r="0.4" opacity="0.26" fill="white"/><circle cx="257.2" cy="188.4" r="1.0" opacity="0.60" fill="white"/><circle cx="266.2" cy="195.0" r="0.9" opacity="0.70" fill="white"/><circle cx="165.8" cy="108.9" r="0.4" opacity="0.39" fill="white"/><circle cx="273.5" cy="208.3" r="0.7" opacity="0.56" fill="white"/><circle cx="140.8" cy="95.5" r="0.9" opacity="0.59" fill="white"/><circle cx="383.7" cy="32.6" r="0.5" opacity="0.64" fill="white"/><circle cx="164.8" cy="178.7" r="1.0" opacity="0.95" fill="white"/><circle cx="245.0" cy="6.4" r="0.7" opacity="0.66" fill="white"/><circle cx="195.0" cy="58.8" r="0.9" opacity="0.93" fill="white"/><circle cx="41.0" cy="140.4" r="0.6" opacity="0.64" fill="white"/><circle cx="358.3" cy="201.7" r="0.8" opacity="0.40" fill="white"/><circle cx="368.3" cy="38.0" r="0.6" opacity="0.87" fill="white"/><circle cx="126.5" cy="56.9" r="1.1" opacity="0.96" fill="white"/><circle cx="127.0" cy="82.4" r="0.5" opacity="0.35" fill="white"/><circle cx="100.1" cy="205.8" r="0.3" opacity="0.42" fill="white"/><circle cx="80.0" cy="16.7" r="0.7" opacity="0.81" fill="white"/><circle cx="335.3" cy="132.5" r="0.9" opacity="0.25" fill="white"/><circle cx="112.9" cy="201.8" r="0.3" opacity="0.45" fill="white"/><circle cx="193.1" cy="56.3" r="0.7" opacity="0.29" fill="white"/><circle cx="94.4" cy="201.1" r="0.4" opacity="0.93" fill="white"/><circle cx="71.2" cy="208.5" r="0.8" opacity="0.74" fill="white"/><circle cx="56.9" cy="11.5" r="0.9" opacity="0.38" fill="white"/><circle cx="75.8" cy="172.8" r="1.0" opacity="0.29" fill="white"/><circle cx="384.3" cy="112.3" r="0.6" opacity="0.33" fill="white"/><circle cx="155.9" cy="207.4" r="0.5" opacity="0.35" fill="white"/><circle cx="58.1" cy="26.7" r="0.5" opacity="0.94" fill="white"/><circle cx="30.8" cy="40.3" r="1.0" opacity="1.00" fill="white"/><circle cx="392.0" cy="51.6" r="0.6" opacity="0.96" fill="white"/><circle cx="194.0" cy="147.7" r="0.5" opacity="0.27" fill="white"/><circle cx="138.1" cy="157.1" r="0.9" opacity="0.68" fill="white"/><circle cx="185.6" cy="113.0" r="0.6" opacity="0.65" fill="white"/><circle cx="333.2" cy="42.1" r="0.8" opacity="0.95" fill="white"/><circle cx="339.3" cy="37.7" r="1.1" opacity="0.88" fill="white"/><circle cx="67.2" cy="55.8" r="0.4" opacity="0.29" fill="white"/><circle cx="391.3" cy="86.0" r="1.0" opacity="0.34" fill="white"/><circle cx="5.6" cy="182.7" r="0.9" opacity="0.99" fill="white"/><circle cx="274.2" cy="110.3" r="0.9" opacity="0.32" fill="white"/><circle cx="216.2" cy="92.7" r="0.4" opacity="0.70" fill="white"/><circle cx="129.3" cy="106.3" r="0.6" opacity="0.49" fill="white"/><circle cx="143.4" cy="126.2" r="1.1" opacity="0.95" fill="white"/><circle cx="344.9" cy="175.4" r="0.5" opacity="0.98" fill="white"/><circle cx="107.9" cy="25.9" r="0.7" opacity="0.80" fill="white"/><circle cx="136.4" cy="135.5" r="0.5" opacity="0.98" fill="white"/><circle cx="181.2" cy="100.4" r="0.7" opacity="0.91" fill="white"/><circle cx="394.6" cy="111.0" r="0.6" opacity="0.71" fill="white"/><circle cx="27.7" cy="89.4" r="1.0" opacity="0.83" fill="white"/><circle cx="23.7" cy="179.4" r="0.6" opacity="0.99" fill="white"/><circle cx="146.6" cy="45.1" r="0.7" opacity="0.91" fill="white"/><circle cx="172.4" cy="182.2" r="0.9" opacity="0.52" fill="white"/><circle cx="120.2" cy="106.1" r="0.6" opacity="0.53" fill="white"/><circle cx="260.7" cy="183.8" r="0.7" opacity="0.36" fill="white"/><circle cx="88.0" cy="77.9" r="0.8" opacity="0.35" fill="white"/><circle cx="32.6" cy="67.3" r="0.5" opacity="0.27" fill="white"/><circle cx="215.5" cy="193.5" r="0.7" opacity="0.80" fill="white"/><circle cx="331.4" cy="175.9" r="1.0" opacity="0.58" fill="white"/><circle cx="273.0" cy="25.4" r="1.0" opacity="0.53" fill="white"/><circle cx="190.1" cy="187.0" r="0.5" opacity="0.39" fill="white"/><circle cx="329.4" cy="125.8" r="0.3" opacity="0.27" fill="white"/><circle cx="140.5" cy="1.6" r="1.0" opacity="0.39" fill="white"/><circle cx="109.7" cy="81.6" r="0.7" opacity="0.57" fill="white"/><circle cx="251.5" cy="138.6" r="0.6" opacity="0.32" fill="white"/><circle cx="391.6" cy="145.2" r="0.3" opacity="0.58" fill="white"/><circle cx="301.4" cy="208.3" r="0.3" opacity="0.26" fill="white"/><circle cx="192.0" cy="88.6" r="1.0" opacity="0.87" fill="white"/><circle cx="132.6" cy="87.9" r="0.7" opacity="0.91" fill="white"/><circle cx="80.8" cy="82.3" r="0.3" opacity="0.73" fill="white"/><circle cx="10.6" cy="196.4" r="0.7" opacity="0.68" fill="white"/><circle cx="34.1" cy="48.8" r="0.6" opacity="0.89" fill="white"/><circle cx="215.6" cy="59.8" r="1.1" opacity="0.75" fill="white"/><circle cx="211.4" cy="42.5" r="0.5" opacity="0.92" fill="white"/><circle cx="53.2" cy="111.6" r="0.8" opacity="0.52" fill="white"/><circle cx="307.5" cy="191.1" r="1.0" opacity="0.80" fill="white"/><circle cx="81.4" cy="12.6" r="0.6" opacity="0.48" fill="white"/><circle cx="77.6" cy="183.0" r="0.4" opacity="0.87" fill="white"/><circle cx="375.1" cy="25.1" r="1.0" opacity="0.55" fill="white"/><circle cx="84.8" cy="39.2" r="0.3" opacity="0.62" fill="white"/><circle cx="153.7" cy="178.8" r="1.0" opacity="0.29" fill="white"/><circle cx="160.5" cy="81.7" r="0.4" opacity="0.44" fill="white"/><circle cx="105.3" cy="145.8" r="0.5" opacity="0.33" fill="white"/><circle cx="88.2" cy="92.9" r="0.7" opacity="0.43" fill="white"/><circle cx="279.8" cy="45.2" r="0.8" opacity="0.71" fill="white"/><circle cx="70.3" cy="157.7" r="0.6" opacity="0.65" fill="white"/><circle cx="239.1" cy="131.9" r="0.6" opacity="0.29" fill="white"/><circle cx="314.7" cy="180.5" r="0.7" opacity="0.68" fill="white"/><circle cx="107.4" cy="188.7" r="0.8" opacity="0.42" fill="white"/><circle cx="327.0" cy="207.1" r="0.5" opacity="1.00" fill="white"/><circle cx="193.3" cy="37.5" r="0.9" opacity="0.50" fill="white"/><g transform="translate(305 105) rotate(-30)"><ellipse rx="163" ry="25" fill="none" stroke="#e1ff65" stroke-width="4"/><circle r="82" fill="url(#orb)"/><path d="M-163 0a163 25 0 0 0 326 0" fill="none" stroke="#dfff64" stroke-width="4"/><path d="M-172 0a172 31 0 0 0 344 0" fill="none" stroke="white" opacity=".7"/></g><circle cx="196" cy="48" r="9" fill="url(#orb)"/><circle cx="372" cy="191" r="19" fill="url(#orb)"/></svg>
+    <span class="entry"><em>Общий зал</em><b>Наш кинозал</b><small>Смотрите вместе без кода</small></span>
+    <span class="go"><svg class="i f" viewBox="0 0 24 24"><path d="M6 4v16l14-8z"/></svg></span>
+  </button>
+  <nav class="nav">
+    <button id="searchOpen"><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>Поиск фильмов</button>
+    <button id="wlOpen"><svg class="i" viewBox="0 0 24 24"><path d="M5 4Q5 2 7 2H17Q19 2 19 4V22L12 17L5 22Z"/></svg>Наш список</button>
+  </nav>
+  <section><h2>Комната по коду</h2>
+    <div class="tabs">
+      <button id="tabCreate" aria-pressed="true">Создать</button>
+      <button id="tabJoin" aria-pressed="false">Присоединиться</button>
     </div>
-  </div>
-  <div class="tiles2">
-    <button id="wlOpen" class="tile2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Посмотрим вместе</span></button>
-    <button id="searchOpen" class="tile2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><span>Поиск фильмов</span></button>
-  </div>
-  <div class="lb">Новая комната: YouTube, Rutube, VK или mp4</div>
-  <div class="cd card-form"><input id="url" aria-label="Ссылка на видео" placeholder="Ссылка на видео"><button id="create">Создать комнату</button></div>
-  <div class="lb">Войти по коду</div>
-  <div class="cd card-row"><input id="code" aria-label="Код комнаты" placeholder="Код комнаты"><button id="joinBtn" class="sec">Войти</button></div>
+    <div class="form" id="createBox">
+      <input id="url" type="url" aria-label="Ссылка на видео" placeholder="Вставьте ссылку на видео">
+      <button id="create">Создать комнату</button>
+    </div>
+    <div class="form hide" id="joinBox">
+      <input id="code" autocapitalize="off" spellcheck="false" aria-label="Код комнаты" placeholder="Введите код комнаты">
+      <button id="joinBtn">Войти по коду</button>
+    </div>
+    <p class="hint" id="hint">YouTube, Rutube, VK Видео, MP4 и HLS</p>
+  </section>
   <div id="err"></div>
 </div>
 
@@ -395,9 +557,14 @@ body.fs:not(.chat) #float { display: block; }
     <input id="wlTitle" aria-label="Название" placeholder="Название (необязательно)">
     <div class="add-row"><input id="wlUrl" aria-label="Ссылка" placeholder="Ссылка на видео"><button id="wlAddBtn" aria-label="Добавить"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
   </div>
-  <div id="wlMsg"></div>
+  <div id="wlMsg" role="status"></div>
   <button id="wlRand" class="sec rand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01"/></svg>Выбрать случайный</button>
   <div id="wlPick" class="hide"></div>
+  <div class="filters">
+    <input id="wlFilter" type="search" aria-label="Поиск в списке" placeholder="Найти в списке">
+    <button class="sec" id="wlPending" aria-pressed="false">Не смотрели</button>
+  </div>
+  <div id="wlTotal" aria-live="polite"></div>
   <div id="wlList"></div>
 </div>
 
@@ -412,9 +579,11 @@ body.fs:not(.chat) #float { display: block; }
 
 <div id="searchPanel" class="panel hide">
   <div class="panel-head"><b>Поиск</b><button id="searchClose" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="searchInput" aria-label="Поиск" placeholder="Название фильма или сериала"></div>
+  <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="searchInput" aria-label="Поиск" maxlength="100" type="search" enterkeyhint="search" placeholder="Название фильма или сериала"></div>
+  <div id="sources"><button data-id="all" aria-pressed="true">Все</button><button data-id="rutube">Rutube</button><button data-id="tmdb">TMDB</button><button data-id="youtube">YouTube</button></div>
   <div id="searchResults"></div>
   <div id="seasonPanel" class="hide">
+    <button id="backResults" class="sec sm">← К результатам</button>
     <div id="seasonTitle" class="lb"></div>
     <div id="seasonList"></div>
   </div>
@@ -440,7 +609,7 @@ body.fs:not(.chat) #float { display: block; }
    ========================================================================== */
 
 /* ---------- 1. TELEGRAM ---------- */
-const tg = (window.Telegram && window.Telegram.WebApp) || {
+const tg = (window.Telegram?.WebApp?.initData && window.Telegram.WebApp) || {
   ready() {}, expand() {}, initData: '', initDataUnsafe: {},
   showAlert(msg) { alert(msg); },
   HapticFeedback: null,
@@ -450,23 +619,49 @@ const tg = (window.Telegram && window.Telegram.WebApp) || {
   requestFullscreen(){}, exitFullscreen(){}
 };
 try { tg.ready(); tg.expand(); } catch (e) {}
-try { tg.setHeaderColor('#15131c'); tg.setBackgroundColor('#15131c'); } catch (e) {} // шапка Telegram в цвет приложения
+const $ = (id) => document.getElementById(id);
+function chooseTheme(id) {
+  const selector = $('theme');
+  selector.value = ['1','2','3'].includes(id) ? id : '1';
+  document.documentElement.dataset.look = selector.value;
+  $('lookName').textContent = selector.selectedOptions[0].textContent;
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  document.querySelector('meta[name=theme-color]').content = bg;
+  try { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); } catch {}
+}
+let savedLook;
+try { savedLook = localStorage.getItem('cinemaTheme'); } catch {}
+chooseTheme(savedLook);
+$('theme').onchange = e => {
+  chooseTheme(e.target.value);
+  try { localStorage.setItem('cinemaTheme', e.target.value); } catch {}
+};
+function showJoin(join) {
+  $('tabCreate').setAttribute('aria-pressed', !join);
+  $('tabJoin').setAttribute('aria-pressed', join);
+  $('createBox').classList.toggle('hide', join);
+  $('joinBox').classList.toggle('hide', !join);
+  $('hint').textContent = join ? 'Код можно узнать у ведущего комнаты' : 'YouTube, Rutube, VK Видео, MP4 и HLS';
+  if (sock.connected) $('err').textContent = '';
+}
+$('tabCreate').onclick = () => showJoin(false);
+$('tabJoin').onclick = () => showJoin(true);
 
 /* ---------- 2. СОСТОЯНИЕ ---------- */
-const $ = (id) => document.getElementById(id);
 let cfg = { link: '' }, room = null, kind = '', curUrl = '';
 let yt = null, ytOk = false, vid = null, rt = null, rtTime = 0;
 let st = { pos: 0, at: 0, playing: false, v: 0 }, off = 0, stuck = 0, lastEvt = 0, drift = 0, adOn = false;
 let me = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || 0;
 const sNow = () => Date.now() + off;
 const expected = () => st.pos + (st.playing ? (sNow() - st.at) / 1000 : 0);
-const can = () => room && (room.host === me || room.everyone);
+const can = () => sock.connected && room && (room.host === me || room.everyone);
 
 /* ---------- 3. УТИЛИТЫ ---------- */
 function normalizeUrl(raw) {
   let u = (raw || '').trim();
   if (!u) return '';
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  if (u.length > 2000) return '';
   try { new URL(u); return u; } catch (e) { return ''; }
 }
 
@@ -514,7 +709,8 @@ setInterval(() => room && sock.connected && syncClock().catch(() => {}), 60000);
 
 let ping = 0;
 function setNet(state) {
-  $('netDot').style.background = state === 'ok' ? (ping < 150 ? '#b8a8ff' : ping < 400 ? '#ffd28a' : '#ffb59a') : state === 'wait' ? '#ffd28a' : '#ff8a8a';
+  $('net').title = state === 'ok' ? ping + ' мс' : 'Нет связи';
+  $('netDot').style.background = state === 'ok' ? (ping < 150 ? '#41b988' : ping < 400 ? '#ffd28a' : '#ffb59a') : state === 'wait' ? '#ffd28a' : '#ff8a8a';
   $('netTxt').textContent = state === 'ok' ? (ping ? ping + ' мс' : 'онлайн') : state === 'wait' ? 'связь…' : 'нет связи';
   $('offline').classList.toggle('hide', state === 'ok');
 }
@@ -559,6 +755,7 @@ const loadYT = () => ytLoading || (ytLoading = new Promise((res, rej) => {
 
 // Ссылка на страницу TMDB (из списка) превращается в ссылку на плеер
 const toPlayable = (u) => {
+  if (/^https:\/\/vidsrc\.to\/embed\/tv\/\d+\/?$/i.test(u)) return u.replace(/\/$/, '') + '/1/1';
   const m = u.match(/themoviedb\.org\/(movie|tv)\/(\d+)/i);
   if (!m) return u;
   return m[1] === 'tv' ? 'https://vidsrc.to/embed/tv/' + m[2] + '/1/1' : 'https://vidsrc.to/embed/movie/' + m[2];
@@ -585,11 +782,27 @@ const loadHls = () => hlsLoading || (hlsLoading = new Promise((res, rej) => {
   document.head.appendChild(s);
 }));
 
+let generation = 0;
+function resetPlayer() {
+  generation++;
+  if (vid) {
+    vid.onplay = vid.onpause = vid.onended = vid.onseeked = vid.onerror = vid.onloadedmetadata = null;
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.load();
+  }
+  if (yt?.destroy) yt.destroy();
+  drift = 0;
+  adOn = false;
+  $('tap').classList.add('hide');
+}
 async function setup(url) {
+  resetPlayer();
+  const current = generation;
   curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
   if (hls) { hls.destroy(); hls = null; }
   $('player').innerHTML = ''; $('tap').classList.add('hide');
-  if (!url) { ph('Видео пока не выбрано. Откройте список 📋 или нажмите «Видео».'); return; }
+  if (!url) { ph('Выберите фильм в списке или добавьте ссылку через «Видео».'); return; }
   const src = toPlayable(url);
   const rid = rtId(src), id = ytId(src), vk = vkId(src), kpid = kpId(src), p0 = Math.floor(expected());
   const isFile = /\.(mp4|webm|m3u8|mov|m4v|ogv)(\?|#|$)/i.test(src);
@@ -608,21 +821,21 @@ async function setup(url) {
     rt.src = 'https://rutube.ru/play/embed/' + rid + '/?bmstart=' + p0 + rtKey(src);
     rt.allow = 'clipboard-write; autoplay; fullscreen'; rt.allowFullscreen = true;
     $('player').appendChild(rt);
-    rt.onload = () => setTimeout(() => apply(expected(), st.playing), 1500);
+    rt.onload = () => setTimeout(() => current === generation && apply(expected(), st.playing), 1500);
   } else if (id) {
     kind = 'yt';
     try { await loadYT(); } catch (e) {
-      if (curUrl === url) { kind = ''; ph('YouTube недоступен на этом устройстве или в этой сети.<br>Попробуйте Rutube или mp4.'); }
+      if (current === generation) { kind = ''; ph('YouTube недоступен на этом устройстве или в этой сети.<br>Попробуйте Rutube или mp4.'); }
       return;
     }
-    if (curUrl !== url) return;
+    if (current !== generation) return;
     const d = document.createElement('div'); d.id = 'ytp'; $('player').appendChild(d);
     yt = new YT.Player('ytp', {
       videoId: id, playerVars: { playsinline: 1, start: p0 },
       events: {
-        onReady: () => { ytOk = true; apply(expected(), st.playing); },
-        onStateChange: ytEvt,
-        onError: (e) => tg.showAlert('YouTube не может показать это видео (код ' + e.data + '). Возможно, автор запретил встраивание.')
+        onReady: () => { if (current !== generation) return; ytOk = true; apply(expected(), st.playing); },
+        onStateChange: e => current === generation && ytEvt(e),
+        onError: (e) => current === generation && tg.showAlert('YouTube не может показать это видео (код ' + e.data + '). Возможно, автор запретил встраивание.')
       },
     });
   } else if (isEmbed) {
@@ -630,29 +843,39 @@ async function setup(url) {
     $('player').appendChild(mkIframe(src));
   } else {
     kind = 'v';
-    vid = document.createElement('video'); vid.controls = document.body.classList.contains('fs'); vid.playsInline = true; // свой пульт есть, родные кнопки нужны только на весь экран
+    vid = document.createElement('video'); vid.controls = false; vid.playsInline = true; // родной плеер не показываем: управление через наш пульт
     $('player').appendChild(vid);
     if (/\.m3u8/i.test(src) && (window.MediaSource || window.ManagedMediaSource)) {
       loadHls().then(() => {
-        if (curUrl !== url) return;
+        if (current !== generation) return;
         if (Hls.isSupported()) { hls = new Hls(); hls.loadSource(src); hls.attachMedia(vid); } else vid.src = src;
       }).catch(() => {
-        if (curUrl !== url) return;
+        if (current !== generation) return;
         vid.src = src;
         tg.showAlert('Не удалось загрузить модуль для m3u8. Попробуйте mp4 или другую ссылку.');
       });
     } else vid.src = src;
-    vid.onerror = () => { if (curUrl === url) tg.showAlert('Не удалось загрузить видео. Проверьте ссылку.'); };
+    vid.onerror = () => { if (current === generation) tg.showAlert('Не удалось загрузить видео. Проверьте ссылку.'); };
     vid.onplay = () => { lastEvt = Date.now(); if (!st.playing) send('play'); };
     vid.onpause = () => { lastEvt = Date.now(); if (st.playing && !vid.seeking && !vid.ended) send('pause'); };
     vid.onseeked = () => { lastEvt = Date.now(); if (Math.abs(vid.currentTime - expected()) > 1.5) send('seek'); };
+    vid.onended = finishPlayback;
     vid.onloadedmetadata = () => apply(expected(), st.playing);
   }
 }
 
 const now = () => (kind === 'rt' ? rtTime : kind === 'yt' ? (ytOk ? yt.getCurrentTime() : 0) : vid ? vid.currentTime : 0);
 
+function finishPlayback() {
+  if (!st.playing) return;
+  const t = duration() || now();
+  st = { ...st, playing: false, pos: t, at: sNow() };
+  if (can()) sock.emit('ctl', { a: 'pause', t });
+  $('tap').classList.add('hide');
+  tlTick();
+}
 function ytEvt(e) {
+  if (e.data === 0) return finishPlayback();
   lastEvt = Date.now();
   const s = e.data, d = Math.abs(now() - expected());
   if (s === 1) { if (!st.playing) send('play'); else if (d > 1.5) send('seek'); }
@@ -665,11 +888,14 @@ window.addEventListener('message', (e) => {
   if (!m || !m.type) return;
   if (m.type === 'player:rollState') adOn = !!(m.data && m.data.state === 'play');
   if (m.type === 'player:currentTime') {
-    rtTime = Number((m.data && m.data.time !== undefined) ? m.data.time : m.data) || rtTime;
+    const time = Number(m.data?.time ?? m.data);
+    if (!Number.isFinite(time) || time < 0) return;
+    rtTime = time;
     if (!adOn && Date.now() - lastEvt > 1500 && Math.abs(rtTime - expected()) > 2.5) send('seek');
   }
   if (m.type === 'player:changeState' && !adOn) {
     const v = m.data && m.data.state;
+    if (v === 'ended') return finishPlayback();
     if (v === 'playing' && !st.playing) send('play');
     else if ((v === 'pause' || v === 'paused') && st.playing) send('pause');
   }
@@ -677,6 +903,7 @@ window.addEventListener('message', (e) => {
 
 function apply(p, pl) {
   lastEvt = Date.now();
+  if (!pl) $('tap').classList.add('hide');
   if (kind === 'yt') {
     if (!ytOk) return;
     if (Math.abs(yt.getCurrentTime() - p) > 1.5) yt.seekTo(p, true);
@@ -686,7 +913,11 @@ function apply(p, pl) {
     rtCmd(pl ? 'player:play' : 'player:pause');
   } else if (kind === 'v' && vid) {
     if (Math.abs(vid.currentTime - p) > 1.5) vid.currentTime = p;
-    pl ? vid.play().catch(() => { stuck = 9; $('tap').classList.remove('hide'); }) : vid.pause();
+    const media = vid;
+    if (pl) media.play().catch(() => {
+      if (vid === media && st.playing) { stuck = 9; $('tap').classList.remove('hide'); }
+    });
+    else media.pause();
   }
 }
 
@@ -700,10 +931,11 @@ sock.on('state', (s) => {
   if (!room || s.v < st.v) return;
   st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
   if (s.url !== curUrl) setup(s.url); else apply(expected(), st.playing);
+  tlTick();
 });
 
 setInterval(() => {
-  if (!room || !kind || kind === 'rt' || !st.playing || Date.now() - lastEvt < 1200) return;
+  if (!sock.connected || !room || !kind || kind === 'rt' || !st.playing || Date.now() - lastEvt < 1200) return;
   if (kind === 'yt' ? !ytOk : !(vid && vid.readyState > 0)) return;
   const yst = kind === 'yt' ? yt.getPlayerState() : 0;
   const pl = kind === 'yt' ? yst === 1 : !vid.paused && !vid.ended;
@@ -747,10 +979,10 @@ function duration() {
   return 0;
 }
 // Команды уходят на сервер, а он рассылает новое состояние всем (и нам тоже), поэтому локально ничего не двигаем
-function seekTo(t) { if (!can()) return deny(); sock.emit('ctl', { a: 'seek', t: Math.max(0, t) }); }
+function seekTo(t) { if (!can()) return deny(); sock.emit('ctl', { a: 'seek', t: Math.min(duration() || Infinity, Math.max(0, t)) }); }
 $('tBack').onclick = () => seekTo(expected() - 10);
 $('tFwd').onclick = () => seekTo(expected() + 10);
-$('tPlay').onclick = () => { if (!can()) return deny(); sock.emit('ctl', { a: st.playing ? 'pause' : 'play', t: expected() }); };
+$('tPlay').onclick = () => { if (!can()) return deny(); sock.emit('ctl', { a: st.playing ? 'pause' : 'play', t: !st.playing && duration() && expected() >= duration() - 0.05 ? 0 : expected() }); };
 $('tlTrack').onclick = (e) => {
   const d = duration(); if (!d) return;
   const r = $('tlTrack').getBoundingClientRect();
@@ -767,6 +999,7 @@ function tlTick() {
   // Плееры в iframe (vidsrc, VK) мы не контролируем: пульт и шкалу прячем
   const nosync = !kind || (kind === 'v' && !vid);
   $('room').classList.toggle('nosync', nosync);
+  $('ready').disabled = $('bmBtn').disabled = $('force').disabled = nosync;
   if (nosync) return;
   const t = expected(), d = duration();
   $('tCur').textContent = fmt(t);
@@ -776,7 +1009,7 @@ function tlTick() {
   const th = $('tlThumb'); th.classList.toggle('hide', !d); th.style.left = pct + '%';
   $('icPause').classList.toggle('hide', !st.playing); $('icPlay').classList.toggle('hide', st.playing);
   $('tPlay').setAttribute('aria-label', st.playing ? 'Пауза' : 'Пуск');
-  const key = bmData.length + ':' + Math.round(d);
+  const key = bmData.map(b => b.t).join(',') + ':' + Math.round(d);
   if (key !== marksKey) { marksKey = key; renderMarks(d); }
 }
 setInterval(tlTick, 500);
@@ -823,7 +1056,9 @@ function enter(r) {
   sock.emit('bm:get', (d) => { bmData = d || []; });
   updateReady(r.ready);
   st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
+  if (!first && voiceOn) reconnectVoice();
   if (!first && r.url === curUrl && kind) apply(expected(), st.playing); else setup(r.url);
+  tlTick();
 }
 function setMembers(m) {
   room.host = m.host; room.everyone = m.everyone; room.members = m.members;
@@ -860,6 +1095,7 @@ $('ready').onclick = () => sock.emit('ready');
 let cdTimer = null;
 sock.on('count', ({ at }) => {
   clearInterval(cdTimer);
+  if (!at || !room) { $('count').classList.add('hide'); return; }
   const c = $('count'); c.classList.remove('hide');
   const tick = () => {
     const left = at - sNow();
@@ -889,8 +1125,12 @@ function ask(msg, yes) {
   if (confirm(msg)) yes();
 }
 function doLeave(notify = true) {
-  if (voiceOn) leaveVoice(); // микрофон не должен остаться включённым
-  if (notify) sock.emit('leave');
+  resetPlayer();
+  clearInterval(cdTimer);
+  for (const id of ['count','nv','bmPanel','wl','searchPanel','seasonPanel']) $(id).classList.add('hide');
+  $('float').replaceChildren();
+  if (voiceOn || requesting) leaveVoice(); // микрофон не должен остаться включённым
+  if (notify && sock.connected) sock.emit('leave');
   if (hls) { hls.destroy(); hls = null; }
   room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
   $('player').innerHTML = ''; $('chat').innerHTML = '';
@@ -922,7 +1162,6 @@ let fs = false;
 function setFs(on) {
   fs = on;
   document.body.classList.toggle('fs', on);
-  if (vid) vid.controls = on;
   if (!on) document.body.classList.remove('chat');
   try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) on ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (e) {}
   try { on ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
@@ -998,7 +1237,7 @@ function mkPeer(id) {
 }
 function closePeer(id) {
   const o = peers.get(id); if (!o) return;
-  o.pc.close(); o.a.remove(); peers.delete(id);
+  o.src?.disconnect(); o.a.srcObject = null; o.pc.close(); o.a.remove(); peers.delete(id);
 }
 const flush = async (o) => { for (const c of o.q) await o.pc.addIceCandidate(c).catch(() => {}); o.q = []; };
 async function callPeer(id) {
@@ -1034,25 +1273,43 @@ function voiceUi() {
   u.setAttribute('aria-label', on ? 'Микрофон включён' : 'Микрофон выключен');
   u.innerHTML = ''; u.appendChild(svgEl(on ? SV.mic : SV.micOff));
 }
+let voiceVersion = 0, requesting = false;
+function reconnectVoice() {
+  const version = voiceVersion;
+  [...peers.keys()].forEach(closePeer);
+  sock.emit('vjoin', ids => {
+    if (version !== voiceVersion || !voiceOn) return;
+    ids.forEach(id => callPeer(id).catch(() => vmsg('Ошибка вызова')));
+  });
+}
 async function joinVoice() {
+  if (requesting || !room || !sock.connected) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { vmsg('Голос не поддерживается в этом окне'); return; }
+  const version = ++voiceVersion;
+  requesting = true;
+  $('micTxt').textContent = 'Отмена';
   let req;
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume();
     vmsg('Запрашиваю микрофон…');
     req = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    mic = await Promise.race([req, new Promise((_, rej) => setTimeout(() => rej(new Error('нет ответа 10 сек')), 10000))]);
+    const stream = await Promise.race([req, new Promise((_, rej) => setTimeout(() => rej(new Error('нет ответа 10 сек')), 10000))]);
+    if (version !== voiceVersion) { stream.getTracks().forEach(t => t.stop()); return; }
+    mic = stream;
   } catch (e) {
+    if (version !== voiceVersion) return;
     if (req) req.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
     mic = null;
     vmsg('Микрофон не включился. Вы только слушаете.');
   }
+  requesting = false;
   voiceOn = true; voiceUi();
   if (mic) vmsg('Микрофон включён, жду собеседника…');
-  sock.emit('vjoin', (ids) => ids.forEach((id) => callPeer(id).catch((e) => vmsg('Ошибка вызова: ' + (e && e.name)))));
+  reconnectVoice();
 }
 function leaveVoice() {
-  voiceOn = false; sock.emit('vleave');
+  voiceVersion++; requesting = false;
+  voiceOn = false; if (sock.connected) sock.emit('vleave');
   [...peers.keys()].forEach(closePeer);
   if (mic) mic.getTracks().forEach((t) => t.stop());
   mic = null; if (actx) { actx.close().catch(() => {}); actx = null; } vmsg(''); voiceUi();
@@ -1061,7 +1318,7 @@ function addVoiceButtons() {
   const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'tile';
   m.appendChild(svgEl(SV.mic)); const mt = document.createElement('span'); mt.id = 'micTxt'; m.appendChild(mt);
   const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'hide';
-  m.onclick = () => (voiceOn ? leaveVoice() : joinVoice());
+  m.onclick = () => (voiceOn || requesting ? leaveVoice() : joinVoice());
   u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); } };
   $('tiles').appendChild(m); $('react').appendChild(u); voiceUi();
 }
@@ -1075,15 +1332,35 @@ $('wlOpen').onclick = wlShow; $('wlBtn').onclick = wlShow;
 $('wlClose').onclick = () => $('wl').classList.add('hide');
 sock.on('wl', (d) => { wlData = d; wlRender(); try { localStorage.setItem('wl_backup', JSON.stringify(d)); } catch (e) {} });
 function playItem(it) {
+  const match=it.url.match(/^https:\/\/(?:vidsrc\.to\/embed\/|(?:www\.)?themoviedb\.org\/)(tv|movie)\/(\d+)\/?$/i);
+  if(match){
+    $('wl').classList.add('hide');
+    $('searchPanel').classList.remove('hide');
+    $('searchInput').value=it.title;
+    doSearch();
+    return selectSearch({source:'tmdb',type:match[1],id:match[2],title:it.title});
+  }
   if (room && !can()) { tg.showAlert('Менять видео может только ведущий. Попросите включить «Все управляют».'); return; }
   $('wl').classList.add('hide');
   const go = () => sock.emit('ctl', { a: 'load', url: it.url });
   if (room) go(); else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
+$('wlFilter').oninput = wlRender;
+$('wlPending').onclick = () => {
+  const b = $('wlPending');
+  b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+  wlRender();
+};
 function wlRender() {
+  const query = $('wlFilter').value.trim().toLowerCase();
+  const pending = $('wlPending').getAttribute('aria-pressed') === 'true';
+  const items = wlData.filter(it => (!pending || !it.watched) && it.title.toLowerCase().includes(query));
+  $('wlTotal').textContent = 'Показано ' + items.length + ' из ' + wlData.length;
+  $('wlRand').disabled = !wlData.some(it => !it.watched);
   const box = $('wlList'); box.innerHTML = '';
   if (!wlData.length) { const p = document.createElement('p'); p.textContent = 'Пока пусто. Добавьте первый фильм выше.'; box.appendChild(p); return; }
-  [...wlData].sort((a, b) => a.watched - b.watched).forEach((it) => {
+  if (!items.length) { box.textContent = 'Нет совпадений. Измените запрос или фильтр.'; return; }
+  items.sort((a, b) => a.watched - b.watched).forEach((it) => {
     const d = document.createElement('div'); d.className = 'wi' + (it.watched ? ' done' : '');
     const rates = it.rate || {}, mine = rates[me] || 0, vals = Object.values(rates);
     const t = document.createElement('div'); t.className = 'wt'; t.textContent = it.title;
@@ -1119,11 +1396,24 @@ $('wlAddBtn').onclick = () => {
   const raw = $('wlUrl').value, t = $('wlTitle').value.trim();
   const u = normalizeUrl(raw);
   if (!u) { $('wlMsg').textContent = 'Введите нормальную ссылку (YouTube, Rutube, VK, mp4…)'; return; }
+  if (!sock.connected) { $('wlMsg').textContent = 'Нет связи. Повторите позже.'; return; }
   $('wlMsg').textContent = 'Добавляю…';
-  sock.emit('wl:add', { title: t, url: u });
-  $('wlUrl').value = ''; $('wlTitle').value = '';
-  setTimeout(() => { if ($('wlMsg').textContent === 'Добавляю…') $('wlMsg').textContent = 'Добавлено ✓'; }, 400);
+  addFilm({ title: t, url: u }, $('wlAddBtn'), (ok, message) => {
+    $('wlMsg').textContent = message;
+    if (ok && $('wlUrl').value === raw && $('wlTitle').value.trim() === t) {
+      $('wlUrl').value = ''; $('wlTitle').value = '';
+    }
+  });
 };
+function addFilm(item, button, done) {
+  if (!sock.connected) return done(false, 'Нет связи. Повторите позже.');
+  button.disabled = true;
+  sock.timeout(5000).emit('wl:add', item, (err, status) => {
+    button.disabled = false;
+    const messages = {ok:'Добавлено ✓', duplicate:'Уже есть в списке', invalid:'Проверьте ссылку', full:'В списке уже 200 фильмов'};
+    done(!err && status === 'ok', messages[status] || 'Нет подтверждения. Проверьте список.');
+  });
+}
 $('wlRand').onclick = () => {
   if (!wlData.some((x) => !x.watched)) { $('wlMsg').textContent = 'Все фильмы уже просмотрены'; return; }
   $('wlMsg').textContent = ''; sock.emit('wl:pick');
@@ -1154,7 +1444,7 @@ function bmRender() {
     const ns = document.createElement('span'); ns.textContent = b.by;
     nt.appendChild(nb); nt.appendChild(ns);
     const jump = document.createElement('button'); jump.className = 'ib go'; jump.setAttribute('aria-label', 'Перейти к моменту'); jump.appendChild(svgEl(SV.play, true));
-    jump.onclick = () => { sock.emit('bm:jump', b.id); $('bmPanel').classList.add('hide'); };
+    jump.onclick = () => { if (!can()) return deny(); sock.emit('bm:jump', b.id); $('bmPanel').classList.add('hide'); };
     const del = document.createElement('button'); del.className = 'ib rm'; del.setAttribute('aria-label', 'Удалить'); del.appendChild(svgEl(SV.trash));
     del.onclick = () => sock.emit('bm:del', b.id);
     d.appendChild(tm); d.appendChild(nt); d.appendChild(jump); d.appendChild(del); box.appendChild(d);
@@ -1174,37 +1464,135 @@ sock.on('bm', (d) => { bmData = d; tlTick(); if (!$('bmPanel').classList.contain
 
 /* ---------- 12. ПОИСК ФИЛЬМОВ И СЕРИАЛОВ ---------- */
 // ---------- Поиск ----------
-$('searchOpen').onclick = () => $('searchPanel').classList.remove('hide');
-$('searchClose').onclick = () => { $('searchPanel').classList.add('hide'); $('seasonPanel').classList.add('hide'); };
-let searchTimer = null;
-$('searchInput').oninput = () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(doSearch, 400);
+const names = {rutube:'Rutube',tmdb:'TMDB',youtube:'YouTube'};
+let searchTimer, searchSeq=0, seasonSeq=0, filter='all';
+function backToSearch(){
+  seasonSeq++;
+  $('seasonPanel').classList.add('hide');
+  $('searchResults').classList.remove('hide');
+}
+$('backResults').onclick = backToSearch;
+$('searchOpen').onclick = () => {
+  $('searchPanel').classList.remove('hide');
+  backToSearch();
+  $('searchInput').focus();
 };
-let searchSeq = 0;
-async function doSearch() {
-  const q = $('searchInput').value.trim();
-  const my = ++searchSeq; // старые ответы не должны перетирать новые
-  const box = $('searchResults');
-  if (q.length < 2) { box.innerHTML = ''; return; }
-  box.innerHTML = '<p>Ищу…</p>';
-  try {
-    const res = await api('/search?q=' + encodeURIComponent(q));
-    const data = await res.json();
-    if (my !== searchSeq) return;
-    const note = (t) => { box.innerHTML = ''; const p = document.createElement('p'); p.textContent = t; box.appendChild(p); };
-    if (res.status === 401) return note('Нет доступа. Откройте приложение кнопкой из Telegram.');
-    if (res.status === 429) return note('Слишком много запросов, подождите минуту.');
-    if (!data.results || !data.results.length) {
-      return note('Ничего не найдено.' + (data.warn && data.warn.length ? ' ' + data.warn.join('; ') : ''));
-    }
-    renderSearch(data.results);
-  } catch (e) {
-    if (my === searchSeq) box.innerHTML = '<p>Ошибка связи с сервером</p>';
+$('searchClose').onclick = () => {
+  $('searchPanel').classList.add('hide');
+  backToSearch();
+};
+$('searchInput').oninput = () => {
+  ++searchSeq;
+  backToSearch();
+  $('searchResults').replaceChildren();
+  clearTimeout(searchTimer);
+  searchTimer=setTimeout(doSearch,550);
+};
+$('searchInput').onkeydown = e => {
+  if(e.key==='Enter' && !e.isComposing){ e.target.blur(); doSearch(); }
+};
+for(const b of $('sources').children) b.onclick=()=>{
+  filter=b.dataset.id;
+  for(const other of $('sources').children) other.setAttribute('aria-pressed',other===b);
+  doSearch();
+};
+function line(box,tag,label){
+  const node=document.createElement(tag);
+  node.textContent=label;
+  box.append(node);
+  return node;
+}
+function externalRutube(box,q){
+  const a=line(box,'a','Открыть поиск на Rutube ↗');
+  a.href='https://rutube.ru/search/?query='+encodeURIComponent(q);
+  a.target='_blank'; a.rel='noopener noreferrer';
+  a.onclick=e=>{ if(tg.openLink){try{tg.openLink(a.href);e.preventDefault();}catch{}} };
+}
+async function requestResults(source,q,ru=false){
+  const res=await api('/search?'+new URLSearchParams({source,q,ru:ru?'1':'0'}));
+  if(res.status===401) throw Error('Откройте приложение через Telegram.');
+  if(res.status===429) throw Error('Слишком много запросов. Повторите через минуту.');
+  if(!res.ok) throw Error('Ошибка сервера '+res.status);
+  const data=await res.json();
+  if(data.warn?.length && !data.results?.length) throw Error(data.warn.join('. '));
+  return data.results || [];
+}
+function doSearch(){
+  clearTimeout(searchTimer);
+  backToSearch();
+  const id=++searchSeq;
+  const q=$('searchInput').value.trim();
+  const root=$('searchResults');
+  root.replaceChildren();
+  if(q.length<2) return line(root,'p','Введите минимум два символа.');
+  const sources=filter==='all'?['rutube','tmdb','youtube'].filter(s=>cfg[s]!==false):[filter];
+  for(const source of sources){
+    const block=line(root,'section','');
+    line(block,'h3',names[source]);
+    const status=line(block,'p','Ищу…');
+    const cards=line(block,'div','');
+    if(source==='rutube') externalRutube(block,q);
+    requestResults(source,q).then(items=>{
+      if(id!==searchSeq) return;
+      status.textContent=items.length?'':'Совпадений нет.';
+      if(items.length) status.remove();
+      renderSearch(items.slice(0,filter==='all'?4:15),cards);
+      if(filter==='all' && items.length>4){
+        const more=line(block,'button','Все результаты · '+items.length);
+        more.className='sec sm';
+        more.onclick=()=>{ renderSearch(items,cards); more.remove(); };
+      }
+    }).catch(e=>{
+      if(id!==searchSeq) return;
+      status.textContent=e.message || 'Ошибка соединения';
+      const retry=line(block,'button','Повторить');
+      retry.className='sec sm';retry.onclick=doSearch;
+    });
   }
 }
-function renderSearch(items) {
-  const box = $('searchResults');
+function russianVersions(it,season,episode){
+  const id=++seasonSeq;
+  const q=it.title.slice(0,70)+(season?' '+season+' сезон '+episode+' серия':'');
+  $('searchResults').classList.add('hide');
+  $('seasonPanel').classList.remove('hide');
+  $('seasonTitle').textContent=q+(it.year?' · '+it.year:'');
+  const box=$('seasonList');
+  box.className='versions'; box.replaceChildren();
+  if(season){
+    const change=line(box,'button','Выбрать другую серию');
+    change.className='sec sm'; change.onclick=()=>selectSearch(it);
+  }
+  line(box,'h3','Поиск русской озвучки');
+  line(box,'p','Метка «Озвучка» основана на названии видео. У остальных роликов язык неизвестен.');
+  const status=line(box,'p','Ищу видео по названию и пометкам о переводе…');
+  const cards=line(box,'div','');
+  externalRutube(box,q+' на русском');
+  const fallback=line(box,'button','Открыть прежний плеер');
+  fallback.className='sec'; fallback.onclick=()=>playSearch(it,season,episode);
+  line(box,'p','В VidSrc выбор звуковой дорожки зависит от самого плеера.');
+  $('searchPanel').scrollTop=0;
+  const jobs=[requestResults('rutube',q,true),requestResults('rutube',q+(it.year && !season?' '+it.year:'')+' русская озвучка',true)];
+  if(cfg.youtube) jobs.push(requestResults('youtube',q+' на русском',true));
+  const found=new Map(), errors=new Set();
+  let pending=jobs.length;
+  for(const job of jobs) job.then(items=>{
+    for(const item of items){
+      const key=item.source+item.id;
+      const title=item.title.toLowerCase();
+      if(item.source==='youtube' && !it.title.toLowerCase().split(/\s+/).some(word=>word.length>1 && title.includes(word))) continue;
+      if(it.year && !season && title.includes(it.year)) item.score=(item.score||0)+15;
+      if(!found.has(key) || found.get(key).score<item.score) found.set(key,item);
+    }
+  }).catch(e=>errors.add(e.message)).finally(()=>{
+    if(id!==seasonSeq) return;
+    pending--;
+    const rows=[...found.values()].sort((a,b)=>(b.score||0)-(a.score||0));
+    status.textContent=[pending?'Поиск продолжается…':rows.length?'':'Подходящих видео не найдено.',...errors].filter(Boolean).join(' ');
+    renderSearch(rows.slice(0,20),cards);
+  });
+}
+
+function renderSearch(items,box) {
   box.innerHTML = '';
   items.forEach((it) => {
     const d = document.createElement('div');
@@ -1226,6 +1614,11 @@ function renderSearch(items) {
     m.textContent = (it.year ? it.year + ' · ' : '') + (it.type === 'tv' ? 'сериал' : it.type === 'movie' ? 'фильм' : 'видео');
     const sp = document.createElement('div'); sp.className = 'src';
     sp.textContent = { tmdb: 'TMDB', youtube: 'YouTube', rutube: 'Rutube' }[it.source] || it.source;
+    if(it.source==='tmdb') sp.textContent='Выбрать озвучку';
+    else {
+      m.textContent=[it.duration ? fmt(it.duration):'',it.overview,it.paid?'Платно':''].filter(Boolean).join(' · ');
+      if(it.tag) sp.textContent+=' · Озвучка';
+    }
     info.appendChild(t); info.appendChild(m); info.appendChild(sp);
     d.appendChild(info);
     const addBtn = document.createElement('button');
@@ -1239,16 +1632,19 @@ function renderSearch(items) {
   });
 }
 async function selectSearch(it) {
+  const request = ++seasonSeq;
+  if(it.source==='tmdb' && it.type==='movie') return russianVersions(it);
   if (it.source === 'tmdb' && it.type === 'tv') {
     $('seasonPanel').classList.remove('hide');
+    $('searchResults').classList.add('hide');
     $('seasonTitle').textContent = it.title + ' — выберите сезон';
     $('seasonList').textContent = 'Загрузка…';
     $('seasonPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       const res = await api('/tmdb/seasons?id=' + encodeURIComponent(it.id));
       const data = await res.json();
-      renderSeasons(it, data.seasons || []);
-    } catch (e) { $('seasonList').textContent = 'Ошибка'; }
+      if (request === seasonSeq) renderSeasons(it, data.seasons || []);
+    } catch (e) { if (request === seasonSeq) $('seasonList').textContent = 'Ошибка'; }
   } else {
     playSearch(it);
   }
@@ -1256,7 +1652,12 @@ async function selectSearch(it) {
 function renderSeasons(it, seasons) {
   const box = $('seasonList'); box.innerHTML = ''; box.className = '';
   $('seasonTitle').textContent = it.title + ' — выберите сезон';
-  if (!seasons.length) { box.textContent = 'Сезоны не найдены'; return; }
+  if (!seasons.length) {
+    box.textContent='Сезоны не найдены. ';
+    const b=line(box,'button','Искать по названию');
+    b.onclick=()=>russianVersions(it);
+    return;
+  }
   seasons.forEach((s) => {
     const b = document.createElement('button');
     b.className = 'sec';
@@ -1276,7 +1677,7 @@ function renderEpisodes(it, season, seasons) {
   for (let n = 1; n <= season.episodes; n++) {
     const b = document.createElement('button');
     b.className = 'sec'; b.textContent = n;
-    b.onclick = () => playSearch(it, season.number, n);
+    b.onclick = () => russianVersions(it, season.number, n);
     box.appendChild(b);
   }
 }
@@ -1293,12 +1694,15 @@ function addToWatchlist(it, btn) {
     url = 'https://rutube.ru/video/' + it.id + '/';
   }
   if (!url) return;
-  sock.emit('wl:add', { title: it.title, url });
-  btn.textContent = '✓';
-  setTimeout(() => { btn.textContent = ''; btn.appendChild(svgEl(SV.plus)); }, 1500);
+  addFilm({ title: it.title, url }, btn, (ok, message) => {
+    if (!ok) return tg.showAlert(message);
+    btn.textContent = '✓';
+    setTimeout(() => btn.replaceChildren(svgEl(SV.plus)), 1500);
+  });
 }
 
 function playSearch(it, season, episode) {
+  if (!sock.connected) return tg.showAlert('Нет связи с кинозалом. Повторите после подключения.');
   let url = '';
   if (it.source === 'tmdb') {
     if (it.type === 'tv' && season && episode) {
@@ -1314,7 +1718,7 @@ function playSearch(it, season, episode) {
   if (!url) return;
   if (room && !can()) { tg.showAlert('Менять видео может только ведущий. Попросите включить «Все управляют».'); return; }
   $('searchPanel').classList.add('hide');
-  $('seasonPanel').classList.add('hide');
+  backToSearch();
   const go = () => sock.emit('ctl', { a: 'load', url });
   if (room) go();
   else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
@@ -1328,7 +1732,11 @@ function playSearch(it, season, episode) {
   ui(); $('react').appendChild(b);
 })();
 
+let invitationChecked = false;
 sock.on('connect', async () => {
+  const connection = sock.id;
+  const previous = room;
+  setNet('ok');
   $('err').textContent = '';
   loadCfg();
   sock.emit('wl:get', (d) => {
@@ -1336,6 +1744,7 @@ sock.on('connect', async () => {
       wlData = d;
       try { localStorage.setItem('wl_backup', JSON.stringify(d)); } catch (e) {}
     } else {
+      wlData = [];
       // восстановление из локального бэкапа
       // Сервер сам решит, нужно ли восстанавливать (без дублей), и пришлёт актуальный список
       try {
@@ -1346,13 +1755,17 @@ sock.on('connect', async () => {
     wlRender();
   });
   try { await syncClock(); } catch (e) {}
+  if (!sock.connected || sock.id !== connection) return;
+  if (previous !== room) { invitationChecked = true; return; }
   const sp = tg.initDataUnsafe?.start_param || '';
   const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
-  if (room) join(room.id); else if (rid) join(rid);
-  if (voiceOn) { [...peers.keys()].forEach(closePeer); sock.emit('vjoin', (ids) => ids.forEach(callPeer)); }
+  if (room) join(room.id); else if (rid && !invitationChecked) join(rid);
+  invitationChecked = true;
 });
 
-loadCfg();
+for (const [field, action] of [['url','create'],['code','joinBtn'],['wlUrl','wlAddBtn'],['nvu','nvb']]) {
+  $(field).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $(action).click(); };
+}
 sock.connect();
 </script>
 </body>

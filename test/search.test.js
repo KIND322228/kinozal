@@ -1,0 +1,33 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {parseRutube,searchRutube}=require('../rutube');
+function video(title,i,duration=5400){return {title,id:String(i).padStart(32,'0'),duration};}
+test('Русская озвучка без подмены названия фильма',()=>{
+  const results=[video('Чужой сериал русская озвучка',1),video('Дюна трейлер',2),video('Дюна 2021 дубляж',3),video('Дюна',4)];
+  const rows=parseRutube({results},'Дюна 2021 русская озвучка',true);
+  assert.deepEqual(rows.map(x=>x.title),['Дюна 2021 дубляж','Дюна']);
+  assert.ok(rows[0].tag && !rows[1].tag);
+});
+test('Разные форматы Rutube, дубли и удалённые записи',()=>{
+  const v=video('Солярис',1);
+  const items=[{video:{name:v.title,embed_url:'https://rutube.ru/play/embed/'+v.id+'/'}},v,{...video(v.title,2),is_deleted:true}];
+  assert.equal(parseRutube({items},'Солярис').length,1);
+});
+test('Учитывается номер сезона и серии',()=>{
+  const rows=parseRutube([video('Волна 1 сезон 2 серия',1),video('Волна 2 сезон 2 серия',2),video('Волна 1 сезон 12 серия',3)],'Волна 1 сезон 2 серия',true);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].id,video('',1).id);
+});
+test('После ошибки можно повторить запрос, одинаковые запросы объединяются',async()=>{
+  let calls=0;
+  const fetchT=async (url,options,ms)=>{
+    calls++;
+    assert.equal(ms,20000);
+    if(calls===1) return {ok:false,status:503};
+    return {ok:true,json:async()=>({results:[video('Солярис',1)]})};
+  };
+  await assert.rejects(searchRutube('Солярис',false,fetchT),/503/);
+  const results=await Promise.all([false,true].map(ru=>searchRutube('Солярис',ru,fetchT)));
+  assert.equal(results[1].length,1);
+  assert.equal(calls,2);
+});
