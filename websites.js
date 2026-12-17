@@ -2,6 +2,7 @@
 
 const {scrapeHTML}=require('scrape-it');
 const sites=require('./websites.json');
+const {extract}=require('./api-anything');
 const clean=(s,n=180)=>String(s || '').replace(/\s+/g,' ').trim().slice(0,n);
 
 // Only server-defined origins are fetched. A browser supplies a film slug or a public video ID.
@@ -17,18 +18,22 @@ function page(site,slug){
   if(!/^[a-z0-9_-]{1,160}$/i.test(slug))return '';
   return site.origin+site.pagePrefix+slug+'/';
 }
-function catalog(html,site,key){
-  const {items}=scrapeHTML(html,{items:{listItem:site.listItem,data:site.fields}});
+function catalog(html,site,key,rows){
+  const legacy=scrapeHTML(html,{items:{listItem:site.listItem,data:site.fields}}).items;
+  const items=rows.concat(legacy);
   const found=new Map();
   for(const row of items){
     const link=localLink(row.url,site);
     if(!link || !clean(row.title))continue;
     const url=new URL(link);
     const slug=url.pathname.split('/').filter(Boolean).pop() || '';
-    if(!page(site,slug) || page(site,slug)!==url.origin+url.pathname || found.has(slug))continue;
-    found.set(slug,{site:key,name:site.name,slug,title:clean(row.title),year:clean(row.year).match(/\d{4}/)?.[0] || '',
-      genre:clean(row.genre,60),poster:localLink(row.poster,site),url:page(site,slug)});
-    if(found.size===7)break;
+    const canonical=page(site,slug);
+    if(!canonical || canonical!==url.origin+url.pathname)continue;
+    const prev=found.get(slug);
+    if(!prev && found.size>=7)continue;
+    found.set(slug,{site:key,name:site.name,slug,title:prev?.title || clean(row.title),
+      year:prev?.year || clean(row.year).match(/\d{4}/)?.[0] || '',
+      genre:prev?.genre || clean(row.genre,60),poster:prev?.poster || localLink(row.poster,site),url:canonical});
   }
   return [...found.values()];
 }
@@ -57,23 +62,26 @@ function publicPlayer(src){
     }
   }catch{}
 }
-function details(html,site){
-  if(site.external){
-    const data=scrapeHTML(html,site.metadata);
-    const title=clean(data.title);
-    if(!title)throw Error('metadata');
-    return {title,genre:clean(data.category,50),year:clean(data.year).match(/\d{4}/)?.[0] || '',results:[]};
-  }
-  const data=scrapeHTML(html,{title:site.heading,players:{listItem:site.player,
-    data:{url:{attr:site.playerAttr}}}});
-  const title=clean(data.title);
+function details(html,site,extra={}){
+  const data=site.external?scrapeHTML(html,site.metadata):scrapeHTML(html,{
+    title:site.heading,players:{listItem:site.player,data:{url:{attr:site.playerAttr}}}
+  });
+  const title=clean(extra.title || data.title || extra.openTitle);
   const items=new Map();
-  for(const row of data.players){
-    const video=publicPlayer(row.url);
+  const links=(data.players || []).map(x=>x.url);
+  for(const field of ['tabs','youtube','youtubePrivateMode','rutube','vk','lazyYouTube','lazyRutube']){
+    if(Array.isArray(extra[field]))links.push(...extra[field]);
+  }
+  for(const url of links){
+    const video=publicPlayer(url);
     if(!video)continue;
     items.set(video.source+video.id,{...video,title:title || site.name,type:'video',overview:site.name});
   }
-  return {title,results:[...items.values()].slice(0,7)};
+  const results=[...items.values()].slice(0,7);
+  if(!site.external)return {title,results};
+  if(!title && !results.length)throw Error('metadata');
+  return {title,genre:clean(extra.category || data.category,50),
+    year:clean(extra.year || data.year).match(/\d{4}/)?.[0] || '',results};
 }
 function preview(html,source,id){
   const data=scrapeHTML(html,{title:{selector:'meta[property="og:title"]',attr:'content'},
@@ -98,18 +106,21 @@ async function htmlOf(url,fetcher,body){
 function install(app,auth,fetcher=fetch){
   const cache=new Map();
   let active=0;
-  async function send(res,url,parse,body){
+  async function send(res,url,parse,body,operation){
     const key=JSON.stringify([url,body?.toString()]);
     let entry=cache.get(key);
     if(!entry || entry.until<Date.now()){
       if(active>=8)return res.status(503).json({error:'busy'});
       active++;
-      const task=htmlOf(url,fetcher,body).then(parse).finally(()=>{active--;});
+      const task=htmlOf(url,fetcher,body).then(async html=>{
+        const rows=operation?await extract(...operation,url,body,html):[];
+        return {parser:rows.length?'api-anything+scrape-it':'scrape-it',data:parse(html,rows)};
+      }).finally(()=>{active--;});
       if(cache.size>=100)cache.delete(cache.keys().next().value);
       entry={task,until:Date.now()+180000};
       cache.set(key,entry);
     }
-    try{res.json(await entry.task);}
+    try{const {parser,data}=await entry.task;res.set('X-Kadr-Parser',parser).json(data);}
     catch{
       if(cache.get(key)===entry)cache.delete(key);
       res.status(502).json({error:'site_unavailable'});
@@ -129,20 +140,16 @@ function install(app,auth,fetcher=fetch){
     if(!Object.hasOwn(sites,key) || q.length<2)return invalid(res);
     const site=sites[key];
     const url=new URL(site.search,site.origin);
-    if(site.method==='POST'){
-      const form=new URLSearchParams(site.form);
-      form.set(site.parameter,q);
-      return send(res,url.href,html=>({results:catalog(html,site,key)}),form);
-    }
-    url.searchParams.set(site.parameter,q);
-    return send(res,url.href,html=>({results:catalog(html,site,key)}));
+    const form=site.method==='POST'?new URLSearchParams(site.form):undefined;
+    (form || url.searchParams).set(site.parameter,q);
+    return send(res,url.href,(html,rows)=>({results:catalog(html,site,key,rows)}),form,[key,'search',{q}]);
   });
   app.get('/api/sites/:site/film/:slug',auth,(req,res)=>{
     const key=req.params.site;
     if(!Object.hasOwn(sites,key))return invalid(res);
     const site=sites[key],url=page(site,req.params.slug);
     if(!url)return invalid(res);
-    return send(res,url,html=>details(html,site));
+    return send(res,url,(html,rows)=>details(html,site,rows[0]),undefined,[key,'film',{slug:req.params.slug}]);
   });
 }
 module.exports={install};

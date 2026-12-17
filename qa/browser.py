@@ -24,7 +24,7 @@ def local():
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     with tempfile.TemporaryDirectory() as td:
-        for f in ["server.js", "websites.js", "websites.json", "rutube.js", "youtube.js", "package.json"]:
+        for f in ["server.js", "api-anything.js", "websites.js", "websites.json", "rutube.js", "youtube.js", "package.json"]:
             shutil.copyfile(root / f, Path(td) / f)
         (Path(td) / "node_modules").symlink_to(
             root / "node_modules", target_is_directory=True
@@ -496,6 +496,16 @@ with local() as base, sync_playwright() as pw:
     demo.wait_for_selector("#continue25 button")
     check("Local progress after reload","0:10" in demo.inner_text("#continue25"))
     demo.close()
+    player_tab = tab(360, 760)
+    player_tab.route(base+"/api/sites/lordfilm/film/1000", lambda r:r.fulfill(json={
+        "title":"Кино", "results":[{"source":"youtube","id":"abcdefghijk","title":"Кино"}]}))
+    player_tab.click("#searchOpen")
+    player_tab.fill("#searchInput","https://3.lordi-film9.lol/1000/")
+    player_tab.press("#searchInput","Enter")
+    player_tab.wait_for_selector("#searchResults .sitem")
+    check("Public player and manual mode coexist",
+          "Общий пульт" in player_tab.inner_text("#searchResults") and player_tab.is_visible(".lordOpen"))
+    player_tab.close()
     leader = tab(360, 760)
     guest = tab(390, 844)
     guest.click("#homeBtn")

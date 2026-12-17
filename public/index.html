@@ -685,8 +685,21 @@ function findSyncedVideo(title,source){
   $('searchInput').value=title;
   document.querySelector('#sources [data-id="'+source+'"]').click();
 }
+function showSitePlayers(box,data,film){
+  if(!data.results?.length){
+    const status=box.querySelector('.manualNotice');
+    if(status)status.textContent='Плеер с общим пультом не найден. В зале каждый запускает видео вручную по отсчёту.';
+    return;
+  }
+  const players=document.createElement('section');
+  line(players,'p','Плееры со страницы фильма');
+  const list=line(players,'div','');
+  renderSearch(data.results.map(item=>({...item,poster:film.poster,year:film.year,
+    label:item.source==='vk'?'Ограниченная синхронизация':'Общий пульт'})),list);
+  box.prepend(players);
+}
 function lordChoices(box,film,heading){
-  line(box,'p','ЛордФильм открывается внутри зала. Каждый сам запускает видео по общему отсчёту.');
+  line(box,'p','ЛордФильм · ручной запуск по общему отсчёту').className='manualNotice';
   const actions=line(box,'div',''); actions.className='lordActions';
   button25(actions,'Открыть в зале',()=>{
     playSearch({source:'lordfilm',url:film.url,title:heading.textContent});
@@ -1806,6 +1819,7 @@ async function siteSearch(root,q,signal){
             pending.push(async()=>{
               const data=await siteJson(path+'/film/'+encodeURIComponent(film.slug),signal);
               heading.textContent=data.title || film.title;
+              showSitePlayers(box,data,film);
               meta.textContent=[data.year || film.year,data.genre].filter(Boolean).join(' · ');
             });
             continue;
@@ -1870,7 +1884,9 @@ function doSearch(){
     const label=line(root,'h3','ЛордФильм');
     lordChoices(root,{url:q},label);
     siteJson('/lordfilm/film/'+slug,searchController.signal).then(data=>{
-      if(id===searchSeq)label.textContent=data.title;
+      if(id!==searchSeq)return;
+      label.textContent=data.title || 'ЛордФильм';
+      showSitePlayers(root,data,{});
     }).catch(()=>{});
     return;
   }

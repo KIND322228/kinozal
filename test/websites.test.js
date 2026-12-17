@@ -97,3 +97,31 @@ test('ЛордФильм: название из постера, тип и год
   const item=await (await get('/lordfilm/film/3920')).json();
   assert.deepEqual(item,{title:'Внешние отмели',genre:'Сериалы',year:'2020',results:[]});
 });
+test('API Anything дополняет карточку публичным iframe без повторного запроса',async t=>{
+  let count=0;
+  const get=await appFor(t,()=>{
+    count++;
+    return '<html><body><div class="page__poster"><img alt="Кино"></div>'+
+      '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>'+
+      '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>'+
+      '<iframe src="https://example.org/embed/abcdefghijk"></iframe>'+
+      '<iframe data-src="https://rutube.ru/play/embed/0123456789abcdef0123456789abcdef/"></iframe>'+
+      '<iframe src="https://rutube.ru/play/embed/11111111111111111111111111111111/?p=private"></iframe></body></html>';
+  });
+  const a=await get('/lordfilm/film/123');
+  assert.equal(a.headers.get('x-kadr-parser'),'api-anything+scrape-it');
+  const data=await a.json();
+  assert.equal(data.title,'Кино');
+  assert.deepEqual(data.results.map(x=>[x.source,x.id]),[['youtube','abcdefghijk'],['rutube','0123456789abcdef0123456789abcdef']]);
+  assert.equal((await get('/lordfilm/film/123')).status,200);
+  assert.equal(count,1);
+});
+test('Scrape-It работает независимо при отключённом API Anything',async t=>{
+  const before=process.env.KADR_API_ANYTHING;
+  process.env.KADR_API_ANYTHING='0';
+  t.after(()=>{if(before===undefined)delete process.env.KADR_API_ANYTHING;else process.env.KADR_API_ANYTHING=before;});
+  const get=await appFor(t,()=>'<html><body><h1>Кино</h1><div class="modal-video-player__tab" data-tab-src="https://www.youtube.com/embed/abcdefghijk"></div></body></html>');
+  const r=await get('/mosfilm/film/test');
+  assert.equal(r.headers.get('x-kadr-parser'),'scrape-it');
+  assert.equal((await r.json()).results[0].id,'abcdefghijk');
+});
