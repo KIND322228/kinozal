@@ -128,6 +128,12 @@ body.fs:not(.chat) #float { display: block; }
 #seasonList.versions .ib{min-width:44px;padding:0;height:44px}
 #seasonTitle{font-size:19px;color:var(--text)}
 #searchResults section>button{margin-top:8px}
+#sources{overflow-x:auto;scrollbar-width:none}
+#sources button{flex:1 0 auto;min-width:50px;padding-inline:7px}
+#searchResults .siteFilm{width:100%;height:auto;color:var(--text);white-space:normal;text-align:left}
+.siteFilm .meta,.siteFilm .title{display:block}
+.siteFilm + div{margin:10px 0 16px;padding:4px 10px 10px;border-left:3px solid var(--accent)}
+.siteFilm + div > div{margin-top:8px;font-size:14px}
 </style>
 <link rel="stylesheet" href="assets/kadr.css">
 </head>
@@ -320,8 +326,8 @@ body.fs:not(.chat) #float { display: block; }
 
 <div id="searchPanel" class="panel hide">
   <div class="panel-head"><b>Поиск</b><button id="searchClose" class="ib" aria-label="Закрыть"><svg class="i phIcon" aria-hidden="true"><use href="#iX"/></svg></button></div>
-  <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="searchInput" aria-label="Поиск" maxlength="100" type="search" enterkeyhint="search" placeholder="Название фильма или сериала"></div>
-  <div id="sources"><button data-id="all" aria-pressed="true">Все</button><button data-id="rutube">Rutube</button><button data-id="tmdb">TMDB</button><button data-id="youtube">YouTube</button></div>
+  <div class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="searchInput" aria-label="Поиск" maxlength="500" type="search" enterkeyhint="search" placeholder="Название или ссылка на видео"></div>
+  <div id="sources"><button data-id="all" aria-pressed="true">Все</button><button data-id="rutube">Rutube</button><button data-id="tmdb">TMDB</button><button data-id="youtube">YouTube</button><button data-id="sites">Сайты</button></div>
   <div id="suggestions">
   <h3>Кино на вечер</h3><div id="quick"></div>
   <p>Выберите фильм или введите название в поиске.</p>
@@ -1670,6 +1676,73 @@ async function requestResults(source,q,ru=false){
   if(data.warn?.length && !data.results?.length) throw Error(data.warn.join('. '));
   return data.results || [];
 }
+async function siteJson(path,signal){
+  const res=await api('/api/sites'+path,signal);
+  if(!res.ok)throw Error('Не удалось загрузить данные сайта.');
+  return res.json();
+}
+async function siteSearch(root,q,signal){
+  const status=line(root,'p','Загружаю список сайтов…');
+  try{
+    const sites=await siteJson('',signal);
+    status.remove();
+    for(const site of sites){
+      const section=line(root,'section','');
+      line(section,'h3',site.name);
+      const note=line(section,'p','Ищу фильмы…');
+      const path='/'+encodeURIComponent(site.id);
+      siteJson(path+'/search?'+new URLSearchParams({q}),signal).then(({results})=>{
+        if(!results.length){note.textContent='На сайте нет результатов.';return;}
+        note.remove();
+        for(const film of results){
+          const toggle=line(section,'button','');
+          toggle.className='sitem siteFilm';
+          toggle.setAttribute('aria-expanded','false');
+          if(film.poster){
+            const pic=new Image();pic.loading='lazy';pic.alt='';pic.referrerPolicy='no-referrer';
+            pic.src=film.poster;pic.onerror=()=>pic.remove();toggle.append(pic);
+          }
+          const info=line(toggle,'span','');info.className='info';
+          line(info,'b',film.title).className='title';
+          line(info,'span',[film.year,film.genre].filter(Boolean).join(' · ')).className='meta';
+          const label=line(info,'span','Выбрать плеер');label.className='src';
+          const box=line(section,'div','');box.hidden=true;
+          const link=line(box,'a','Открыть на сайте ↗');
+          link.href=film.url;link.target='_blank';link.rel='noopener noreferrer';
+          const options=line(box,'div','');
+          toggle.onclick=async()=>{
+            box.hidden=!box.hidden;
+            label.textContent=box.hidden?'Выбрать плеер':'Свернуть';
+            toggle.setAttribute('aria-expanded',String(!box.hidden));
+            if(box.hidden || options.childElementCount)return;
+            options.textContent='Загружаю плееры…';
+            toggle.disabled=true;
+            try{
+              const response=await siteJson(path+'/film/'+encodeURIComponent(film.slug),signal);
+              if(response.results.length)renderSearch(response.results.map(v=>({...v,poster:film.poster,year:film.year,title:film.title})),options);
+              else options.textContent='Откройте фильм на сайте, чтобы посмотреть доступные варианты.';
+            }catch{options.textContent='Плееры недоступны. Сверните и откройте карточку для повтора.';}
+            finally{toggle.disabled=false;}
+          };
+        }
+      }).catch(()=>{note.textContent='Сайт не ответил. Повторите поиск позже.'});
+    }
+  }catch{status.textContent='Не удалось загрузить список сайтов.';}
+}
+function videoLink(q){
+  let u;
+  try{u=new URL(q);}catch{return;}
+  if(!['http:','https:'].includes(u.protocol))return;
+  const host=u.hostname.replace(/^(www|m)\./,'');
+  if(host==='rutube.ru'){
+    const id=u.pathname.match(/^\/(?:video|play\/embed|shorts)\/([a-f0-9]{32})\/?$/i)?.[1];
+    if(id)return {source:'rutube',id:id.toLowerCase(),title:'Открыть видео Rutube'};
+  }
+  if(['youtube.com','youtu.be','youtube-nocookie.com'].includes(host)){
+    const id=host==='youtu.be'?u.pathname.split('/')[1]:u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})\/?$/)?.[1];
+    if(id && /^[\w-]{11}$/.test(id))return {source:'youtube',id,title:'Открыть видео YouTube'};
+  }
+}
 function doSearch(){
   cancelSearch();
   backToSearch();
@@ -1681,11 +1754,16 @@ function doSearch(){
   $('suggestions').hidden=!!q;
   if(!q) return;
   if(q.length<2) return line(root,'p','Введите минимум два символа.');
-  const direct=q.match(/^https?:\/\/(?:www\.)?rutube\.ru\/(?:video|play\/embed|shorts)\/([a-f0-9]{32})\/?(?:[?#].*)?$/i);
+  const direct=videoLink(q);
   if(direct){
-    renderSearch([{source:'rutube',id:direct[1].toLowerCase(),title:'Открыть видео Rutube',type:'video',unverified:true}],root);
+    renderSearch([{...direct,type:'video',unverified:true}],root);
+    siteJson('/preview/'+direct.source+'/'+direct.id,searchController.signal).then(video=>{
+      if(id===searchSeq)renderSearch([video],root);
+    }).catch(()=>{}); // Ссылка работает и без метаданных.
     return;
   }
+  if(/^https?:\/\//i.test(q))return line(root,'p','Для предпросмотра вставьте публичную ссылку Rutube или YouTube. Другие ссылки можно открыть через пульт зала.');
+  if(filter==='sites')return siteSearch(root,q,searchController.signal);
   const sources=filter==='all'?['rutube','tmdb','youtube'].filter(s=>cfg[s]!==false):[filter];
   for(const source of sources){
     const block=line(root,'section','');
@@ -1781,7 +1859,7 @@ function renderSearch(items,box) {
     d.className = 'sitem';
     if (it.poster) {
       const img = document.createElement('img');
-      img.src = it.poster; img.alt = ''; img.loading = 'lazy';
+      img.referrerPolicy='no-referrer'; img.src = it.poster; img.alt = ''; img.loading = 'lazy';
       d.appendChild(img);
     } else {
       const pz = document.createElement('div'); pz.className = 'pz'; d.appendChild(pz);
@@ -1795,7 +1873,7 @@ function renderSearch(items,box) {
     m.className = 'meta';
     m.textContent = (it.year ? it.year + ' · ' : '') + (it.type === 'tv' ? 'сериал' : it.type === 'movie' ? 'фильм' : 'видео');
     const sp = document.createElement('div'); sp.className = 'src';
-    sp.textContent = { tmdb: 'TMDB', youtube: 'YouTube', rutube: 'Rutube' }[it.source] || it.source;
+    sp.textContent = { tmdb: 'TMDB', youtube: 'YouTube', rutube: 'Rutube', vk: 'VK Видео' }[it.source] || it.source;
     if(it.source==='tmdb') sp.textContent='Выбрать озвучку';
     else {
       m.textContent=[it.label,it.duration ? fmt(it.duration):'',it.overview,it.paid?'Платно':''].filter(Boolean).join(' · ');
@@ -1888,6 +1966,8 @@ function addToWatchlist(it, btn) {
       : 'https://vidsrc.to/embed/movie/' + it.id;
   } else if (it.source === 'youtube') {
     url = 'https://www.youtube.com/watch?v=' + it.id;
+  } else if (it.source === 'vk') {
+    url = 'https://vk.com/video'+it.id;
   } else if (it.source === 'rutube') {
     url = 'https://rutube.ru/video/' + it.id + '/';
   }
@@ -1912,6 +1992,8 @@ function playSearch(it, season, episode) {
     }
   } else if (it.source === 'youtube') {
     url = 'https://www.youtube.com/watch?v=' + it.id;
+  } else if (it.source === 'vk') {
+    url = 'https://vk.com/video'+it.id;
   } else if (it.source === 'rutube') {
     url = 'https://rutube.ru/video/' + it.id + '/';
   }

@@ -82,6 +82,7 @@ function authApi(req, res, next) {
 }
 
 // ---------- Поиск ----------
+require('./websites').install(app,authApi);
 const {searchRutube,rutubeFirstPage} = require('./rutube');
 const rutubeLibrary=[
   {id:'73f45f5ab5f6f0c1738e17f4dbf75cd8',title:'Внешние отмели',year:'2020',
@@ -442,7 +443,7 @@ function posterUrl(value) {
   if(typeof value!=='string' || value.length>600) return '';
   try {
     const u=new URL(value);
-    return u.protocol==='https:' && ['image.tmdb.org','i.ytimg.com','pic.rutube.ru'].includes(u.hostname) ? u.href : '';
+    return u.protocol==='https:' && ['image.tmdb.org','i.ytimg.com','pic.rutube.ru','pic.rtbcdn.ru','www.mosfilm.ru'].includes(u.hostname) ? u.href : '';
   }catch{return '';}
 }
 const titleFor = r => r.title || store.watch.find(it=>it.url===r.url)?.title || '';

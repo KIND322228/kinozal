@@ -1,0 +1,20 @@
+{
+  "mosfilm": {
+    "name": "Мосфильм",
+    "origin": "https://www.mosfilm.ru",
+    "search": "/cinema/films/",
+    "parameter": "search",
+    "pagePrefix": "/cinema/films/",
+    "listItem": "a.catalog-list__card",
+    "fields": {
+      "title": ".card-shiny__title",
+      "year": ".card-shiny__bottom span:first-child",
+      "genre": ".card-shiny__bottom span:last-child",
+      "poster": {"selector":"img","attr":"data-src"},
+      "url": {"attr":"href"}
+    },
+    "heading": "h1",
+    "player": ".modal-video-player__tab[data-tab-src]:not([data-filter-name])",
+    "playerAttr": "data-tab-src"
+  }
+}

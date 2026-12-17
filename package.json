@@ -6,17 +6,19 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check rutube.js && node --check youtube.js",
+    "check": "node --check server.js && node --check rutube.js && node --check youtube.js && node --check websites.js",
     "test:ui": "python3 qa/browser.py",
     "test": "node --test"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=18.17"
   },
   "dependencies": {
+    "cheerio": "1.0.0",
     "compression": "^1.8.2",
     "express": "^4.19.2",
     "grammy": "^1.30.0",
+    "scrape-it": "6.1.10",
     "socket.io": "^4.7.5"
   },
   "devDependencies": {
