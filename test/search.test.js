@@ -142,3 +142,77 @@ test('Ручной поиск — неверный формат не кешир�
   await assert.rejects(rutubeFirstPage('Формат',async()=>({ok:true,json:async()=>({results:[{}]})})),/format/);
   assert.equal((await rutubeFirstPage('Формат',async()=>({ok:true,json:async()=>[video('Нашлось',71)]}))).length,1);
 });
+
+const {createRutubeSearch}=require('../rutube');
+test('403 → Brave: один запрос на двоих, только прямые ссылки Rutube, исходный порядок',async()=>{
+  let direct=0,web=0;
+  const q='Поиск & кино';
+  const fetchT=async(url,opts)=>{
+    const u=new URL(url);
+    if(u.hostname==='rutube.ru'){
+      direct++;
+      assert.ok(!opts.headers['X-Subscription-Token']);
+      return {ok:false,status:403};
+    }
+    web++;
+    assert.equal(u.origin,'https://api.search.brave.com');
+    assert.equal(opts.headers['X-Subscription-Token'],'fixture');
+    assert.equal(u.searchParams.get('q'),'site:rutube.ru/video/ '+q);
+    const entries=[{url:'https://rutube.ru.example/video/'+'a'.repeat(32)+'/'},
+      {url:'https://rutube.ru/channel/123/'},...[1,1,2,3,4,5,6,7,8].map(i=>({
+        url:'https://rutube.ru/video/'+video('',i).id+'/?from=search',
+        title:'<strong>Ролик</strong> '+i,thumbnail:{src:'https://example.org/a'}}))];
+    return {ok:true,json:async()=>({web:{results:entries}})};
+  };
+  const lookup=createRutubeSearch(fetchT,'fixture');
+  const [results,other]=await Promise.all([lookup(q),lookup(q)]);
+  assert.deepEqual(results,other);
+  assert.deepEqual(results.map(x=>x.title),[1,2,3,4,5,6,7].map(i=>'Ролик '+i));
+  assert.ok(results.every(x=>x.via==='web' && x.source==='rutube' && !x.poster));
+  assert.deepEqual([direct,web],[1,1]);
+});
+test('Кеш после отказа двух сервисов и повторный запрос после паузы',async()=>{
+  let now=Date.now(),calls=0;
+  const mock=async url=>{
+    if(url.includes('brave.com'))return {ok:false,status:503};
+    calls++;
+    if(calls===2)return {ok:false,status:403};
+    return {ok:true,json:async()=>[video('Кино',calls)]};
+  };
+  const real=Date.now;
+  Date.now=()=>now;
+  try{
+    const lookup=createRutubeSearch(mock,'fixture',[],{},()=>now);
+    const q='Проверка кеша 984';
+    assert.equal((await lookup(q))[0].id,video('',1).id);
+    now+=121000;
+    assert.equal((await lookup(q))[0].via,'cache');
+    await assert.rejects(lookup('Другая строка 984'),/blocked/);
+    assert.equal(calls,2);
+    now+=61000;
+    assert.equal((await lookup(q))[0].id,video('',3).id);
+  }finally{Date.now=real;}
+});
+test('Render без ключа: сохранённая выдача только для запрошенного названия',async()=>{
+  let calls=0;
+  const lookup=createRutubeSearch(async()=>{calls++;return {ok:false,status:403}});
+  const found=await lookup('Внешние отмели');
+  assert.ok(found.length>0 && found.every(x=>x.via==='cache' && x.unverified));
+  assert.equal((await lookup('Мосфильм')).length,7);
+  await assert.rejects(lookup('Внешние отмели 7 сезон 2 серия'),/blocked/);
+  assert.equal(calls,1);
+});
+test('Пустой ответ Rutube → веб-поиск, при успехе Rutube ключ не нужен',async()=>{
+  let web=0;
+  const lookup=createRutubeSearch(async url=>{
+    if(url.includes('brave.com')){
+      web++;
+      return {ok:true,json:async()=>({web:{results:[{url:'https://rutube.ru/video/'+'b'.repeat(32)+'/'}]}})};
+    }
+    return {ok:true,json:async()=>new URL(url).searchParams.get('query')==='Найдено 928'?[video('Короткий ролик',1,5)]:[]};
+  },'fixture');
+  assert.equal((await lookup('Найдено 928'))[0].duration,5);
+  assert.equal(web,0);
+  assert.equal((await lookup('Пусто 928'))[0].via,'web');
+  assert.equal(web,1);
+});

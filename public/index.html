@@ -266,14 +266,13 @@ body.fs:not(.chat) #float { display: block; }
   </div>
   <div id="fsTransport"></div>
   <div id="side" class="talking">
-    <div id="tport">
-      <button id="bmBtn" class="tile tool" aria-label="Моменты"><svg class="i phIcon" aria-hidden="true"><use href="#iBookmarkPlus"/></svg><span>Закладки</span></button><button id="tBack" class="rc" aria-label="Назад на 10 секунд"><svg class="i phIcon" aria-hidden="true"><use href="#iBack"/></svg> <span>10</span></button>
-      <button id="tPlay" aria-label="Пауза"><svg id="icPause" class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg><svg id="icPlay" class="i f hide" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
-      <button id="tFwd" class="rc" aria-label="Вперёд на 10 секунд"><svg class="i phIcon" aria-hidden="true"><use href="#iNext"/></svg> <span>10</span></button>
-    <button id="force" class="tile tool" aria-label="Синхронизировать"><svg class="i phIcon" aria-hidden="true"><use href="#iRefreshCw"/></svg><span>Синхр.</span></button></div>
     <div id="tl">
+      <button id="bmBtn" class="tile tool" aria-label="Моменты"><svg class="i phIcon" aria-hidden="true"><use href="#iBookmarkPlus"/></svg><span>Закладки</span></button>
+      <div id="timeline">
       <div id="tlTrack"><div id="tlBar"><div id="tlFill"></div></div><div id="tlMarks"></div><div id="tlThumb" class="hide"></div></div>
       <div id="tlTimes"><span id="tCur">0:00</span><span id="drift25"></span><span id="roomCode"></span><span id="tDur">--:--</span></div>
+    </div>
+      <button id="force" class="tile tool" aria-label="Синхронизировать"><svg class="i phIcon" aria-hidden="true"><use href="#iRefreshCw"/></svg><span>Синхр.</span></button>
     </div>
     <div id="manual" hidden>
       <div class="manualBar">
@@ -290,7 +289,7 @@ body.fs:not(.chat) #float { display: block; }
     </div>
     <button id="episode25" class="sec sm" hidden></button>
     <div class="remote25"><button class="sec sm" id="sound25">Звук и качество</button><button class="sec sm" id="alternatives25">Другие источники</button></div>
-    <div class="roomTabs"><button id="talk" aria-pressed="true"><svg class="i phIcon" aria-hidden="true"><use href="#iChat"/></svg> Чат</button><button id="remote" aria-pressed="false"><svg class="i phIcon" aria-hidden="true"><use href="#iSliders"/></svg> Пульт</button><div id="voiceSlot"></div></div>
+    <div class="roomTabs"><button id="talk" aria-pressed="true"><svg class="i phIcon" aria-hidden="true"><use href="#iChat"/></svg> Чат</button><button id="remote" aria-pressed="false"><svg class="i phIcon" aria-hidden="true"><use href="#iSliders"/></svg> Зал</button><div id="voiceSlot"></div></div>
     <div id="tiles">
       <button id="newv" class="tile"><svg class="i phIcon" aria-hidden="true"><use href="#iClapperboard"/></svg><span>Видео</span></button>
       <button id="ready" class="tile"><svg class="i phIcon" aria-hidden="true"><use href="#iCircleCheck"/></svg><span id="readyTxt">Готов?</span></button>
@@ -355,7 +354,7 @@ body.fs:not(.chat) #float { display: block; }
 <!-- ===== Оверлеи ===== -->
 <div id="count" class="hide"></div>
 <div id="offline" class="hide">Нет связи, переподключаюсь…</div>
-<div id="fsCtl"><button id="lock25">Блок</button><button id="fsControls" aria-label="Показать или скрыть пульт"><svg class="i phIcon" aria-hidden="true"><use href="#iSliders"/></svg></button><button id="fsChat" aria-label="Чат"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button><button id="fsExit" aria-label="Выйти из полного экрана"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="fsCtl"><button id="lock25">Блок</button><button id="fsControls" aria-label="Показать или скрыть шкалу с закладками"><svg class="i phIcon" aria-hidden="true"><use href="#iSliders"/></svg></button><button id="fsChat" aria-label="Чат"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button><button id="fsExit" aria-label="Выйти из полного экрана"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="float"></div>
 
 <script src="assets/embla.js"></script>
@@ -368,7 +367,7 @@ body.fs:not(.chat) #float { display: block; }
     3. Утилиты             10. «Посмотрим вместе»
     4. Связь с сервером    11. Закладки
     5. Плеер               12. Поиск
-    6. Пульт и таймлайн    13. Запуск
+    6. Шкала и закладки    13. Запуск
     7. Комната             
    ========================================================================== */
 
@@ -688,14 +687,14 @@ function findSyncedVideo(title,source){
 function showSitePlayers(box,data,film){
   if(!data.results?.length){
     const status=box.querySelector('.manualNotice');
-    if(status)status.textContent='Плеер с общим пультом не найден. В зале каждый запускает видео вручную по отсчёту.';
+    if(status)status.textContent='Плеер с синхронизацией не найден. В зале каждый запускает видео вручную по отсчёту.';
     return;
   }
   const players=document.createElement('section');
   line(players,'p','Плееры со страницы фильма');
   const list=line(players,'div','');
   renderSearch(data.results.map(item=>({...item,poster:film.poster,year:film.year,
-    label:item.source==='vk'?'Ограниченная синхронизация':'Общий пульт'})),list);
+    label:item.source==='vk'?'Ограниченная синхронизация':'Синхронизация'})),list);
   box.prepend(players);
 }
 function lordChoices(box,film,heading){
@@ -826,7 +825,7 @@ async function setup(url) {
     $('player').appendChild(mkIframe(src));
   } else {
     kind = 'v';
-    vid = document.createElement('video'); vid.controls = false; vid.playsInline = true; // родной плеер не показываем: управление через наш пульт
+    vid = document.createElement('video'); vid.controls = true; vid.playsInline = true;
     $('player').appendChild(vid);
     if (/\.m3u8/i.test(src) && (window.MediaSource || window.ManagedMediaSource)) {
       loadHls().then(() => {
@@ -838,10 +837,10 @@ async function setup(url) {
         tg.showAlert('Не удалось загрузить модуль для m3u8. Попробуйте mp4 или другую ссылку.');
       });
     } else vid.src = src;
-    vid.onerror = () => { if (current === generation) tg.showAlert('Не удалось загрузить видео. На пульте выберите «Другие источники».'); };
+    vid.onerror = () => { if (current === generation) tg.showAlert('Не удалось загрузить видео. Во вкладке «Зал» выберите «Другие источники».'); };
     vid.onplay = () => { lastEvt = Date.now(); if (!st.playing) send('play'); };
     vid.onpause = () => { lastEvt = Date.now(); if (st.playing && !vid.seeking && !vid.ended) send('pause'); };
-    vid.onseeked = () => { lastEvt = Date.now(); if (Math.abs(vid.currentTime - expected()) > 1.5) send('seek'); };
+    vid.onseeked = () => { lastEvt = Date.now(); if (Math.abs(vid.currentTime - expected()) > (st.playing ? 1.5 : .08)) send('seek'); };
     vid.onended = finishPlayback;
     media25(vid);
     vid.onloadedmetadata = () => apply(expected(), st.playing);
@@ -921,7 +920,7 @@ sock.on('state', (s) => {
   setFilm(s);
   st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
   if (s.url !== curUrl) {setup(s.url);rememberRoom();} else apply(expected(), st.playing, s.seek);
-  if (fs) showTransport();
+
   tlTick();
 });
 
@@ -955,7 +954,7 @@ $('nvb').onclick = () => {
   $('nv').classList.add('hide');
 };
 
-/* ---------- 6. ПУЛЬТ И ТАЙМЛАЙН: пауза, ±10 секунд, шкала с закладками ---------- */
+/* ---------- 6. ШКАЛА И ЗАКЛАДКИ ---------- */
 const fmt = (s) => {
   s = Math.max(0, Math.floor(s || 0));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -971,9 +970,6 @@ function duration() {
 }
 // Команды уходят на сервер, а он рассылает новое состояние всем (и нам тоже), поэтому локально ничего не двигаем
 function seekTo(t) { if (!can()) return deny(); sock.emit('ctl', { a: 'seek', t: Math.min(duration() || Infinity, Math.max(0, t)) }); }
-$('tBack').onclick = () => seekTo(expected() - 10);
-$('tFwd').onclick = () => seekTo(expected() + 10);
-$('tPlay').onclick = () => { if (!can()) return deny(); sock.emit('ctl', { a: st.playing ? 'pause' : 'play', t: !st.playing && duration() && expected() >= duration() - 0.05 ? 0 : expected() }); };
 $('tlTrack').onclick = (e) => {
   const d = duration(); if (!d) return;
   const r = $('tlTrack').getBoundingClientRect();
@@ -987,7 +983,7 @@ function renderMarks(d) {
 }
 function tlTick() {
   if (!room) return;
-  // Плееры в iframe (vidsrc, VK) мы не контролируем: пульт и шкалу прячем
+  // Плееры в iframe (vidsrc, VK) мы не контролируем: закладки и шкалу прячем
   if(kind==='manual')manualTick();
   const nosync = kind==='manual' || !kind || (kind === 'v' && !vid);
   $('room').classList.toggle('nosync', nosync);
@@ -1002,8 +998,6 @@ function tlTick() {
   const pct = d ? Math.min(100, Math.max(0, (t / d) * 100)) : 0;
   $('tlFill').style.width = pct + '%';
   const th = $('tlThumb'); th.classList.toggle('hide', !d); th.style.left = pct + '%';
-  $('icPause').classList.toggle('hide', !st.playing); $('icPlay').classList.toggle('hide', st.playing);
-  $('tPlay').setAttribute('aria-label', st.playing ? 'Пауза' : 'Пуск');
   const key = bmData.map(b => b.t).join(',') + ':' + Math.round(d);
   if (key !== marksKey) { marksKey = key; renderMarks(d); }
 }
@@ -1279,11 +1273,11 @@ function showTransport() {
 }
 function setFs(on) {
   fs = on;
-  if (on) $('fsTransport').append($('tl'), $('tport'));
-  else $('side').prepend($('tport'), $('tl'));
+  if (on) $('fsTransport').append($('tl'));
+  else $('side').prepend($('tl'));
   document.body.classList.toggle('fs', on);
   if (!on) document.body.classList.remove('chat');
-  showTransport();
+  $('fsTransport').classList.add('faded');
   try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) on ? tg.requestFullscreen() : tg.exitFullscreen(); } catch (e) {}
   syncBackButton();
 }
@@ -1330,12 +1324,11 @@ $('fsControls').onclick = () => {
   if ($('fsTransport').classList.contains('faded')) showTransport();
   else $('fsTransport').classList.add('faded');
 };
-$('left').addEventListener('pointerdown', () => { if (fs) showTransport(); });
+
 $('fsTransport').addEventListener('pointerdown', showTransport);
 $('fsExit').onclick = () => setFs(false);
 $('fsChat').onclick = () => {
   if(document.body.classList.toggle('chat')) $('fsTransport').classList.add('faded');
-  else showTransport();
   $('chat').scrollTop = 1e9;
 };
 
@@ -1899,7 +1892,7 @@ function doSearch(){
     }).catch(()=>{}); // Ссылка работает и без метаданных.
     return;
   }
-  if(/^https?:\/\//i.test(q))return line(root,'p','Для предпросмотра вставьте публичную ссылку Rutube или YouTube. Другие ссылки можно открыть через пульт зала.');
+  if(/^https?:\/\//i.test(q))return line(root,'p','Для предпросмотра вставьте публичную ссылку Rutube или YouTube. Другие ссылки можно открыть во вкладке «Зал».');
   if(filter==='sites')return siteSearch(root,q,searchController.signal);
   const sources=filter==='all'?['rutube','tmdb','youtube'].filter(s=>cfg[s]!==false):[filter];
   for(const source of sources){
@@ -1916,7 +1909,9 @@ function doSearch(){
     }).then(items=>{
       if(id!==searchSeq) return;
       status.textContent=items.length?'':source==='rutube'?'Rutube не вернул доступных видео. Попробуйте поиск на сайте.':'Совпадений нет.';
-      if(items[0]?.searchTerm)status.textContent='Результаты по запросу «'+items[0].searchTerm+'»';
+      if(items[0]?.via==='web')status.textContent='Видео Rutube из поиска Brave';
+      else if(items[0]?.via==='cache')status.textContent='Сохранённая выдача Rutube. Доступность видео могла измениться.';
+      else if(items[0]?.searchTerm)status.textContent='Результаты по запросу «'+items[0].searchTerm+'»';
       else if(items.length)status.remove();
       else if(source==='rutube')button25(block,'Повторить поиск',doSearch);
       if(source==='rutube')return renderSearch(items.slice(0,7),cards);
@@ -2022,6 +2017,8 @@ function renderSearch(items,box) {
     else {
       m.textContent=[it.label,it.duration ? fmt(it.duration):'',it.overview,it.paid?'Платно':''].filter(Boolean).join(' · ');
       if(it.audioRu) sp.textContent+=' · Русский звук';
+      if(it.via==='web')sp.textContent+=' · Brave';
+      if(it.via==='cache')sp.textContent+=' · Из кеша';
       if(it.reserve) sp.textContent+=' · Резервная ссылка';
       if(it.unverified) sp.textContent+=' · Доступность не проверена';
       if(it.tag) sp.textContent+=' · Озвучка';

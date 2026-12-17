@@ -83,12 +83,13 @@ function authApi(req, res, next) {
 
 // ---------- Поиск ----------
 require('./websites').install(app,authApi);
-const {searchRutube,rutubeFirstPage} = require('./rutube');
+const {createRutubeSearch} = require('./rutube');
 const rutubeLibrary=[
   {id:'73f45f5ab5f6f0c1738e17f4dbf75cd8',title:'Внешние отмели',year:'2020',
     description:'1 сезон 1 серия',duration:3208,author:'fozzep',
     thumbnail_url:'https://pic.rtbcdn.ru/video/2026-09-07/0f/4f/0f4f3b57085561b9b54929eadb0010c8.jpg'}
 ];
+const findRutube=createRutubeSearch(fetchT,process.env.BRAVE_SEARCH_API_KEY?.trim(),rutubeLibrary);
 const TMDB_KEY = process.env.TMDB_KEY || '';
 const {searchYouTube,getYouTubeKey} = require('./youtube');
 const YT_KEY = getYouTubeKey();
@@ -219,13 +220,14 @@ app.get('/search', authApi, async (req, res) => {
         reserve=rutubeLibrary.filter(v=>v.title.toLowerCase()===title)
           .map(v=>({source:'rutube',type:'video',id:v.id,title:v.title,label:v.description,
             duration:v.duration,overview:v.author,poster:v.thumbnail_url,reserve:true,unverified:true}));
-        const page=await rutubeFirstPage(query,fetchT);
+        const page=await findRutube(query);
         reserve=reserve.filter(v=>!page.some(x=>x.id===v.id));
         return page;
       }
-      return await searchRutube(query,true,fetchT,rutubeLibrary);
+      return await findRutube(query,true);
     } catch (e) {
-      const reason = e.message==='format' || e instanceof SyntaxError ? 'не удалось прочитать ответ сервиса.'
+      const reason = ['blocked','HTTP 403','HTTP 429'].includes(e.message) ? 'поиск временно недоступен. Откройте сайт и вставьте ссылку на ролик в строку поиска.'
+        : e.message==='format' || e instanceof SyntaxError ? 'не удалось прочитать ответ сервиса.'
         : e.message==='empty' ? 'сервис вернул пустые ответы. Повторите поиск позже или вставьте ссылку на видео.'
         : e.message==='filtered' ? 'в полученной выдаче нет совпадений по названию или серии.'
         : e.name === 'TimeoutError' ? 'истекло время ожидания'

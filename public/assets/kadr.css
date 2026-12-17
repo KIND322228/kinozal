@@ -136,7 +136,7 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 /* Зал */
 #room,#side{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
 #room{width:min(100%,660px);margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-#topbar,#who,#net,#tport,#react,#send,#nv,.roomTabs,.roomTabs button,.rc,#tiles{display:flex;align-items:center;gap:8px}
+#topbar,#who,#net,#react,#send,#nv,.roomTabs,.roomTabs button,#tiles{display:flex;align-items:center;gap:8px}
 #topbar{padding:10px 14px}
 #leave,#invite,#sendBtn{border-radius:50%;background:var(--panel);color:var(--text);flex:none}
 #invite,#sendBtn{background:var(--primary);color:white}
@@ -160,21 +160,23 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 #mode{right:auto;left:9px;height:36px;font-size:12px;padding:0 11px}
 #side{padding:0 16px 10px;overflow:auto;gap:9px}
 #side>*{flex-shrink:0}
-#tl{order:-1;padding:2px 6px 0}
+#tl{order:-1;display:flex;align-items:center;gap:8px}
+#timeline{flex:1;min-width:0}
+#tl button{flex:none}
+#tlTimes{flex-wrap:wrap;gap:3px}
+@media(max-width:390px){#tl #drift25{display:none}}
+body.fs #fsCtl{top:calc(10px + env(safe-area-inset-top) + var(--tg-content-safe-area-inset-top,0px));bottom:auto}
+body.fs.chat #fsCtl{bottom:auto}
 #tlTrack{height:26px;cursor:pointer;position:relative;touch-action:none}
 #tlBar,#tlMarks{position:absolute;inset:11px 0;height:5px;border-radius:10px}
 #tlBar{background:var(--panel2)}
 #tlFill{height:100%;background:var(--accent);border-radius:10px}
 #tlThumb,.mk{position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--accent);height:14px;width:14px;border-radius:100%}
 .mk{width:6px;height:10px;background:#ff9761}
-#tlTimes,#tport,#react{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
-#tport{margin:-3px 0 4px}
-#tport button,#react button,#sendBtn{display:grid;place-items:center;padding:0;border-radius:50%;width:44px;height:44px}
-#tport button:not(#tPlay),#react button{background:var(--panel);color:var(--text)}
-#tport .rc{display:flex!important;justify-content:center;gap:1px;font-size:12px;background:none!important}
-.tool span,.talking #tiles,.talking #nv,body:not(.fs) #side:not(.talking) :is(#chat,#send,#react),.nosync #tport,.nosync #tl,body.fs .roomTabs{display:none}
-#tport #tPlay{height:56px;width:56px;box-shadow:0 5px 16px #4548ee33}
-#tPlay .i{height:28px;width:28px}
+#tlTimes,#react{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+#tl button,#react button,#sendBtn{display:grid;place-items:center;padding:0;border-radius:50%;width:44px;height:44px}
+#tl button,#react button{background:var(--panel);color:var(--text)}
+.tool span,.talking #tiles,.talking #nv,body:not(.fs) #side:not(.talking) :is(#chat,#send,#react),.nosync #tl,body.fs .roomTabs{display:none}
 .roomTabs{background:var(--panel2);padding:4px;gap:2px;border-radius:25px}
 .roomTabs>*{flex:1}
 .roomTabs button{width:100%;padding:0 3px;justify-content:center;border-radius:22px;height:40px;font-size:14px;gap:5px;color:var(--muted);background:none}
@@ -204,7 +206,7 @@ body.fs.chat #side{background:var(--bg);padding-top:12px}
  body:not(.fs) #left{grid-area:1/1/3/2;aspect-ratio:auto;margin:0;border-radius:0}
  #topbar,#side{grid-column:2}
 }
-@media(max-height:680px){#side{gap:4px}#topbar{padding-block:5px}#tport #tPlay{width:44px;height:44px}}
+@media(max-height:680px){#side{gap:4px}#topbar{padding-block:5px}}
 
 /* Для экранов высокой плотности с крупными карточками. */
 @media(min-width:540px) and (min-resolution:2dppx){
@@ -221,8 +223,7 @@ body.fs #room:not(.nosync) #fsTransport:not(.faded){
   box-shadow:0 6px 24px #11133035;
 }
 #room.nosync ~ #fsCtl #fsControls{display:none}
-#fsTransport #tport{margin:0}
-#fsTransport #tport #tPlay{width:44px;height:44px}
+#fsTransport 
 #fsTransport #tl{padding-top:0}
 #fsTransport #tlTrack{height:24px}
 #fsTransport #tlTimes{margin-bottom:3px}

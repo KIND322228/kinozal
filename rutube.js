@@ -184,6 +184,11 @@ async function requestRutube(query,russian,fetchT) {
   return result.slice(0,15);
 }
 // Резерв хранит только публичные ссылки. Никогда не подставляем другую серию.
+function savedVideos(query,russian,library){
+  const exact=library.filter(v=>baseTitle(query).toLowerCase()===v.title.toLowerCase() &&
+    (!v.year || !query.match(/(?:19|20)\d{2}/) || query.includes(v.year)));
+  return parseRutube(exact,query,russian);
+}
 const previous=new Map();
 async function searchRutube(query,russian,fetchT,library=[]){
   const key=clean(query).toLowerCase()+'|'+Boolean(russian);
@@ -197,9 +202,7 @@ async function searchRutube(query,russian,fetchT,library=[]){
     previous.set(key,{until:Date.now()+3600000,items:full.slice(0,5)});
     return live;
   }
-  const exact=library.filter(v=>baseTitle(query).toLowerCase()===v.title.toLowerCase() &&
-    (!v.year || !query.match(/(?:19|20)\d{2}/) || query.includes(v.year)));
-  const backup=[...(old?.until>Date.now()?old.items:[]),...parseRutube(exact,query,russian)];
+  const backup=[...(old?.until>Date.now()?old.items:[]),...savedVideos(query,russian,library)];
   const ids=new Set(live.map(x=>x.id));
   const recovered=[];
   for(const item of backup){
@@ -211,3 +214,74 @@ async function searchRutube(query,russian,fetchT,library=[]){
   return [...recovered,...live].slice(0,15);
 }
 module.exports={parseRutube,searchRutube,rutubeFirstPage};
+
+// Only direct public Rutube video links are playable. Never fetch a search result URL.
+async function webVideos(q,fetchT,key){
+  const params=new URLSearchParams({q:'site:rutube.ru/video/ '+q,count:'20',safesearch:'strict',search_lang:'ru'});
+  const response=await fetchT('https://api.search.brave.com/res/v1/web/search?'+params,{
+    redirect:'error',headers:{Accept:'application/json','X-Subscription-Token':key}
+  },5500);
+  if(!response.ok)throw Error('search '+response.status);
+  const rows=[];
+  for(const entry of (await response.json()).web?.results || []){
+    const id=String(entry?.url).match(/^https?:\/\/(?:www\.|m\.)?rutube\.ru\/video\/([a-f0-9]{32})\/?(?:[?#].*)?$/i)?.[1];
+    if(!id)continue;
+    const title=String(entry.title || 'Rutube').replace(/<[^>]+>/g,'').split(' - смотреть видео онлайн')[0];
+    const image=String(entry.thumbnail?.src || '');
+    rows.push({id,title,thumbnail_url:/^https:\/\/(?:imgs\.search\.brave\.com|pic\.rtbcdn\.ru|pic\.rutube\.ru)\//i.test(image)?image:''});
+  }
+  return rows;
+}
+
+function createRutubeSearch(fetchT,key='',library=[],seed=require('./rutube-cache.json'),clock=Date.now){
+  const recent=new Map(),pending=new Map();
+  let blockedUntil=0,webUntil=0;
+  async function lookup(q,ru,k){
+    const now=clock();
+    const old=recent.get(k);
+    if(old && old.fresh>now)return old.items;
+    let failure;
+    if(now>=blockedUntil){
+      try{
+        const items=ru ? await searchRutube(q,true,fetchT,library) : await rutubeFirstPage(q,fetchT);
+        if(items.length){
+          if(!items.some(x=>x.reserve)){
+            if(recent.size>=160)recent.delete(recent.keys().next().value);
+            recent.set(k,{items,fresh:now+120000,until:now+86400000});
+          }
+          return items;
+        }
+      }catch(e){
+        failure=e;
+        if(/^HTTP (403|429)$/.test(e.message))blockedUntil=clock()+60000;
+      }
+    }else failure=Error('blocked');
+
+    const convert=rows=>ru?parseRutube(rows,q,true).slice(0,7):firstVideos(rows);
+    if(key && clock()>=webUntil){
+      try{
+        const found=convert(await webVideos(q,fetchT,key));
+        if(found.length)return found.map(x=>({...x,via:'web',unverified:true}));
+      }catch(e){
+        if(/^search (401|403|429)$/.test(e.message))webUntil=clock()+60000;
+        failure ||= Error('web');
+      }
+    }
+    const term=clean(q).toLowerCase();
+    const snapshot=Object.hasOwn(seed,term)?seed[term]:[];
+    const cached=old && old.until>now?old.items:convert(snapshot);
+    if(cached.length)return cached.map(x=>({...x,via:'cache',unverified:true}));
+    if(ru){
+      const backup=savedVideos(q,true,library).map(x=>({...x,reserve:true,unverified:true}));
+      if(backup.length)return backup;
+    }
+    if(failure)throw failure;
+    return [];
+  }
+  return function search(q,ru=false){
+    const k=Number(ru)+':'+q.trim().toLowerCase();
+    if(!pending.has(k))pending.set(k,lookup(q,ru,k).finally(()=>pending.delete(k)));
+    return pending.get(k);
+  };
+}
+module.exports.createRutubeSearch=createRutubeSearch;

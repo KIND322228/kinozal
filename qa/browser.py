@@ -24,7 +24,7 @@ def local():
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     with tempfile.TemporaryDirectory() as td:
-        for f in ["server.js", "api-anything.js", "websites.js", "websites.json", "rutube.js", "youtube.js", "package.json"]:
+        for f in ["server.js", "api-anything.js", "websites.js", "websites.json", "rutube.js", "rutube-cache.json", "youtube.js", "package.json"]:
             shutil.copyfile(root / f, Path(td) / f)
         (Path(td) / "node_modules").symlink_to(
             root / "node_modules", target_is_directory=True
@@ -179,11 +179,11 @@ with local() as base, sync_playwright() as pw:
     c.click("#joinBtn")
     ready(c)
     check("Same room", c.inner_text("#roomCode").endswith(r))
-    a.click("#tPlay")
+    a.evaluate("vid.paused ? vid.play() : vid.pause()")
     c.wait_for_function("vid.currentTime>.4")
-    a.click("#tPlay")
+    a.evaluate("vid.paused ? vid.play() : vid.pause()")
     c.wait_for_function("vid.paused")
-    a.click("#tFwd")
+    a.evaluate("vid.currentTime += 10")
     a.wait_for_timeout(350)
     print("after jump", media(a), media(c))
     c.wait_for_function("vid.currentTime>10")
@@ -208,13 +208,13 @@ with local() as base, sync_playwright() as pw:
     a.wait_for_timeout(150)
     check(
         "Visible playback controls in fullscreen",
-        a.is_visible("#tPlay") or a.evaluate("vid.controls"),
+        a.locator("#tPlay,#tFwd,#tBack,#tport").count()==0 and a.evaluate("vid.controls"),
         a.evaluate(
             "Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth).map(b=>b.id)"
         ),
     )
     target = media(a)[0] + 10
-    a.click("#tFwd")
+    a.evaluate("vid.currentTime += 10")
     # Each client receives the room event and decodes the target frame independently.
     for participant in (a, c):
         participant.wait_for_function(
@@ -229,14 +229,14 @@ with local() as base, sync_playwright() as pw:
         abs(positions[0][1] - positions[1][1]) < 0.2,
         positions,
     )
-    a.click("#tPlay")
+    a.evaluate("vid.paused ? vid.play() : vid.pause()")
     c.wait_for_function("!vid.paused")
-    a.click("#tPlay")
+    a.evaluate("vid.paused ? vid.play() : vid.pause()")
     c.wait_for_function("vid.paused")
     a.click("#fsControls")
-    a.wait_for_selector("#tPlay", state="hidden")
+    a.wait_for_selector("#tl", state="visible")
     a.click("#fsControls")
-    check("Fullscreen controls toggle", a.is_visible("#tPlay"))
+    check("Fullscreen controls toggle", not a.is_visible("#tl"))
     a.click("#fsChat")
     check("Fullscreen chat visible", a.is_visible("#send"))
     for w, h in [(390, 844), (844, 390)]:
@@ -283,7 +283,7 @@ with local() as base, sync_playwright() as pw:
         a.input_value("#msg"),
     )
     a.fill("#msg", "")
-    a.click("#tPlay")
+    a.evaluate("vid.paused ? vid.play() : vid.pause()")
     a.wait_for_function("vid.currentTime>.3")
     c.click("#remote")
     c.click("#wlBtn")
@@ -298,7 +298,7 @@ with local() as base, sync_playwright() as pw:
     if a.is_visible("#wl"):
         a.click("#wlClose")
     c.click("#wlClose")
-    a.click("#tPlay")
+    a.evaluate("vid.paused ? vid.play() : vid.pause()")
     a.wait_for_function("vid.paused")
     leave(a)
     a.wait_for_selector("#recentOpen")
@@ -488,7 +488,7 @@ with local() as base, sync_playwright() as pw:
     check("Lock fullscreen",not demo.is_visible("#fsExit"))
     demo.click("#lock25")
     demo.click("#fsExit")
-    demo.locator("video").dblclick(position={"x":260,"y":70})
+    demo.evaluate("vid.currentTime=10")
     demo.wait_for_function("vid.currentTime>=9")
     leave(demo)
     demo.wait_for_selector("#continue25 button")
@@ -504,7 +504,7 @@ with local() as base, sync_playwright() as pw:
     player_tab.press("#searchInput","Enter")
     player_tab.wait_for_selector("#searchResults .sitem")
     check("Public player and manual mode coexist",
-          "Общий пульт" in player_tab.inner_text("#searchResults") and player_tab.is_visible(".lordOpen"))
+          "Синхронизация" in player_tab.inner_text("#searchResults") and player_tab.is_visible(".lordOpen"))
     player_tab.close()
     leader = tab(360, 760)
     guest = tab(390, 844)

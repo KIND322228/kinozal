@@ -228,13 +228,6 @@ function media25(el){
   el.volume=prefs.volume;
   el.onwaiting=()=>waitBuffer25(()=>vid===el && el.readyState<3 && !el.seeking);
   el.onplaying=()=>clearTimeout(bufferTimer);
-  let tapAt=0;
-  el.onpointerup=e=>{
-    const t=Date.now();
-    if(!locked25 && t-tapAt<330){
-      seekTo(expected()+(e.offsetX<el.clientWidth/2?-10:10));tapAt=0;
-    }else tapAt=t;
-  };
 }
 $('sound25').onclick=()=>{
   const dialog=$('mix25'), quality=$('quality25');
