@@ -99,7 +99,7 @@ app.get('/evening',authApi,async (req,res)=>{
         const unique=new Map();
         for(const m of data.results){
           if(!m?.title || m.adult || !m.poster_path || !m.release_date || m.release_date>new Date().toISOString().slice(0,10)) continue;
-          unique.set(m.title,{title:m.title,year:m.release_date.slice(0,4),genre:'TMDB',poster:'https://image.tmdb.org/t/p/w342'+m.poster_path});
+          unique.set(m.title,{source:'tmdb',id:m.id,type:'movie',title:m.title,year:m.release_date.slice(0,4),genre:'TMDB',poster:'https://image.tmdb.org/t/p/w342'+m.poster_path});
         }
         if(!unique.size) throw Error();
         picks=[...unique.values()];
@@ -111,6 +111,54 @@ app.get('/evening',authApi,async (req,res)=>{
   res.json({films:picks});
 });
 
+// Кэш каталога общий для зрителей. В ключах только тип раздела и номер записи.
+const catalogueCache = new Map();
+const shelves = { popular:'movie/popular', fresh:'movie/now_playing', series:'tv/top_rated' };
+function summary(m, type) {
+  return {
+    id:m.id, type, source:'tmdb', title:m.title || m.name,
+    year:(m.release_date || m.first_air_date || '').slice(0,4),
+    poster:m.poster_path ? 'https://image.tmdb.org/t/p/w342'+m.poster_path : '',
+    genre:m.vote_average ? '★ '+Number(m.vote_average).toFixed(1) : type==='tv'?'Сериал':'Фильм',
+    genres:m.genre_ids || [], overview:(m.overview || '').slice(0,900)
+  };
+}
+app.get('/catalogue',authApi,async(req,res)=>{
+  if(!TMDB_KEY) return res.status(503).json({error:'config'});
+  const section=String(req.query.section || ''), id=String(req.query.id || '');
+  const detail=['tv','movie'].includes(section) && /^\d{1,9}$/.test(id);
+  if(!detail && !Object.hasOwn(shelves,section)) return res.status(400).json({error:'section'});
+  const route=detail ? section+'/'+id : shelves[section];
+  const type=route.startsWith('tv/')?'tv':'movie';
+  const cached=catalogueCache.get(route);
+  if(cached && cached.until>Date.now()) return res.json(cached.data);
+  try {
+    const params=new URLSearchParams({language:'ru-RU',api_key:TMDB_KEY});
+    if(detail) params.set('append_to_response','credits,videos,recommendations');
+    const reply=await fetchT('https://api.themoviedb.org/3/'+route+'?'+params);
+    if(!reply.ok) throw Error();
+    const m=await reply.json();
+    if(m.adult) return res.status(404).json({error:'missing'});
+    const rows=items=>(items || []).filter(x=>!x.adult && (x.name || x.title)).map(x=>summary(x,type));
+    const data=detail ? {
+      ...summary(m,type), genres:(m.genres||[]).map(g=>g.name),
+      duration:m.runtime || m.episode_run_time?.[0] || 0,
+      cast:(m.credits?.cast||[]).slice(0,5).map(x=>x.name),
+      trailer:m.videos?.results?.find(x=>x.type==='Trailer' && x.site==='YouTube' && /^[\w-]{11}$/.test(x.key))?.key,
+      related:rows(m.recommendations?.results).slice(0,6)
+    } : {items:rows(m.results)};
+    if(catalogueCache.size>=120) catalogueCache.delete(catalogueCache.keys().next().value);
+    catalogueCache.set(route,{data,until:Date.now()+3600000});
+    res.json(data);
+  } catch { if(cached) return res.json(cached.data); res.status(502).json({error:'tmdb'}); }
+});
+
+function seriesInfo(o){
+  if(!o || !Number.isSafeInteger(o.id) || o.id<=0 || typeof o.title!=='string') return null;
+  const {season,episode}=o;
+  if(![season,episode].every(x=>Number.isSafeInteger(x)&&x>0&&x<10000)) return null;
+  return {id:o.id,title:o.title.slice(0,100),season,episode};
+}
 app.get('/search', authApi, async (req, res) => {
   const query = String(req.query.q || '').trim().slice(0, 100);
   if (query.length < 2) return res.json({ results: [] });
@@ -312,10 +360,10 @@ async function loadStore() {
     console.log('Store loaded:', store.watch.length, 'items');
     const h = rooms.get('home');
     if (h && !h.url && store.home.url) {
-      h.url = store.home.url; h.title = store.home.title || ""; h.pos = store.home.pos || 0; h.at = Date.now(); h.v++;
+      h.series=store.home.series; h.url = store.home.url; h.title = store.home.title || ""; h.pos = store.home.pos || 0; h.at = Date.now(); h.v++;
       io.to('home').emit('state', stateOf(h));
     }
-    if (h && h.url) store.home = { url: h.url, title:h.title, pos: curPos(h) };
+    if (h && h.url) store.home = { url: h.url, title:h.title, series:h.series, pos: curPos(h) };
     io.to('all').emit('wl', store.watch);
     if(h) io.to('home').emit('bm', marksFor(h));
     if (localWatch.length || h) save();
@@ -412,7 +460,7 @@ const newRoom = (id, o = {}) => ({
 function getHome() {
   let r = rooms.get('home');
   if (!r) {
-    r = newRoom('home', { url: store.home.url || '', title:store.home.title || '', pos: store.home.pos || 0, everyone: true });
+    r = newRoom('home', { url: store.home.url || '', series:store.home.series, title:store.home.title || '', pos: store.home.pos || 0, everyone: true });
     rooms.set('home', r);
   }
   return r;
@@ -420,7 +468,7 @@ function getHome() {
 
 function persistHome(r) {
   if (r.id !== 'home') return;
-  store.home = { url: r.url, title:r.title, pos: curPos(r) };
+  store.home = { url: r.url, title:r.title, series:r.series, pos: curPos(r) };
   save();
 }
 
@@ -437,7 +485,7 @@ setInterval(() => {
   if (r && r.members.size > 0 && r.playing) persistHome(r);
 }, 30000);
 
-const stateOf = (r) => ({ url: r.url, title:titleFor(r), film:filmKey(r.url), playing: r.playing, pos: r.pos, at: r.at, v: r.v });
+const stateOf = (r) => ({ url: r.url, title:titleFor(r), series:r.series || null, film:filmKey(r.url), playing: r.playing, pos: r.pos, at: r.at, v: r.v });
 const full = (r) => ({
   id: r.id,
   host: r.host,
@@ -619,13 +667,23 @@ io.on('connection', (s) => {
       r.url = m.url.trim();
       r.title = typeof m.title==='string' ? m.title.trim().slice(0,100) : '';
       io.to(r.id).emit('bm', marksFor(r));
-      r.pos = 0;
-      r.playing = false;
+      r.series = seriesInfo(m.series);
+      r.pos = Math.min(86400,num(m.start));
+      r.playing = !!r.series && m.autoplay===true;
       r.at = Date.now();
     } else return;
     r.v++;
     persistHome(r);
     io.to(r.id).emit('state', { ...stateOf(r), seek: m.a === 'seek' });
+  });
+
+  s.on('buffering',film=>{
+    const r=rooms.get(s.roomId);
+    if (!r?.playing || film!==filmKey(r.url) || Date.now()-r.at<2500) return;
+    r.pos=curPos(r); r.playing=false; r.at=Date.now(); r.v++;
+    io.to(r.id).emit('state',stateOf(r));
+    io.to(r.id).emit('chat',{uid:0,name:'Система',text:'Пауза из-за загрузки у зрителя. Нажмите пуск, когда все готовы.'});
+    persistHome(r);
   });
 
   s.on('ready', () => {
