@@ -1696,8 +1696,9 @@ function doSearch(){
     if(source==='youtube') externalYouTube(block,q);
     requestResults(source,q).then(items=>{
       if(id!==searchSeq) return;
-      status.textContent=items.length?'':source==='rutube'?'Rutube не вернул подходящих видео. Попробуйте другое название или откройте поиск на сайте.':'Совпадений нет.';
+      status.textContent=items.length?'':source==='rutube'?'Rutube не вернул доступных видео. Попробуйте поиск на сайте.':'Совпадений нет.';
       if(items.length) status.remove();
+      if(source==='rutube')return renderSearch(items.slice(0,7),cards);
       renderSearch(items.slice(0,filter==='all'?4:15),cards);
       if(filter==='all' && items.length>4){
         const more=line(block,'button','Все результаты · '+items.length);

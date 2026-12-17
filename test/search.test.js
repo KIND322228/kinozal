@@ -91,3 +91,22 @@ test('Запрос конкретной серии не подменяется �
   assert.equal(parseRutube(results,'Внешние отмели 1 сезон 1 серия')[0].duration,3208);
   assert.equal(parseRutube(results,'Внешние отмели трейлер')[0].title,results[0].title);
 });
+
+const {rutubeFirstPage}=require('../rutube');
+test('Ручной поиск — первые семь видео в порядке Rutube независимо от названия, серии и длительности',async()=>{
+  const q='Маяк 2 сезон 1 серия';
+  const results=['Обзор','Другой фильм','Маяк 1 сезон 3 серия','Трейлер','Лето','Маяк','Финал','Маяк 2 сезон 1 серия'].map((t,i)=>video(t,101+i,i===0?12:3600));
+  let calls=0;
+  const items=await rutubeFirstPage(q,async url=>{
+    calls++;
+    assert.equal(new URL(url).searchParams.get('query'),q);
+    return {ok:true,json:async()=>({results})};
+  });
+  assert.equal(calls,1);
+  assert.deepEqual(items.map(x=>x.id),results.slice(0,7).map(x=>x.id));
+});
+test('Ручной поиск — короткая выдача без подстановки резервных видео',async()=>{
+  const results=[{...video('Нет',1),is_deleted:true},video('Зима',2),video('Весна',3)];
+  const items=await rutubeFirstPage('Осень',async()=>({ok:true,json:async()=>({results})}));
+  assert.deepEqual(items.map(x=>x.title),['Зима','Весна']);
+});

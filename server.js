@@ -82,7 +82,7 @@ function authApi(req, res, next) {
 }
 
 // ---------- Поиск ----------
-const {searchRutube} = require('./rutube');
+const {searchRutube,rutubeFirstPage} = require('./rutube');
 const rutubeLibrary=[
   {id:'73f45f5ab5f6f0c1738e17f4dbf75cd8',title:'Внешние отмели',year:'2020',
     description:'1 сезон 1 серия',duration:3208,author:'fozzep',
@@ -211,7 +211,8 @@ app.get('/search', authApi, async (req, res) => {
 
   const rutube = async () => {
     try {
-      return await searchRutube(query,russian,fetchT,rutubeLibrary);
+      if(!russian) return await rutubeFirstPage(query,fetchT);
+      return await searchRutube(query,true,fetchT,rutubeLibrary);
     } catch (e) {
       const reason = e.message==='empty' ? 'сервис вернул пустые ответы. Повторите поиск позже или вставьте ссылку на видео.'
         : e.message==='filtered' ? 'в полученной выдаче нет совпадений по названию или серии.'

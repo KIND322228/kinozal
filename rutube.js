@@ -23,10 +23,47 @@ function numbers(text) {
   return {season:read('сезон'),episode:read('серия')};
 }
 
+const norm = s => ordinal(s).toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
+
+function videoInfo(row) {
+    const v = row?.video || row;
+    if (!v || v.is_hidden || v.is_deleted || v.is_adult || v.is_audio) return null;
+    const id = [v.id,v.video_id,v.pk,v.video_url,v.embed_url,v.url]
+      .map(x => String(x || '').match(/(?:^|\/)([a-f0-9]{32})(?:[/?#]|$)/i)?.[1]?.toLowerCase()).find(Boolean);
+    if (!id) return null;
+    const title = String(v.title || v.name || 'Видео').slice(0,240);
+    const duration = Number(v.duration) || 0;
+    const text = norm(title);
+    const header=numbers(text);
+    const desc=numbers(norm(String(v.description || '').slice(0,200)));
+    const season=header.season || desc.season;
+    const episode=header.episode || desc.episode;
+    const label=[season && season+' сезон',episode && episode+' серия'].filter(Boolean).join(' · ');
+    const tag = /дубляж|дублирован|русск(?:ая озвучка|ий перевод|ом языке|ая дорожка)|на русском|рус озвучка|многоголос|двухголос|закадров|профессиональный перевод/i.test(text);
+    const item={ source:'rutube', id, title, type:'video', year:'',
+      poster:v.thumbnail_url || v.preview_url || '', duration, tag, label, paid:!!v.is_paid,
+      overview:String(v.author?.name || (typeof v.author==='string' ? v.author : '')).slice(0,90) };
+    return {item,text,season,episode,official:v.is_official};
+}
+
+// Ручной поиск сохраняет исходный порядок. Отбор по названию нужен только для подбора озвучки и серий.
+async function rutubeFirstPage(query,fetchT) {
+  const q=query.trim();
+  if(q.length<2)return [];
+  const rows=await loadRows(q,fetchT);
+  const items=[];
+  for(const row of rows){
+    const info=videoInfo(row);
+    if(!info)continue;
+    items.push(info.item);
+    if(items.length===7)break;
+  }
+  return items;
+}
+
 function parseRutube(data, query, russian = false) {
   const rows=unpack(data);
   const best = new Map();
-  const norm = s => ordinal(s).toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
   const core=norm(baseTitle(query)) || norm(query);
   const wanted=numbers(norm(query));
   const wantsTrailer=/трейлер|тизер|trailer/i.test(query);
@@ -34,25 +71,15 @@ function parseRutube(data, query, russian = false) {
   const year = query.match(/(?:^| )((?:19|20)\d{2})(?: |$)/)?.[1];
 
   for (const row of rows) {
-    const v = row?.video || row;
-    if (!v || v.is_hidden || v.is_deleted || v.is_adult || v.is_audio) continue;
-    const id = [v.id,v.video_id,v.pk,v.video_url,v.embed_url,v.url]
-      .map(x => String(x || '').match(/(?:^|\/)([a-f0-9]{32})(?:[/?#]|$)/i)?.[1]?.toLowerCase()).find(Boolean);
-    if (!id) continue;
-    const title = String(v.title || v.name || 'Видео').slice(0,240);
-    const duration = Number(v.duration) || 0;
-    const text = norm(title);
+    const info=videoInfo(row);
+    if(!info) continue;
+    const {item,text,season,episode}=info;
+    const {id,title,duration,tag}=item;
     if (/^\d+$/.test(core) && !text.split(' ').includes(core)) continue;
     const yearMatch=year && text.includes(year);
-    const header=numbers(text);
-    const desc=numbers(norm(String(v.description || '').slice(0,200)));
-    const season=header.season || desc.season;
-    const episode=header.episode || desc.episode;
     if (wanted.season && season && wanted.season!==season) continue;
     if (wanted.episode && episode && wanted.episode!==episode) continue;
     const seriesMatch=!!(wanted.episode && wanted.episode===episode);
-    const label=[season && season+' сезон',episode && episode+' серия'].filter(Boolean).join(' · ');
-    const tag = /дубляж|дублирован|русск(?:ая озвучка|ий перевод|ом языке|ая дорожка)|на русском|рус озвучка|многоголос|двухголос|закадров|профессиональный перевод/i.test(text);
     const clip = /трейлер|тизер|обзор|пересказ|реакция|отрывок|фрагмент|trailer|аудиокнига|группа |о фильме|история создания|тайны кино|саундтрек/.test(text);
     if(wanted.episode && clip && !/трейлер|тизер|обзор|пересказ|реакция|отрывок|фрагмент|trailer/i.test(query)) continue;
     const match = words.filter(w => text.includes(w)).length / Math.max(1,words.length);
@@ -60,11 +87,9 @@ function parseRutube(data, query, russian = false) {
     if (russian && (clip || (duration && duration<180) || (words.length && match===0))) continue;
     const score = (yearMatch?12:0) + (seriesMatch?45:0) + Math.round(match*50) + (text.includes(core) ? 20 : 0)
       + (russian && tag ? 25 : 0) + (duration>=3600 ? 23 : duration>=2400 ? 14 : duration>=900 ? 8 : 0)
-      + (text.startsWith(core) ? 8 : 0) + (v.is_official ? 6 : 0) + (wantsTrailer && /трейлер|тизер|trailer/i.test(text) ? 80 : clip ? -45 : 0);
+      + (text.startsWith(core) ? 8 : 0) + (info.official ? 6 : 0) + (wantsTrailer && /трейлер|тизер|trailer/i.test(text) ? 80 : clip ? -45 : 0);
     if (best.has(id) && best.get(id).score >= score) continue;
-    best.set(id,{ source:'rutube', id, title, type:'video', year:'',
-      poster:v.thumbnail_url || v.preview_url || '', duration, tag, label, paid:!!v.is_paid,
-      overview:String(v.author?.name || (typeof v.author==='string' ? v.author : '')).slice(0,90), score });
+    best.set(id,{...item,score});
   }
   return [...best.values()].sort((a,b)=>b.score-a.score || a.title.localeCompare(b.title,'ru',{numeric:true}));
 }
@@ -159,4 +184,4 @@ async function searchRutube(query,russian,fetchT,library=[]){
   if(!recovered.length && failure)throw failure;
   return [...recovered,...live].slice(0,15);
 }
-module.exports={parseRutube,searchRutube};
+module.exports={parseRutube,searchRutube,rutubeFirstPage};
