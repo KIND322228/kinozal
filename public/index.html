@@ -1689,22 +1689,35 @@ async function siteSearch(root,q,signal){
     for(const site of sites){
       const section=line(root,'section','');
       line(section,'h3',site.name);
-      const note=line(section,'p','Ищу фильмы…');
+      const note=line(section,'p','Ищу фильмы и сериалы…');
       const path='/'+encodeURIComponent(site.id);
       siteJson(path+'/search?'+new URLSearchParams({q}),signal).then(({results})=>{
         if(!results.length){note.textContent='На сайте нет результатов.';return;}
         note.remove();
+        const pending=[];
         for(const film of results){
-          const toggle=line(section,'button','');
+          const toggle=line(section,site.external?'a':'button','');
           toggle.className='sitem siteFilm';
-          toggle.setAttribute('aria-expanded','false');
+          if(!site.external)toggle.setAttribute('aria-expanded','false');
           if(film.poster){
             const pic=new Image();pic.loading='lazy';pic.alt='';pic.referrerPolicy='no-referrer';
             pic.src=film.poster;pic.onerror=()=>pic.remove();toggle.append(pic);
           }
           const info=line(toggle,'span','');info.className='info';
-          line(info,'b',film.title).className='title';
-          line(info,'span',[film.year,film.genre].filter(Boolean).join(' · ')).className='meta';
+          const heading=line(info,'b',film.title);heading.className='title';
+          const meta=line(info,'span',[film.year,film.genre].filter(Boolean).join(' · '));meta.className='meta';
+          if(site.external){
+            toggle.href=film.url;toggle.target='_blank';toggle.rel='noopener noreferrer';
+            toggle.style.textDecoration='none';
+            line(info,'span','Открыть на сайте ↗').className='src';
+            toggle.onclick=e=>{if(tg.openLink){try{tg.openLink(film.url);e.preventDefault();}catch{}}};
+            pending.push(async()=>{
+              const data=await siteJson(path+'/film/'+encodeURIComponent(film.slug),signal);
+              heading.textContent=data.title || film.title;
+              meta.textContent=[data.year || film.year,data.genre].filter(Boolean).join(' · ');
+            });
+            continue;
+          }
           const label=line(info,'span','Выбрать плеер');label.className='src';
           const box=line(section,'div','');box.hidden=true;
           const link=line(box,'a','Открыть на сайте ↗');
@@ -1725,6 +1738,12 @@ async function siteSearch(root,q,signal){
             finally{toggle.disabled=false;}
           };
         }
+        async function fillCards(){
+          while(pending.length && !signal.aborted){
+            try{await pending.shift()();}catch{} // При ошибке остаётся ссылка из выдачи.
+          }
+        }
+        if(pending.length){fillCards();fillCards();}
       }).catch(()=>{note.textContent='Сайт не ответил. Повторите поиск позже.'});
     }
   }catch{status.textContent='Не удалось загрузить список сайтов.';}

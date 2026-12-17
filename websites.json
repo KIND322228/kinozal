@@ -16,5 +16,39 @@
     "heading": "h1",
     "player": ".modal-video-player__tab[data-tab-src]:not([data-filter-name])",
     "playerAttr": "data-tab-src"
+  },
+  "lordfilm": {
+    "name": "ЛордФильм",
+    "origin": "https://3.lordi-film9.lol",
+    "search": "/search-result/",
+    "method": "POST",
+    "form": {
+      "do": "search",
+      "subaction": "search"
+    },
+    "parameter": "story",
+    "pagePrefix": "/",
+    "external": true,
+    "listItem": "#dle-content .item.grid-items__item",
+    "fields": {
+      "title": "a.item__title",
+      "url": {
+        "selector": "a.item__title",
+        "attr": "href"
+      },
+      "year": ".item__year",
+      "poster": {
+        "selector": ".item__img img",
+        "attr": "src"
+      }
+    },
+    "metadata": {
+      "title": {
+        "selector": ".page__poster img",
+        "attr": "alt"
+      },
+      "category": ".page__list li:nth-child(2) a:first-of-type",
+      "year": ".page__list li:nth-child(3)"
+    }
   }
 }

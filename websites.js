@@ -13,6 +13,7 @@ function localLink(value,site){
   }catch{return '';}
 }
 function page(site,slug){
+  if(site.external && !/^\d{1,10}$/.test(slug))return '';
   if(!/^[a-z0-9_-]{1,160}$/i.test(slug))return '';
   return site.origin+site.pagePrefix+slug+'/';
 }
@@ -25,7 +26,7 @@ function catalog(html,site,key){
     const url=new URL(link);
     const slug=url.pathname.split('/').filter(Boolean).pop() || '';
     if(!page(site,slug) || page(site,slug)!==url.origin+url.pathname || found.has(slug))continue;
-    found.set(slug,{site:key,name:site.name,slug,title:clean(row.title),year:clean(row.year,4),
+    found.set(slug,{site:key,name:site.name,slug,title:clean(row.title),year:clean(row.year).match(/\d{4}/)?.[0] || '',
       genre:clean(row.genre,60),poster:localLink(row.poster,site),url:page(site,slug)});
     if(found.size===7)break;
   }
@@ -57,6 +58,12 @@ function publicPlayer(src){
   }catch{}
 }
 function details(html,site){
+  if(site.external){
+    const data=scrapeHTML(html,site.metadata);
+    const title=clean(data.title);
+    if(!title)throw Error('metadata');
+    return {title,genre:clean(data.category,50),year:clean(data.year).match(/\d{4}/)?.[0] || '',results:[]};
+  }
   const data=scrapeHTML(html,{title:site.heading,players:{listItem:site.player,
     data:{url:{attr:site.playerAttr}}}});
   const title=clean(data.title);
@@ -76,8 +83,8 @@ function preview(html,source,id){
   const poster=/^https:\/\/(?:i\.ytimg\.com|pic\.rtbcdn\.ru|pic\.rutube\.ru)\//i.test(data.poster)?data.poster:'';
   return {source,id,type:'video',title:clean(data.title),overview:clean(data.description,100),poster};
 }
-async function htmlOf(url,fetcher){
-  const r=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(9000),headers:{Accept:'text/html'}});
+async function htmlOf(url,fetcher,body){
+  const r=await fetcher(url,{method:body?'POST':'GET',body,redirect:'error',signal:AbortSignal.timeout(9000),headers:{Accept:'text/html'}});
   if(!r.ok || !/^text\/html\b/i.test(r.headers.get('content-type')||''))throw Error('html');
   const chunks=[];
   let size=0;
@@ -91,24 +98,25 @@ async function htmlOf(url,fetcher){
 function install(app,auth,fetcher=fetch){
   const cache=new Map();
   let active=0;
-  async function send(res,url,parse){
-    let entry=cache.get(url);
+  async function send(res,url,parse,body){
+    const key=JSON.stringify([url,body?.toString()]);
+    let entry=cache.get(key);
     if(!entry || entry.until<Date.now()){
       if(active>=8)return res.status(503).json({error:'busy'});
       active++;
-      const task=htmlOf(url,fetcher).then(parse).finally(()=>{active--;});
+      const task=htmlOf(url,fetcher,body).then(parse).finally(()=>{active--;});
       if(cache.size>=100)cache.delete(cache.keys().next().value);
       entry={task,until:Date.now()+180000};
-      cache.set(url,entry);
+      cache.set(key,entry);
     }
     try{res.json(await entry.task);}
     catch{
-      if(cache.get(url)===entry)cache.delete(url);
+      if(cache.get(key)===entry)cache.delete(key);
       res.status(502).json({error:'site_unavailable'});
     }
   }
   const invalid=res=>res.status(400).json({error:'invalid'});
-  app.get('/api/sites',auth,(_,res)=>res.json(Object.entries(sites).map(([id,s])=>({id,name:s.name}))));
+  app.get('/api/sites',auth,(_,res)=>res.json(Object.entries(sites).map(([id,s])=>({id,name:s.name,external:!!s.external}))));
   app.get('/api/sites/preview/:source/:id',auth,(req,res)=>{
     const {source,id}=req.params;
     const url=videoTarget(source,id);
@@ -121,6 +129,11 @@ function install(app,auth,fetcher=fetch){
     if(!Object.hasOwn(sites,key) || q.length<2)return invalid(res);
     const site=sites[key];
     const url=new URL(site.search,site.origin);
+    if(site.method==='POST'){
+      const form=new URLSearchParams(site.form);
+      form.set(site.parameter,q);
+      return send(res,url.href,html=>({results:catalog(html,site,key)}),form);
+    }
     url.searchParams.set(site.parameter,q);
     return send(res,url.href,html=>({results:catalog(html,site,key)}));
   });

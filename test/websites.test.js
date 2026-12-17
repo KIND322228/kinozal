@@ -10,7 +10,7 @@ async function appFor(t,handler){
   install(app,(req,res,next)=>req.get('x-test')==='yes'?next():res.sendStatus(401),
     async(url,options)=>{
       assert.equal(options.redirect,'error');
-      const html=await handler(new URL(url));
+      const html=await handler(new URL(url),options);
       return new Response(html,{headers:{'content-type':'text/html; charset=utf-8'}});
     });
   const server=app.listen(0,'127.0.0.1');
@@ -68,4 +68,32 @@ test('Сайты: недоступная страница не кеширует�
   const item=await (await get(path)).json();
   assert.equal(item.title,'А & Б');
   assert.equal(item.poster,'');
+});
+test('ЛордФильм: POST, отдельный кеш для каждого названия и ссылки на карточки',async t=>{
+  let hits=0;
+  const get=await appFor(t,(url,opts)=>{
+    hits++;
+    assert.equal(url.href,'https://3.lordi-film9.lol/search-result/');
+    assert.equal(opts.method,'POST');
+    assert.equal(opts.body.get('do'),'search');
+    assert.equal(opts.body.get('subaction'),'search');
+    const id=opts.body.get('story')==='Внешние отмели'?'3920':'1112';
+    return '<div id="dle-content"><div class="item grid-items__item"><div class="item__img"><img src="/a.webp"></div>'+
+      '<a class="item__title" href="/'+id+'/">Название</a><div class="item__year">(2020)</div></div></div>';
+  });
+  const query=async q=>(await (await get('/lordfilm/search?q='+encodeURIComponent(q))).json()).results[0];
+  const item=await query('Внешние отмели');
+  assert.equal(item.url,'https://3.lordi-film9.lol/3920/');
+  assert.equal(item.year,'2020');
+  assert.equal(item.poster,'https://3.lordi-film9.lol/a.webp');
+  assert.equal((await query('Интерстеллар')).slug,'1112');
+  await query('Внешние отмели');
+  assert.equal(hits,2);
+});
+test('ЛордФильм: название из постера, тип и год, без сторонних плееров',async t=>{
+  const get=await appFor(t,()=>'<div class="page__poster"><img alt="Внешние отмели"></div>'+
+    '<ul class="page__list"><li>Страна</li><li><span>Жанр</span><a>Сериалы</a></li><li>Год выхода: 2020</li></ul>');
+  assert.equal((await get('/lordfilm/film/abc')).status,400);
+  const item=await (await get('/lordfilm/film/3920')).json();
+  assert.deepEqual(item,{title:'Внешние отмели',genre:'Сериалы',year:'2020',results:[]});
 });
