@@ -83,6 +83,11 @@ function authApi(req, res, next) {
 
 // ---------- Поиск ----------
 const {searchRutube} = require('./rutube');
+const rutubeLibrary=[
+  {id:'73f45f5ab5f6f0c1738e17f4dbf75cd8',title:'Внешние отмели',year:'2020',
+    description:'1 сезон 1 серия',duration:3208,author:'fozzep',
+    thumbnail_url:'https://pic.rtbcdn.ru/video/2026-09-07/0f/4f/0f4f3b57085561b9b54929eadb0010c8.jpg'}
+];
 const TMDB_KEY = process.env.TMDB_KEY || '';
 const {searchYouTube,getYouTubeKey} = require('./youtube');
 const YT_KEY = getYouTubeKey();
@@ -206,9 +211,11 @@ app.get('/search', authApi, async (req, res) => {
 
   const rutube = async () => {
     try {
-      return await searchRutube(query,russian,fetchT);
+      return await searchRutube(query,russian,fetchT,rutubeLibrary);
     } catch (e) {
-      const reason = e.name === 'TimeoutError' ? 'истекло время ожидания'
+      const reason = e.message==='empty' ? 'сервис вернул пустые ответы. Повторите поиск позже или вставьте ссылку на видео.'
+        : e.message==='filtered' ? 'в полученной выдаче нет совпадений по названию или серии.'
+        : e.name === 'TimeoutError' ? 'истекло время ожидания'
         : /^HTTP [0-9]{3}$/.test(e.message) ? e.message : 'сервис недоступен';
       warn.push('Rutube — ' + reason);
       return [];

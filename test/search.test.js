@@ -53,3 +53,41 @@ test('Запасной запрос после пустого ответа Rutub
   }));
   assert.equal(rows[0].title,'Кинопроба');
 });
+test('Rutube — короткие трейлеры не прерывают поиск серии',async()=>{
+  const results=await searchRutube('Новый берег ABC',false,async url=>{
+    const params=new URL(url).searchParams;
+    const episode=params.get('query')==='новый берег abc' && !params.has('page');
+    return {ok:true,json:async()=>({results:episode?[video('Новый берег ABC',42,3208)]:[video('Новый берег ABC трейлер',43,143)]})};
+  });
+  assert.deepEqual(results.map(x=>x.duration),[3208,143]);
+});
+test('Rutube — пустой ответ не закрепляется в кеше',async()=>{
+  let empty=true;
+  const mock=async()=>({ok:true,json:async()=>({results:empty?[]:[video('Смена выдачи',1)]})});
+  await assert.rejects(searchRutube('Смена выдачи',false,mock),/empty/);
+  empty=false;
+  assert.equal((await searchRutube('Смена выдачи',false,mock)).length,1);
+});
+test('Rutube — после пустой выдачи ищет с нормализованным названием',async()=>{
+  const results=await searchRutube('Тихий\u200b Океан',false,async url=>{
+    const params=new URL(url).searchParams;
+    return {ok:true,json:async()=>({results:params.get('query')==='тихий океан'?[video('Тихий океан',51)]:[]})};
+  });
+  assert.equal(results[0].title,'Тихий океан');
+});
+test('Резерв — выдача не подменяет название, сезон или серию',async()=>{
+  const backup=[video('Морской берег',91)];
+  backup[0].description='1 сезон 1 серия';
+  const empty=async()=>({ok:true,json:async()=>({results:[]})});
+  const result=await searchRutube('Морской берег',false,empty,backup);
+  assert.equal(result[0].reserve,true);
+  for(const q of ['Морской лес','Морской берег 1 сезон 2 серия','Морской берег 2 сезон 1 серия'])
+    await assert.rejects(searchRutube(q,true,empty,backup),/empty/);
+});
+test('Запрос конкретной серии не подменяется трейлером',()=>{
+  const results=[video('Внешние отмели — Русский трейлер',81,159),
+    video('Внешние отмели 1 сезон 1 серия',82,3208)];
+  assert.deepEqual(parseRutube(results,'Внешние отмели 1 сезон 2 серия'),[]);
+  assert.equal(parseRutube(results,'Внешние отмели 1 сезон 1 серия')[0].duration,3208);
+  assert.equal(parseRutube(results,'Внешние отмели трейлер')[0].title,results[0].title);
+});

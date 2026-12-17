@@ -1681,6 +1681,11 @@ function doSearch(){
   $('suggestions').hidden=!!q;
   if(!q) return;
   if(q.length<2) return line(root,'p','Введите минимум два символа.');
+  const direct=q.match(/^https?:\/\/(?:www\.)?rutube\.ru\/(?:video|play\/embed|shorts)\/([a-f0-9]{32})\/?(?:[?#].*)?$/i);
+  if(direct){
+    renderSearch([{source:'rutube',id:direct[1].toLowerCase(),title:'Открыть видео Rutube',type:'video',unverified:true}],root);
+    return;
+  }
   const sources=filter==='all'?['rutube','tmdb','youtube'].filter(s=>cfg[s]!==false):[filter];
   for(const source of sources){
     const block=line(root,'section','');
@@ -1794,6 +1799,7 @@ function renderSearch(items,box) {
     else {
       m.textContent=[it.label,it.duration ? fmt(it.duration):'',it.overview,it.paid?'Платно':''].filter(Boolean).join(' · ');
       if(it.audioRu) sp.textContent+=' · Русский звук';
+      if(it.reserve) sp.textContent+=' · Резервная ссылка';
       if(it.unverified) sp.textContent+=' · Доступность не проверена';
       if(it.tag) sp.textContent+=' · Озвучка';
       const audio=audioTag(it),quality=it.title.match(/2160p|1080p|720p|4k|full hd/i);
