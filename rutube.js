@@ -25,9 +25,10 @@ function numbers(text) {
 
 const norm = s => ordinal(s).toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
 
+const excluded=v=>v?.is_hidden || v?.is_deleted || v?.is_adult || v?.is_audio;
 function videoInfo(row) {
     const v = row?.video || row;
-    if (!v || v.is_hidden || v.is_deleted || v.is_adult || v.is_audio) return null;
+    if (!v || excluded(v)) return null;
     const id = [v.id,v.video_id,v.pk,v.video_url,v.embed_url,v.url]
       .map(x => String(x || '').match(/(?:^|\/)([a-f0-9]{32})(?:[/?#]|$)/i)?.[1]?.toLowerCase()).find(Boolean);
     if (!id) return null;
@@ -47,18 +48,43 @@ function videoInfo(row) {
 }
 
 // Ручной поиск сохраняет исходный порядок. Отбор по названию нужен только для подбора озвучки и серий.
-async function rutubeFirstPage(query,fetchT) {
-  const q=query.trim();
-  if(q.length<2)return [];
-  const rows=await loadRows(q,fetchT);
-  const items=[];
+function firstVideos(rows) {
+  const items=new Map();
   for(const row of rows){
     const info=videoInfo(row);
-    if(!info)continue;
-    items.push(info.item);
-    if(items.length===7)break;
+    if(!info || items.has(info.item.id))continue;
+    items.set(info.item.id,info.item);
+    if(items.size===7)break;
   }
-  return items;
+  return [...items.values()];
+}
+
+async function rutubeFirstPage(query,fetchT) {
+  const q=query.normalize('NFKC').replace(/[\u200B-\u200F\u2060\uFEFF]/g,'').replace(/\s+/g,' ').trim();
+  if(q.length<2)return [];
+  // A short, non-empty page is complete. Retry only an unusable response.
+  const attempts=[[q,'simple'],[q,'main']];
+  const shorter=baseTitle(q);
+  if(shorter!==q && shorter.length>=2 && !numbers(norm(q)).episode && !numbers(norm(q)).season)
+    attempts.push([shorter,'simple']);
+  const deadline=Date.now()+18000;
+  let failure;
+  for(const [term,mode] of attempts){
+    const remaining=deadline-Date.now();
+    if(remaining<500)break;
+    try{
+      const rows=await loadRows(term,fetchT,mode,Math.min(8500,remaining));
+      const items=firstVideos(rows);
+      if(items.length)return term===q?items:items.map(x=>({...x,searchTerm:term}));
+      if(rows.some(r=>!excluded(r?.video || r)))
+        failure=Error('format');
+    }catch(error){
+      if(/^HTTP (401|403|429)$/.test(error.message))throw error;
+      failure=error;
+    }
+  }
+  if(failure)throw failure;
+  return [];
 }
 
 function parseRutube(data, query, russian = false) {
@@ -109,7 +135,7 @@ async function loadRows(q, fetchT, mode='main', timeout=20000) {
     })();
     hit={task,until:Date.now()+120000};
     cache.set(key,hit);
-    task.then(rows=>{if(!rows.length && cache.get(key)===hit) cache.delete(key);},()=>{if(cache.get(key)===hit) cache.delete(key);});
+    task.then(rows=>{if(!rows.some(videoInfo) && cache.get(key)===hit) cache.delete(key);},()=>{if(cache.get(key)===hit) cache.delete(key);});
   }
   return hit.task;
 }

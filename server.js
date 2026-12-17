@@ -172,6 +172,7 @@ app.get('/search', authApi, async (req, res) => {
   const russian = req.query.ru === '1';
   const enc = encodeURIComponent(query);
   const warn = [];
+  let reserve=[];
 
   const tmdb = async () => {
     if (!TMDB_KEY) { warn.push('TMDB_KEY не задан'); return []; }
@@ -212,10 +213,20 @@ app.get('/search', authApi, async (req, res) => {
 
   const rutube = async () => {
     try {
-      if(!russian) return await rutubeFirstPage(query,fetchT);
+      if(!russian){
+        // Keep public bookmarks separate from the provider's ordered page.
+        const title=query.toLowerCase().replace(/\s+/g,' ').trim();
+        reserve=rutubeLibrary.filter(v=>v.title.toLowerCase()===title)
+          .map(v=>({source:'rutube',type:'video',id:v.id,title:v.title,label:v.description,
+            duration:v.duration,overview:v.author,poster:v.thumbnail_url,reserve:true,unverified:true}));
+        const page=await rutubeFirstPage(query,fetchT);
+        reserve=reserve.filter(v=>!page.some(x=>x.id===v.id));
+        return page;
+      }
       return await searchRutube(query,true,fetchT,rutubeLibrary);
     } catch (e) {
-      const reason = e.message==='empty' ? 'сервис вернул пустые ответы. Повторите поиск позже или вставьте ссылку на видео.'
+      const reason = e.message==='format' || e instanceof SyntaxError ? 'не удалось прочитать ответ сервиса.'
+        : e.message==='empty' ? 'сервис вернул пустые ответы. Повторите поиск позже или вставьте ссылку на видео.'
         : e.message==='filtered' ? 'в полученной выдаче нет совпадений по названию или серии.'
         : e.name === 'TimeoutError' ? 'истекло время ожидания'
         : /^HTTP [0-9]{3}$/.test(e.message) ? e.message : 'сервис недоступен';
@@ -229,7 +240,7 @@ app.get('/search', authApi, async (req, res) => {
     source==='all' || source==='rutube' ? rutube() : [],
     source==='all' || source==='youtube' ? youtube() : []
   ]);
-  res.json({ results: [...a, ...b, ...c], warn });
+  res.set('Cache-Control','no-store').json({ results: [...a, ...b, ...c], warn, ...(reserve.length?{reserve}:{}) });
 });
 
 app.get('/tmdb/seasons', authApi, async (req, res) => {

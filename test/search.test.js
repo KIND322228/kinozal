@@ -110,3 +110,35 @@ test('Ручной поиск — короткая выдача без подс�
   const items=await rutubeFirstPage('Осень',async()=>({ok:true,json:async()=>({results})}));
   assert.deepEqual(items.map(x=>x.title),['Зима','Весна']);
 });
+
+test('Ручной поиск — пустой ответ, сбой и неизвестная структура не скрывают запасную выдачу',async()=>{
+  for(const [i,first] of [[],[{unknown:1}],503].entries()){
+    const q='Повтор '+i;
+    let calls=0;
+    const mock=async url=>{
+      calls++;
+      assert.equal(new URL(url).searchParams.get('query'),q);
+      if(calls===1 && first===503)return {ok:false,status:503};
+      const v=video('Иное название',81,8);
+      return {ok:true,json:async()=>({results:calls===1?first:[v,v,video('Другое',82)]})};
+    };
+    const rows=await rutubeFirstPage(q,mock);
+    assert.deepEqual(rows.map(x=>x.title),['Иное название','Другое']);
+    assert.equal(calls,2);
+  }
+});
+test('Ручной поиск — запрос без уточнения отмечен, конкретная серия сохраняется',async()=>{
+  const mock=async url=>({ok:true,json:async()=>({results:new URL(url).searchParams.get('query')==='Берег моря'?[video('Кино',91)]:[]})});
+  const rows=await rutubeFirstPage('Берег моря сериал',mock);
+  assert.equal(rows[0].searchTerm,'Берег моря');
+  assert.deepEqual(await rutubeFirstPage('Берег моря 1 сезон 3 серия',mock),[]);
+});
+test('Ручной поиск — ограничение сервиса не запускает повторные запросы',async()=>{
+  let calls=0;
+  await assert.rejects(rutubeFirstPage('Лимит',async()=>{calls++;return {ok:false,status:429}}),/429/);
+  assert.equal(calls,1);
+});
+test('Ручной поиск — неверный формат не кешируется как отсутствие видео',async()=>{
+  await assert.rejects(rutubeFirstPage('Формат',async()=>({ok:true,json:async()=>({results:[{}]})})),/format/);
+  assert.equal((await rutubeFirstPage('Формат',async()=>({ok:true,json:async()=>[video('Нашлось',71)]}))).length,1);
+});

@@ -1765,13 +1765,14 @@ function externalRutube(box,q){
   a.target='_blank'; a.rel='noopener noreferrer';
   a.onclick=e=>{ if(tg.openLink){try{tg.openLink(a.href);e.preventDefault();}catch{}} };
 }
-async function requestResults(source,q,ru=false){
+async function requestResults(source,q,ru=false,onReserve){
   const signal=(ru?seasonController:searchController)?.signal;
   const res=await api('/search?'+new URLSearchParams({source,q,ru:ru?'1':'0'}),signal);
   if(res.status===401) throw Error('Откройте приложение через Telegram.');
   if(res.status===429) throw Error('Слишком много запросов. Повторите через минуту.');
   if(!res.ok) throw Error('Ошибка сервера '+res.status);
   const data=await res.json();
+  if(data.reserve?.length)onReserve?.(data.reserve);
   if(data.warn?.length && !data.results?.length) throw Error(data.warn.join('. '));
   return data.results || [];
 }
@@ -1908,10 +1909,16 @@ function doSearch(){
     const cards=line(block,'div','');
     if(source==='rutube') externalRutube(block,q);
     if(source==='youtube') externalYouTube(block,q);
-    requestResults(source,q).then(items=>{
+    requestResults(source,q,false,links=>{
+      if(id!==searchSeq || source!=='rutube')return;
+      line(block,'h4','Сохранённые ссылки вне выдачи Rutube');
+      renderSearch(links,line(block,'div',''));
+    }).then(items=>{
       if(id!==searchSeq) return;
       status.textContent=items.length?'':source==='rutube'?'Rutube не вернул доступных видео. Попробуйте поиск на сайте.':'Совпадений нет.';
-      if(items.length) status.remove();
+      if(items[0]?.searchTerm)status.textContent='Результаты по запросу «'+items[0].searchTerm+'»';
+      else if(items.length)status.remove();
+      else if(source==='rutube')button25(block,'Повторить поиск',doSearch);
       if(source==='rutube')return renderSearch(items.slice(0,7),cards);
       renderSearch(items.slice(0,filter==='all'?4:15),cards);
       if(filter==='all' && items.length>4){
@@ -1946,6 +1953,7 @@ function russianVersions(it,season,episode){
   const filters=line(box,'div','');filters.className='sources25';
   const status=line(box,'p','Ищу видео по названию и пометкам о переводе…');
   const cards=line(box,'div','');
+  button25(box,'Показать выдачу Rutube без фильтров',()=>findSyncedVideo(q,'rutube'));
   externalRutube(box,q);
   externalYouTube(box,q+' на русском');
   const fallback=line(box,'button','Открыть прежний плеер');
