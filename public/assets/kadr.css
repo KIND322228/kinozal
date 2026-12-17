@@ -299,3 +299,23 @@ body.locked25 #left{pointer-events:none}
 #seasonList .sources25 button{flex:none;font-size:13px;height:40px;padding-inline:12px}
 .sources25 [aria-pressed=true]{background:var(--primary);color:white}
 #player video{touch-action:manipulation}
+
+/* Ручная синхронизация внешней страницы */
+.lordActions,.manualBar,#manualForm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lordActions button,#manualForm button,.manualBar button{padding-inline:13px;font-size:13px}
+.lordActions a{color:var(--accent)}
+#manual{background:var(--panel);border-radius:18px;padding:10px 12px;font-size:13px}
+#manual summary{cursor:pointer;color:var(--accent);margin-top:7px}
+#manualForm{margin-bottom:10px}
+#manualTime{height:44px;flex:1;min-width:80px}
+.manualBar{justify-content:space-between}
+.manualBar small{color:var(--muted);font-size:12px}
+#manualClock{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+#manualReady[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+#room.manual #ready{display:none}
+#room.manual ~ #count::after{content:"По сигналу включите видео";color:white}
+@media (orientation:portrait) and (min-height:600px){
+ body:not(.fs) #room.manual #left{height:40dvh;aspect-ratio:auto}
+}
+body.fs #room.manual #manual{display:none}
+body.fs #room.manual:after{content:attr(data-cue);position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:39;border-radius:20px;background:#121225db;color:white;font-size:13px;padding:8px 12px;pointer-events:none}

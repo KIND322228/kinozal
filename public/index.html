@@ -275,6 +275,19 @@ body.fs:not(.chat) #float { display: block; }
       <div id="tlTrack"><div id="tlBar"><div id="tlFill"></div></div><div id="tlMarks"></div><div id="tlThumb" class="hide"></div></div>
       <div id="tlTimes"><span id="tCur">0:00</span><span id="drift25"></span><span id="roomCode"></span><span id="tDur">--:--</span></div>
     </div>
+    <div id="manual" hidden>
+      <div class="manualBar">
+        <div><small id="manualStatus">Ручной запуск</small><b id="manualClock">0:00</b></div>
+        <button id="manualReady" class="sm">Готов?</button>
+        <button id="manualPause" class="sm" hidden>Пауза таймера</button>
+      </div>
+      <details>
+        <summary>Ручная синхронизация · настройки</summary>
+        <p>Выберите одну серию и озвучку. Поставьте видео на указанное время, нажмите «Готов» и включите его по отсчёту. Пауза таймера не останавливает видео.</p>
+        <form id="manualForm"><input id="manualTime" aria-label="Время таймера" placeholder="12:34" maxlength="9"><button class="sm sec">Задать время</button></form>
+        <div class="lordActions"><button id="manualOther" class="sm sec">Искать на Rutube</button><a id="manualLink" target="_blank" rel="noopener noreferrer">На сайт ↗</a></div>
+      </details>
+    </div>
     <button id="episode25" class="sec sm" hidden></button>
     <div class="remote25"><button class="sec sm" id="sound25">Звук и качество</button><button class="sec sm" id="alternatives25">Другие источники</button></div>
     <div class="roomTabs"><button id="talk" aria-pressed="true"><svg class="i phIcon" aria-hidden="true"><use href="#iChat"/></svg> Чат</button><button id="remote" aria-pressed="false"><svg class="i phIcon" aria-hidden="true"><use href="#iSliders"/></svg> Пульт</button><div id="voiceSlot"></div></div>
@@ -665,8 +678,76 @@ const loadHls = () => hlsLoading || (hlsLoading = new Promise((res, rej) => {
   document.head.appendChild(s);
 }));
 
+const lordPage=url=>/^https:\/\/3\.lordi-film9\.lol\/\d{1,10}\/?(?:#page__player)?$/.test(url);
+function findSyncedVideo(title,source){
+  $('searchOpen').click();
+  $('searchInput').blur();
+  $('searchInput').value=title;
+  document.querySelector('#sources [data-id="'+source+'"]').click();
+}
+function lordChoices(box,film,heading){
+  line(box,'p','ЛордФильм открывается внутри зала. Каждый сам запускает видео по общему отсчёту.');
+  const actions=line(box,'div',''); actions.className='lordActions';
+  button25(actions,'Открыть в зале',()=>{
+    playSearch({source:'lordfilm',url:film.url,title:heading.textContent});
+  },'sm').classList.add('lordOpen');
+  button25(actions,'＋ В список',e=>{
+    const b=e.currentTarget;
+    addFilm({title:heading.textContent,url:film.url,year:film.year,poster:film.poster},b,(ok,message)=>{
+      if(ok)b.textContent='В списке';else tg.showAlert(message);
+    });
+  });
+  line(box,'p','Найти другое видео с общей паузой и перемоткой');
+  const choices=line(box,'div',''); choices.className='lordActions';
+  for(const [key,name] of [['rutube','Rutube'],['youtube','YouTube']]){
+    button25(choices,name,()=>findSyncedVideo(heading.textContent,key));
+  }
+}
+function loadLord(src){
+  kind='manual';
+  const frame=mkIframe(src.split('#')[0]+'#page__player');
+  frame.title='ЛордФильм · ручное управление';
+  frame.referrerPolicy='no-referrer';
+  frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');
+  $('player').appendChild(frame);
+  $('manualLink').href=src;
+  $('manualTime').value='';
+  $('room').classList.add('manual');
+  $('manual').hidden=false;
+}
+$('manualReady').onclick=()=>$('ready').click();
+$('manualPause').onclick=()=>{
+  if(!can())return deny();
+  sock.emit('ctl',{a:'pause',t:expected()});
+};
+$('manualForm').onsubmit=e=>{
+  e.preventDefault();
+  if(!can())return deny();
+  const raw=$('manualTime').value.trim();
+  if(!/^(?:\d{1,2}:)?\d{1,3}:[0-5]\d$/.test(raw))return tg.showAlert('Введите время в формате 12:34 или 1:02:03');
+  const parts=raw.split(':').map(Number);
+  const t=parts.reduce((sum,n)=>sum*60+n,0);
+  if(t>86400 || (parts.length===3 && parts[1]>=60))return tg.showAlert('Проверьте время.');
+  sock.emit('ctl',{a:'pause',t});
+  $('manualTime').blur();
+};
+$('manualOther').onclick=()=>findSyncedVideo(room.title || '','rutube');
+function manualTick(){
+  const stamp=fmt(expected());
+  $('room').dataset.cue=(st.playing?'▶ ':'Пауза · ')+stamp;
+  $('manualClock').textContent=stamp;
+  $('manualStatus').textContent=st.playing?'Включите видео':'Пауза · выставьте время';
+  $('manualReady').hidden=st.playing;
+  $('manualPause').hidden=!st.playing;
+  $('manualPause').disabled=!can();
+  $('manualForm').hidden=!can();
+}
+
 let generation = 0;
 function resetPlayer() {
+  $('room').classList.remove('manual');
+  $('manual').hidden=true;
+  $('manual').querySelector('details').open=false;
   clearTimeout(bufferTimer);
   generation++;
   if (vid) {
@@ -691,6 +772,7 @@ async function setup(url) {
     $('pickInRoom').onclick=()=>$('searchOpen').click();
     return;
   }
+  if(lordPage(url))return loadLord(url);
   const src = toPlayable(url);
   const rid = rtId(src), id = ytId(src), vk = vkId(src), kpid = kpId(src), p0 = Math.floor(expected());
   const isFile = /\.(mp4|webm|m3u8|mov|m4v|ogv)(\?|#|$)/i.test(src);
@@ -893,9 +975,11 @@ function renderMarks(d) {
 function tlTick() {
   if (!room) return;
   // Плееры в iframe (vidsrc, VK) мы не контролируем: пульт и шкалу прячем
-  const nosync = !kind || (kind === 'v' && !vid);
+  if(kind==='manual')manualTick();
+  const nosync = kind==='manual' || !kind || (kind === 'v' && !vid);
   $('room').classList.toggle('nosync', nosync);
-  $('ready').disabled = $('bmBtn').disabled = $('force').disabled = nosync;
+  $('bmBtn').disabled = $('force').disabled = nosync;
+  $('ready').disabled = nosync && kind!=='manual';
   if (nosync) return;
   const t = expected(), d = duration();
   const drift=Math.abs(now()-t);
@@ -1089,6 +1173,8 @@ function updateReady(r) {
   const on = r.ids.includes(me);
   $('readyTxt').textContent = (on ? 'Готов' : 'Готов?') + ' ' + r.ids.length + '/' + r.need;
   $('ready').classList.toggle('on', on);
+  $('manualReady').textContent=$('readyTxt').textContent;
+  $('manualReady').setAttribute('aria-pressed',String(on));
 }
 sock.on('ready', updateReady);
 $('ready').onclick = () => sock.emit('ready');
@@ -1696,9 +1782,9 @@ async function siteSearch(root,q,signal){
         note.remove();
         const pending=[];
         for(const film of results){
-          const toggle=line(section,site.external?'a':'button','');
+          const toggle=line(section,'button','');
           toggle.className='sitem siteFilm';
-          if(!site.external)toggle.setAttribute('aria-expanded','false');
+          toggle.setAttribute('aria-expanded','false');
           if(film.poster){
             const pic=new Image();pic.loading='lazy';pic.alt='';pic.referrerPolicy='no-referrer';
             pic.src=film.poster;pic.onerror=()=>pic.remove();toggle.append(pic);
@@ -1707,10 +1793,16 @@ async function siteSearch(root,q,signal){
           const heading=line(info,'b',film.title);heading.className='title';
           const meta=line(info,'span',[film.year,film.genre].filter(Boolean).join(' · '));meta.className='meta';
           if(site.external){
-            toggle.href=film.url;toggle.target='_blank';toggle.rel='noopener noreferrer';
-            toggle.style.textDecoration='none';
-            line(info,'span','Открыть на сайте ↗').className='src';
-            toggle.onclick=e=>{if(tg.openLink){try{tg.openLink(film.url);e.preventDefault();}catch{}}};
+            const label=line(info,'span','Смотреть вместе');label.className='src';
+            const box=line(section,'div','');box.hidden=true;
+            const link=line(box,'a','Открыть на сайте ↗');
+            link.href=film.url;link.target='_blank';link.rel='noopener noreferrer';
+            if(lordPage(film.url))lordChoices(box,film,heading);
+            toggle.onclick=()=>{
+              box.hidden=!box.hidden;
+              label.textContent=box.hidden?'Смотреть вместе':'Свернуть';
+              toggle.setAttribute('aria-expanded',String(!box.hidden));
+            };
             pending.push(async()=>{
               const data=await siteJson(path+'/film/'+encodeURIComponent(film.slug),signal);
               heading.textContent=data.title || film.title;
@@ -1773,6 +1865,15 @@ function doSearch(){
   $('suggestions').hidden=!!q;
   if(!q) return;
   if(q.length<2) return line(root,'p','Введите минимум два символа.');
+  if(lordPage(q)){
+    const slug=new URL(q).pathname.split('/')[1];
+    const label=line(root,'h3','ЛордФильм');
+    lordChoices(root,{url:q},label);
+    siteJson('/lordfilm/film/'+slug,searchController.signal).then(data=>{
+      if(id===searchSeq)label.textContent=data.title;
+    }).catch(()=>{});
+    return;
+  }
   const direct=videoLink(q);
   if(direct){
     renderSearch([{...direct,type:'video',unverified:true}],root);
@@ -2001,7 +2102,9 @@ function addToWatchlist(it, btn) {
 function playSearch(it, season, episode) {
   if (!sock.connected) return tg.showAlert('Нет связи с кинозалом. Повторите после подключения.');
   let url = '';
-  if (it.source === 'tmdb') {
+  if(it.source==='lordfilm' && lordPage(it.url)){
+    url=it.url;
+  } else if (it.source === 'tmdb') {
     if (it.type === 'tv') {
       season = season || 1;
       episode = episode || 1;
