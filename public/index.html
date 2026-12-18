@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Кадр — кино вместе</title>
-<meta name="theme-color" content="#f7f7fb">
+<meta name="theme-color" content="#f6f5fb">
 
 <!-- Telegram подставляет цвета темы, поэтому подключаем до отрисовки. socket.io и сам скрипт подключены внизу. -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -221,19 +221,33 @@ body.fs:not(.chat) #float { display: block; }
 <section id="profile" class="panel hide page25">
   <h2 id="profileName">Зритель</h2><p id="profileInfo"></p>
   <button id="theme25" class="sec sm">Сменить тему</button>
-  <label>Озвучка<select id="audio25"><option>Любая</option><option>Русская</option><option>Дубляж</option><option>Закадровый</option></select></label>
+  <label>Озвучка<select id="audio25"><option>Любая</option><option>Русская</option><option>Дубляж</option><option>Закадровый</option><option>Оригинал</option></select></label>
   <label>Автопереход к следующей серии<input type="checkbox" id="auto25"></label>
   <label>Пауза для всех при загрузке видео<input type="checkbox" id="buffer25"></label>
+  <label>Прогресс в Supabase<input id="cloud26" type="checkbox"></label>
+  <p id="sync26" role="status"></p><button id="erase26" class="sec sm">Удалить облачную историю</button>
   <h3>История на этом устройстве</h3><div id="history25"></div>
   <button id="clear25" class="sec sm">Очистить историю</button>
 </section>
 <nav id="dock25" aria-label="Разделы"><button data-page="home" aria-current="page"><svg class="i phIcon" aria-hidden="true"><use href="#iPlay"/></svg>Главная</button><button data-page="catalog" aria-current="false"><svg class="i phIcon" aria-hidden="true"><use href="#iClapperboard"/></svg>Каталог</button><button data-page="list" aria-current="false"><svg class="i phIcon" aria-hidden="true"><use href="#iBookmark"/></svg>Мой список</button><button data-page="profile" aria-current="false"><svg class="i phIcon" aria-hidden="true"><use href="#iUsers"/></svg>Профиль</button></nav>
+<dialog id="preview26" aria-labelledby="preTitle26">
+  <small id="preSource26"></small><h2 id="preTitle26"></h2>
+  <div id="probe26"></div>
+  <p role="status" id="preStatus26"></p>
+  <p id="compat26"></p>
+  <label id="carry26" hidden><input type="checkbox"> Продолжить с <b></b></label>
+  <button id="go26">Открыть в зале</button>
+  <button class="sec" id="other26">Другие источники</button>
+</dialog>
 <dialog id="mix25">
   <h2>Звук и качество</h2>
   <label>Видео<input type="range" min="0" max="1" step=".05" id="volume25"></label>
+  <button type="button" class="sec sm" id="restore25">Включить звук видео</button>
   <label>Голоса<input type="range" min="0" max="1" step=".05" id="voice25"></label>
   <label>Качество<select id="quality25"></select></label>
-  <p>Если настройка недоступна, проверьте меню самого плеера.</p>
+  <label id="trackRow" hidden>Дорожка<select id="track26"></select></label>
+  <p id="audioInfo26"></p><button id="test26" class="sec sm">Проверить динамик</button>
+  <p id="audioHint25" role="status"></p>
   <form method="dialog"><button>Готово</button></form>
 </dialog>
 <dialog id="setupSheet" aria-label="Личный зал">
@@ -284,9 +298,10 @@ body.fs:not(.chat) #float { display: block; }
         <summary>Ручная синхронизация · настройки</summary>
         <p>Выберите одну серию и озвучку. Поставьте видео на указанное время, нажмите «Готов» и включите его по отсчёту. Пауза таймера не останавливает видео.</p>
         <form id="manualForm"><input id="manualTime" aria-label="Время таймера" placeholder="12:34" maxlength="9"><button class="sm sec">Задать время</button></form>
-        <div class="lordActions"><button id="manualOther" class="sm sec">Искать на Rutube</button><a id="manualLink" target="_blank" rel="noopener noreferrer">На сайт ↗</a></div>
+        <div class="lordActions"><button id="manualOther" class="sm sec">Искать на Rutube</button><a id="manualLink" target="_blank" rel="noopener noreferrer">На сайт</a></div>
       </details>
     </div>
+    <div id="error26" hidden><span role="alert"></span><button class="sm" id="retry26">Повторить</button><button class="sm sec" id="switch26">Сменить источник</button></div>
     <button id="episode25" class="sec sm" hidden></button>
     <div class="remote25"><button class="sec sm" id="sound25">Звук и качество</button><button class="sec sm" id="alternatives25">Другие источники</button></div>
     <div class="roomTabs"><button id="talk" aria-pressed="true"><svg class="i phIcon" aria-hidden="true"><use href="#iChat"/></svg> Чат</button><button id="remote" aria-pressed="false"><svg class="i phIcon" aria-hidden="true"><use href="#iSliders"/></svg> Зал</button><div id="voiceSlot"></div></div>
@@ -383,11 +398,11 @@ const tg = (window.Telegram?.WebApp?.initData && window.Telegram.WebApp) || {
 };
 try { tg.ready(); tg.expand(); } catch (e) {}
 const $ = (id) => document.getElementById(id);
-try { tg.setHeaderColor('#f7f7fb'); tg.setBackgroundColor('#f7f7fb'); } catch {}
+try { tg.setHeaderColor('#f6f5fb'); tg.setBackgroundColor('#f6f5fb'); } catch {}
 function setTone(night){
   document.documentElement.classList.toggle('dark',night);
   $('tone').setAttribute('aria-pressed',String(night));
-  const color=night?'#171924':'#f7f7fb';
+  const color=night?'#100f19':'#f6f5fb';
   document.querySelector('meta[name=theme-color]').content=color;
   try {tg.setHeaderColor(color);tg.setBackgroundColor(color)}catch{}
 }
@@ -457,14 +472,15 @@ function filmCard(film,quick){
   const cover=line(button,'span','');
   cover.className='cover';
   const art=coverTitles.indexOf(film.title);
+  if(!film.poster && art<0)cover.dataset.scene=String(localFilms.findIndex(f=>f.title===film.title)%4);
   if(art>=0) cover.dataset.art=art;
   else {
-    cover.style.setProperty('--h',String((film.title.charCodeAt(0)*29+Number(film.year||0)*17)%360));
+    cover.style.setProperty('--h',String((Array.from(film.title).reduce((h,ch)=>(h*31+ch.codePointAt(0))%360,0))%360));
     const label=line(cover,'span',film.title);
     label.setAttribute('aria-hidden','true');
     if(film.poster){
       const img=new Image();
-      img.alt=''; img.loading='lazy'; img.referrerPolicy='no-referrer';
+      img.alt=''; img.decoding='async';img.loading='lazy'; img.referrerPolicy='no-referrer';
       img.onerror=()=>img.remove(); img.src=film.poster; cover.append(img);
     }
   }
@@ -757,6 +773,9 @@ function manualTick(){
 
 let generation = 0;
 function resetPlayer() {
+  $('mix25').close();
+  clearTimeout(playerTimer26);
+  $('error26').hidden=true;
   $('room').classList.remove('manual');
   $('manual').hidden=true;
   $('manual').querySelector('details').open=false;
@@ -789,6 +808,7 @@ async function setup(url) {
   const rid = rtId(src), id = ytId(src), vk = vkId(src), kpid = kpId(src), p0 = Math.floor(expected());
   const isFile = /\.(mp4|webm|m3u8|mov|m4v|ogv)(\?|#|$)/i.test(src);
   const isEmbed = !isFile && /vidsrc|apiplayer|frembed|autoembed|2embed|\/embed\//i.test(src);
+  if(rid || id || isFile)playerTimer26=setTimeout(()=>issue26('Плеер долго не отвечает. Проверьте связь или выберите другое видео.'),18000);
   if (vk) {
     kind = 'v';
     $('player').appendChild(mkIframe('https://vk.com/video_ext.php?oid=' + vk.split('_')[0] + '&id=' + vk.split('_')[1] + '&hd=2'));
@@ -807,7 +827,7 @@ async function setup(url) {
   } else if (id) {
     kind = 'yt';
     try { await loadYT(); } catch (e) {
-      if (current === generation) { kind = ''; ph('YouTube недоступен на этом устройстве или в этой сети.<br>Попробуйте Rutube или mp4.'); }
+      if (current === generation) { issue26('Не удалось подключиться к YouTube.'); kind = ''; ph('YouTube недоступен на этом устройстве или в этой сети.<br>Попробуйте Rutube или mp4.'); }
       return;
     }
     if (current !== generation) return;
@@ -815,9 +835,9 @@ async function setup(url) {
     yt = new YT.Player('ytp', {
       videoId: id, playerVars: { playsinline: 1, start: p0 },
       events: {
-        onReady: () => { if (current !== generation) return; ytOk = true; yt.setVolume?.(prefs.volume*100); apply(expected(), st.playing); },
+        onReady: () => { if (current !== generation) return; ytOk = true; ready26(); movieVolume25(false); apply(expected(), st.playing); },
         onStateChange: e => current === generation && ytEvt(e),
-        onError: (e) => current === generation && tg.showAlert('YouTube не может показать это видео (код ' + e.data + '). Возможно, автор запретил встраивание.')
+        onError: (e) => current === generation && issue26('YouTube не может показать это видео (код ' + e.data + '). Возможно, автор запретил встраивание.')
       },
     });
   } else if (isEmbed) {
@@ -830,20 +850,22 @@ async function setup(url) {
     if (/\.m3u8/i.test(src) && (window.MediaSource || window.ManagedMediaSource)) {
       loadHls().then(() => {
         if (current !== generation) return;
-        if (Hls.isSupported()) { hls = new Hls(); hls.loadSource(src); hls.attachMedia(vid); } else vid.src = src;
+        if (Hls.isSupported()) { hls = new Hls();
+        hls.on(Hls.Events.ERROR,(_,data)=>{if(current===generation && data.fatal)issue26('Ошибка потока HLS · '+data.type)});
+        hls.loadSource(src); hls.attachMedia(vid); } else vid.src = src;
       }).catch(() => {
         if (current !== generation) return;
         vid.src = src;
         tg.showAlert('Не удалось загрузить модуль для m3u8. Попробуйте mp4 или другую ссылку.');
       });
     } else vid.src = src;
-    vid.onerror = () => { if (current === generation) tg.showAlert('Не удалось загрузить видео. Во вкладке «Зал» выберите «Другие источники».'); };
+    vid.onerror = () => { if (current === generation) issue26('Не удалось загрузить видео. Код '+(vid.error?.code || '—')); };
     vid.onplay = () => { lastEvt = Date.now(); if (!st.playing) send('play'); };
-    vid.onpause = () => { lastEvt = Date.now(); if (st.playing && !vid.seeking && !vid.ended) send('pause'); };
+    vid.onpause = () => { if(document.hidden)return; lastEvt = Date.now(); if (st.playing && !vid.seeking && !vid.ended) send('pause'); };
     vid.onseeked = () => { lastEvt = Date.now(); if (Math.abs(vid.currentTime - expected()) > (st.playing ? 1.5 : .08)) send('seek'); };
     vid.onended = finishPlayback;
     media25(vid);
-    vid.onloadedmetadata = () => apply(expected(), st.playing);
+    vid.onloadedmetadata = () => {ready26();apply(expected(), st.playing)};
   }
 }
 
@@ -867,9 +889,12 @@ function ytEvt(e) {
 }
 
 window.addEventListener('message', (e) => {
-  if (kind !== 'rt' || !rt || e.source !== rt.contentWindow) return;
+  if (kind !== 'rt' || !rt || e.source !== rt.contentWindow || e.origin!=='https://rutube.ru') return;
   let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
   if (!m || !m.type) return;
+  if (m.type === 'player:ready') movieVolume25(false);
+  if(['player:ready','player:playStart','player:currentTime'].includes(m.type))ready26();
+  if(m.type==='player:error')issue26('Rutube не смог открыть видео.');
   if (m.type === 'player:rollState') adOn = !!(m.data && m.data.state === 'play');
   if (m.type === 'player:currentTime') {
     const time = Number(m.data?.time ?? m.data);
@@ -909,23 +934,27 @@ function apply(p, pl, seek = false) {
 }
 
 function send(a) {
+  if(!joined || !sock.connected || (document.hidden && a==='pause'))return;
   if (!can()) { apply(expected(), st.playing); return; }
   const t = now();
   st = { ...st, pos: t, at: sNow(), playing: a === 'play' ? true : a === 'pause' ? false : st.playing };
   sock.emit('ctl', { a, t });
 }
-sock.on('state', (s) => {
+sock.on('state', receiveState26);
+function receiveState26(s) {
   if (!room || s.v < st.v) return;
+  const pausedHere=st.playing && !s.playing && s.url===curUrl;
   if(s.playing || s.seek || s.url!==curUrl)stopNext();
   setFilm(s);
   st = { pos: s.pos, at: s.at, playing: s.playing, v: s.v };
   if (s.url !== curUrl) {setup(s.url);rememberRoom();} else apply(expected(), st.playing, s.seek);
+  if(pausedHere)saveProgress(false,true);
 
   tlTick();
-});
+}
 
 setInterval(() => {
-  if (!sock.connected || !room || !kind || kind === 'rt' || !st.playing || Date.now() - lastEvt < 1200) return;
+  if (document.hidden || !sock.connected || !room || !kind || kind === 'rt' || !st.playing || Date.now() - lastEvt < 1200) return;
   if (kind === 'yt' ? !ytOk : !(vid && vid.readyState > 0)) return;
   const yst = kind === 'yt' ? yt.getPlayerState() : 0;
   const pl = kind === 'yt' ? yst === 1 : !vid.paused && !vid.ended;
@@ -1098,6 +1127,7 @@ $('searchInRoom').onclick=()=>{ $('nv').classList.add('hide'); $('searchOpen').c
 function join(id) {
   sock.emit('join', id, (r) => {
     if (!r || !r.ok) {
+      try{sessionStorage.removeItem(key25+'active')}catch{}
       if(lastRoom?.id===id) removeRecent();
       showMsg('Комната не найдена или уже закрыта');
       if (room) doLeave(false); // комната пропала, пока нас не было
@@ -1136,6 +1166,7 @@ function enter(r) {
   keepAwake();
   const first = !room;
   room = r;
+  try{sessionStorage.setItem(key25+'active',r.id)}catch{}
   setFilm(r);
   $('recent').hidden=true;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
@@ -1218,7 +1249,8 @@ function ask(msg, yes) {
   if (confirm(msg)) yes();
 }
 function doLeave(notify = true) {
-  saveProgress();stopNext();history25();
+  try{sessionStorage.removeItem(key25+'active')}catch{}
+  saveProgress(false,true);stopNext();history25();
   if(locked25)$('lock25').click();
   $('mix25').close();
   if(notify) rememberRoom();
@@ -1282,6 +1314,7 @@ function setFs(on) {
   syncBackButton();
 }
 function closeTopLayer() {
+  if($('preview26').open)return $('preview26').close();
   if(sheet.open) return sheet.close();
   for(const id of ['search','bm','wl']){
     const panel=$(id==='wl'?'wl':id+'Panel');
@@ -1719,6 +1752,7 @@ $('searchOpen').onclick = () => {
   $('searchInput').focus();
 };
 function closeSearch(){
+  $('preview26').close();
   cancelSearch();
   $('searchPanel').classList.add('hide');
   backToSearch();
@@ -1747,26 +1781,36 @@ function line(box,tag,label){
   return node;
 }
 function externalYouTube(box,q){
-  const a=line(box,'a','Открыть поиск на YouTube ↗');
+  const a=line(box,'a','Открыть поиск на YouTube');
   a.href='https://www.youtube.com/results?search_query='+encodeURIComponent(q);
   a.target='_blank'; a.rel='noopener noreferrer';
   a.onclick=e=>{ if(tg.openLink){try{tg.openLink(a.href);e.preventDefault();}catch{}} };
 }
 function externalRutube(box,q){
-  const a=line(box,'a','Открыть поиск на Rutube ↗');
+  const a=line(box,'a','Открыть поиск на Rutube');
   a.href='https://rutube.ru/search/?query='+encodeURIComponent(q);
   a.target='_blank'; a.rel='noopener noreferrer';
   a.onclick=e=>{ if(tg.openLink){try{tg.openLink(a.href);e.preventDefault();}catch{}} };
 }
 async function requestResults(source,q,ru=false,onReserve){
   const signal=(ru?seasonController:searchController)?.signal;
-  const res=await api('/search?'+new URLSearchParams({source,q,ru:ru?'1':'0'}),signal);
+  const path='/search?'+new URLSearchParams({source,q,ru:ru?'1':'0'});
+  const cached=searchCache26.get(path);
+  if(cached && cached.until>Date.now()){
+    if(cached.reserve?.length)onReserve?.(cached.reserve);
+    return cached.results.map(x=>({...x}));
+  }
+  const res=await api(path,signal);
   if(res.status===401) throw Error('Откройте приложение через Telegram.');
   if(res.status===429) throw Error('Слишком много запросов. Повторите через минуту.');
   if(!res.ok) throw Error('Ошибка сервера '+res.status);
   const data=await res.json();
   if(data.reserve?.length)onReserve?.(data.reserve);
   if(data.warn?.length && !data.results?.length) throw Error(data.warn.join('. '));
+  if(data.results?.length && !data.warn?.length){
+    if(searchCache26.size>=32)searchCache26.delete(searchCache26.keys().next().value);
+    searchCache26.set(path,{until:Date.now()+60000,reserve:data.reserve,results:data.results.map(x=>({...x}))});
+  }
   return data.results || [];
 }
 async function siteJson(path,signal){
@@ -1787,7 +1831,7 @@ async function siteSearch(root,q,signal){
       siteJson(path+'/search?'+new URLSearchParams({q}),signal).then(({results})=>{
         if(!results.length){note.textContent='На сайте нет результатов.';return;}
         note.remove();
-        const pending=[];
+
         for(const film of results){
           const toggle=line(section,'button','');
           toggle.className='sitem siteFilm';
@@ -1802,7 +1846,7 @@ async function siteSearch(root,q,signal){
           if(site.external){
             const label=line(info,'span','Смотреть вместе');label.className='src';
             const box=line(section,'div','');box.hidden=true;
-            const link=line(box,'a','Открыть на сайте ↗');
+            const link=line(box,'a','Открыть на сайте');
             link.href=film.url;link.target='_blank';link.rel='noopener noreferrer';
             if(lordPage(film.url))lordChoices(box,film,heading);
             toggle.onclick=()=>{
@@ -1810,17 +1854,24 @@ async function siteSearch(root,q,signal){
               label.textContent=box.hidden?'Смотреть вместе':'Свернуть';
               toggle.setAttribute('aria-expanded',String(!box.hidden));
             };
-            pending.push(async()=>{
+            const expand=toggle.onclick;
+            let loaded=false;
+            toggle.onclick=async()=>{
+              expand();
+              if(box.hidden || loaded)return;
+              loaded=true;
+              try{
               const data=await siteJson(path+'/film/'+encodeURIComponent(film.slug),signal);
               heading.textContent=data.title || film.title;
               showSitePlayers(box,data,film);
               meta.textContent=[data.year || film.year,data.genre].filter(Boolean).join(' · ');
-            });
+              }catch{loaded=false;meta.textContent='Плееры не загрузились. Откройте карточку ещё раз.'}
+            };
             continue;
           }
           const label=line(info,'span','Выбрать плеер');label.className='src';
           const box=line(section,'div','');box.hidden=true;
-          const link=line(box,'a','Открыть на сайте ↗');
+          const link=line(box,'a','Открыть на сайте');
           link.href=film.url;link.target='_blank';link.rel='noopener noreferrer';
           const options=line(box,'div','');
           toggle.onclick=async()=>{
@@ -1838,12 +1889,6 @@ async function siteSearch(root,q,signal){
             finally{toggle.disabled=false;}
           };
         }
-        async function fillCards(){
-          while(pending.length && !signal.aborted){
-            try{await pending.shift()();}catch{} // При ошибке остаётся ссылка из выдачи.
-          }
-        }
-        if(pending.length){fillCards();fillCards();}
       }).catch(()=>{note.textContent='Сайт не ответил. Повторите поиск позже.'});
     }
   }catch{status.textContent='Не удалось загрузить список сайтов.';}
@@ -1894,17 +1939,17 @@ function doSearch(){
   }
   if(/^https?:\/\//i.test(q))return line(root,'p','Для предпросмотра вставьте публичную ссылку Rutube или YouTube. Другие ссылки можно открыть во вкладке «Зал».');
   if(filter==='sites')return siteSearch(root,q,searchController.signal);
-  const sources=filter==='all'?['rutube','tmdb','youtube'].filter(s=>cfg[s]!==false):[filter];
+  const sources=filter==='all'?['tmdb','rutube','youtube'].filter(s=>cfg[s]!==false):[filter];
   for(const source of sources){
     const block=line(root,'section','');
-    line(block,'h3',names[source]);
+    line(block,'h3',source==='tmdb'?'Фильмы и сериалы':names[source]);
     const status=line(block,'p','Ищу…');
     const cards=line(block,'div','');
     if(source==='rutube') externalRutube(block,q);
     if(source==='youtube') externalYouTube(block,q);
     requestResults(source,q,false,links=>{
       if(id!==searchSeq || source!=='rutube')return;
-      line(block,'h4','Сохранённые ссылки вне выдачи Rutube');
+      line(block,'h4','Из сохранённых ссылок');
       renderSearch(links,line(block,'div',''));
     }).then(items=>{
       if(id!==searchSeq) return;
@@ -1943,27 +1988,38 @@ function russianVersions(it,season,episode){
     const change=line(box,'button','Выбрать другую серию');
     change.className='sec sm'; change.onclick=()=>selectSearch(it);
   }
-  line(box,'h3','Поиск русской озвучки');
+  line(box,'h3','Где смотреть');
   line(box,'p','«Озвучка» означает пометку в названии. «Русский звук» указан автором видео. У остальных роликов язык неизвестен.');
   const filters=line(box,'div','');filters.className='sources25';
+  const lang=line(box,'select','');
+  lang.setAttribute('aria-label','Перевод');
+  for(const name of ['Любая озвучка','Дубляж','Закадровый','Оригинал','Язык не указан'])lang.add(new Option(name));
+  lang.onchange=refresh;
   const status=line(box,'p','Ищу видео по названию и пометкам о переводе…');
   const cards=line(box,'div','');
+  const more=line(box,'details','');
+  line(more,'summary','Другие сайты и плееры');
+  const extra=line(more,'div','');
+  const siteSignal=seasonController.signal;
+  more.ontoggle=()=>{
+    if(more.open && !extra.childNodes.length && !siteSignal.aborted)siteSearch(extra,q,siteSignal);
+  };
   button25(box,'Показать выдачу Rutube без фильтров',()=>findSyncedVideo(q,'rutube'));
   externalRutube(box,q);
   externalYouTube(box,q+' на русском');
-  const fallback=line(box,'button','Открыть прежний плеер');
-  if(it.type==='tv' && !season) fallback.textContent='Открыть 1 сезон, 1 серию';
-  fallback.className='sec'; fallback.onclick=()=>playSearch(it,season,episode);
+  const fallback=line(box,'button','VidSrc · ручной запуск');
+  if(it.type==='tv' && !season) fallback.textContent='VidSrc · 1 сезон, 1 серия · вручную';
+  fallback.className='sec'; fallback.onclick=()=>preview26(it,season,episode);
   line(box,'p','В VidSrc выбор звуковой дорожки зависит от самого плеера.');
   $('searchPanel').scrollTop=0;
-  const jobs=[requestResults('rutube',q,true),requestResults('rutube',q+(it.year && !season?' '+it.year:'')+' русская озвучка',true)];
+  const jobs=[requestResults('rutube',q,true)];
   if(cfg.youtube) jobs.push(requestResults('youtube',q+' на русском',true));
   const found=new Map(), errors=new Set();
   let pending=jobs.length, source='', russianOnly=false;
   function refresh(){
-    const rows=[...found.values()].filter(x=>(!source || x.source===source) && (!russianOnly || audioTag(x)))
+    const rows=[...found.values()].filter(x=>(!source || x.source===source) && (!russianOnly || ['Русская','Дубляж','Закадровый'].includes(audioTag(x))) && (!lang.selectedIndex || lang.value===(audioTag(x)||'Язык не указан')))
       .sort((a,b)=>(b.score||0)-(a.score||0));
-    status.textContent=[pending?'Поиск продолжается…':rows.length?'':found.size?'Измените фильтры.':'Подходящих видео не найдено.',...errors].filter(Boolean).join(' ');
+    status.textContent=[pending?'Поиск продолжается…':rows.length?'Вариантов · '+rows.length:found.size?'Измените фильтры.':'Подходящих видео не найдено.',...errors].filter(Boolean).join(' ');
     renderSearch(rows.slice(0,20),cards);
     for(const b of filters.children)b.setAttribute('aria-pressed',b.dataset.src==='ru'?russianOnly:b.dataset.src===source);
   }
@@ -1978,7 +2034,7 @@ function russianVersions(it,season,episode){
       item.series=series25(it,season,episode);
       item.original=it;
       const match=audioTag(item);
-      item.score=(item.score||0)+(match && (prefs.audio===match || prefs.audio==='Русская')?60:0)+(item.duration>=2400?10:0);
+      item.score=(item.score||0)+(match && (prefs.audio===match || (prefs.audio==='Русская' && match!=='Оригинал'))?60:0)+(item.duration>=2400?10:0);
       const key=item.source+item.id;
       const title=item.title.toLowerCase();
       if(item.source==='youtube' && !it.title.toLowerCase().split(/\s+/).some(word=>word.length>1 && title.includes(word))) continue;
@@ -1996,12 +2052,15 @@ function renderSearch(items,box) {
   items.forEach((it) => {
     const d = document.createElement('div');
     d.className = 'sitem';
-    if (it.poster) {
-      const img = document.createElement('img');
-      img.referrerPolicy='no-referrer'; img.src = it.poster; img.alt = ''; img.loading = 'lazy';
-      d.appendChild(img);
-    } else {
-      const pz = document.createElement('div'); pz.className = 'pz'; d.appendChild(pz);
+    const poster=document.createElement('span');
+    poster.className='pz';
+    poster.setAttribute('aria-hidden','true');
+    d.appendChild(poster);
+    if(it.poster){
+      const img=new Image();
+      img.referrerPolicy='no-referrer';img.alt='';img.loading='lazy';img.decoding='async';
+      img.onerror=()=>img.remove();
+      poster.append(img);img.src=it.poster;
     }
     const info = document.createElement('div');
     info.className = 'info';
@@ -2013,14 +2072,14 @@ function renderSearch(items,box) {
     m.textContent = (it.year ? it.year + ' · ' : '') + (it.type === 'tv' ? 'сериал' : it.type === 'movie' ? 'фильм' : 'видео');
     const sp = document.createElement('div'); sp.className = 'src';
     sp.textContent = { tmdb: 'TMDB', youtube: 'YouTube', rutube: 'Rutube', vk: 'VK Видео' }[it.source] || it.source;
-    if(it.source==='tmdb') sp.textContent='Выбрать озвучку';
+    if(it.source==='tmdb') sp.textContent='Плееры и озвучка';
     else {
       m.textContent=[it.label,it.duration ? fmt(it.duration):'',it.overview,it.paid?'Платно':''].filter(Boolean).join(' · ');
       if(it.audioRu) sp.textContent+=' · Русский звук';
       if(it.via==='web')sp.textContent+=' · Brave';
       if(it.via==='cache')sp.textContent+=' · Из кеша';
       if(it.reserve) sp.textContent+=' · Резервная ссылка';
-      if(it.unverified) sp.textContent+=' · Доступность не проверена';
+      if(it.unverified && !it.via && !it.reserve) sp.textContent+=' · Доступность не проверена';
       if(it.tag) sp.textContent+=' · Озвучка';
       const audio=audioTag(it),quality=it.title.match(/2160p|1080p|720p|4k|full hd/i);
       if(audio && audio!=='Русская')sp.textContent+=' · '+audio;
@@ -2035,6 +2094,8 @@ function renderSearch(items,box) {
     addBtn.onclick = (e) => { e.stopPropagation(); addToWatchlist(it, addBtn); };
     d.appendChild(addBtn);
     d.onclick = () => selectSearch(it);
+    info.tabIndex=0;info.setAttribute('role','button');
+    info.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();d.click()}};
     box.appendChild(d);
   });
 }
@@ -2058,7 +2119,7 @@ async function selectSearch(it) {
       if (request === seasonSeq) renderSeasons(it, data.seasons);
     } catch (e) { if (request === seasonSeq) renderSeasons(it, [], true); }
   } else {
-    playSearch(it);
+    preview26(it);
   }
 }
 function renderSeasons(it, seasons, failed=false) {
@@ -2120,7 +2181,7 @@ function addToWatchlist(it, btn) {
   });
 }
 
-function playSearch(it, season, episode) {
+function playSearch(it, season, episode,carry) {
   if (!sock.connected) return tg.showAlert('Нет связи с кинозалом. Повторите после подключения.');
   let url = '';
   if(it.source==='lordfilm' && lordPage(it.url)){
@@ -2144,7 +2205,7 @@ function playSearch(it, season, episode) {
   if (room && !can()) { tg.showAlert('Менять видео может только ведущий. Попросите включить «Все управляют».'); return; }
   closeSearch();
   lastChoice={url,it:it.original||it};
-  const go = () => curUrl!==url && sock.emit('ctl', { a: 'load', url, start:resume25(url),series:it.series||series25(it,season,episode),title:it.title+(season?' · '+season+' сезон '+episode+' серия':'') });
+  const go = () => curUrl!==url && sock.emit('ctl', { a: 'load', url, start:carry??resume25(url),series:it.series||series25(it,season,episode),title:it.title+(season?' · '+season+' сезон '+episode+' серия':'') });
   if (room) go();
   else sock.emit('home', (r) => { if (r && r.ok) { enter(r.room); go(); } });
 }
@@ -2163,7 +2224,7 @@ sock.on('connect', async () => {
   const previous = room;
   setNet('ok');
   $('err').textContent = '';
-  loadCfg().then(loadCatalogue);
+  loadCfg().then(()=>{loadCatalogue();cloudLoad26()});
   loadFilms();
   refreshRecent();
   sock.emit('wl:get', (d) => {
@@ -2186,7 +2247,10 @@ sock.on('connect', async () => {
   if (previous !== room) { invitationChecked = true; return; }
   const sp = tg.initDataUnsafe?.start_param || '';
   const rid = sp.startsWith('room_') ? sp.slice(5) : new URLSearchParams(location.search).get('room');
-  if (room) join(room.id); else if (rid && !invitationChecked) join(rid);
+  let active;
+  try{active=sessionStorage.getItem(key25+'active')}catch{}
+  if (room) join(room.id);
+  else if (!invitationChecked && (rid || active)) join(rid || active);
   invitationChecked = true;
 });
 

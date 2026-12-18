@@ -1,12 +1,12 @@
 {
   "name": "kinozal",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Telegram Mini App для совместного просмотра фильмов",
   "private": true,
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check rutube.js && node --check youtube.js && node --check websites.js && node --check api-anything.js",
+    "check": "node --check progress.js && node --check public/discover.js && node --check server.js && node --check rutube.js && node --check youtube.js && node --check websites.js && node --check api-anything.js",
     "test:ui": "python3 qa/browser.py",
     "test": "node --test"
   },

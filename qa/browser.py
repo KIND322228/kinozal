@@ -24,7 +24,7 @@ def local():
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     with tempfile.TemporaryDirectory() as td:
-        for f in ["server.js", "api-anything.js", "websites.js", "websites.json", "rutube.js", "rutube-cache.json", "youtube.js", "package.json"]:
+        for f in ["server.js", "progress.js", "api-anything.js", "websites.js", "websites.json", "rutube.js", "rutube-cache.json", "youtube.js", "package.json"]:
             shutil.copyfile(root / f, Path(td) / f)
         (Path(td) / "node_modules").symlink_to(
             root / "node_modules", target_is_directory=True
@@ -40,6 +40,8 @@ def local():
                 "lavfi",
                 "-i",
                 "testsrc2=s=192x108:r=8",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+                "-c:a", "libopus",
                 "-t",
                 "40",
                 "-c:v",
@@ -129,7 +131,8 @@ with local() as base, sync_playwright() as pw:
 
     def tab(w, h):
         p = b.new_page(
-            viewport={"width": w, "height": h}, is_mobile=True, has_touch=True
+            viewport={"width": w, "height": h}, is_mobile=True, has_touch=True,
+            user_agent="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
         )
         p.set_default_timeout(5000)
         p.on("pageerror", lambda e: errors.append(str(e)))
@@ -181,6 +184,13 @@ with local() as base, sync_playwright() as pw:
     check("Same room", c.inner_text("#roomCode").endswith(r))
     a.evaluate("vid.paused ? vid.play() : vid.pause()")
     c.wait_for_function("vid.currentTime>.4")
+    c.wait_for_function("vid.webkitAudioDecodedByteCount>0")
+    c.evaluate("vid.muted=true")
+    c.click("#remote")
+    c.click("#sound25")
+    c.click("#restore25")
+    check("Guest restores decoded audio locally",c.evaluate("!vid.muted && vid.volume>0 && !vid.paused") and a.evaluate("!vid.paused"))
+    c.click("#talk")
     a.evaluate("vid.paused ? vid.play() : vid.pause()")
     c.wait_for_function("vid.paused")
     a.evaluate("vid.currentTime += 10")
@@ -319,6 +329,7 @@ with local() as base, sync_playwright() as pw:
     )
     a.click("#seasonList button")
     a.locator("#seasonList button.sec").last.click()
+    a.click("#go26")
     a.wait_for_selector("#player iframe")
     link = a.locator("#player iframe").get_attribute("src")
     check("TV fallback never opens movie ID", "/movie/" not in link, link)
@@ -330,6 +341,7 @@ with local() as base, sync_playwright() as pw:
     a.click("#seasonList button")
     a.locator("#seasonList button").nth(3).click()
     a.locator("#seasonList button.sec").last.click()
+    a.click("#go26")
     a.wait_for_selector("#player iframe")
     link = a.locator("#player iframe").get_attribute("src")
     check("TV series with valid season data", link.endswith("/tv/125/2/3"), link)
@@ -471,18 +483,40 @@ with local() as base, sync_playwright() as pw:
     demo.wait_for_selector("#seasonList .title")
     rows=demo.locator("#seasonList .title").all_text_contents()
     check("Dub preference and clip filtering",len(rows)==2 and "Дубляж" in rows[0],rows)
+    demo.select_option("#seasonList select",label="Закадровый")
+    check("Audio filter",demo.locator("#seasonList .title").count()==1 and "Закадровый" in demo.inner_text("#seasonList .title"))
+    demo.select_option("#seasonList select",index=0)
     demo.locator("#seasonList .title").first.click()
+    check("Preview before entering",demo.is_visible("#preview26") and demo.evaluate("!room"))
+    demo.click("#other26")
+    demo.locator("#seasonList .title").first.click()
+    demo.click("#go26")
     demo.wait_for_function("room?.series?.episode===1")
+    check("Player preview disposed", demo.locator("#probe26 iframe").count()==0)
     demo.click("#episode25")
     demo.wait_for_function("room?.series?.episode===2")
     check("Next episode", "Серия 2" in demo.inner_text("#episode25"))
     leave(demo)
     create(demo)
+    demo.reload()
+    ready(demo)
+    check("Restore session on refresh",demo.evaluate("!!room && joined"))
+    demo.evaluate("st.pos=19;document.dispatchEvent(new Event('visibilitychange'))")
+    demo.wait_for_function("st.pos<1")
+    check("Resume redraws room state",demo.evaluate("vid.paused && vid.currentTime<1"))
     demo.click("#remote")
     demo.click("#sound25")
+    demo.click("#test26")
+    demo.wait_for_function("document.querySelector('#audioHint25').textContent.includes('сигнал')")
     demo.locator("#volume25").press("Home")
     check("Movie volume",demo.evaluate("vid.volume===0"))
-    demo.click("#mix25 button")
+    demo.evaluate("vid.muted=true")
+    demo.locator("#volume25").press("ArrowRight")
+    check("Slider unmutes",demo.evaluate("!vid.muted && vid.volume>0"))
+    demo.locator("#volume25").press("Home")
+    demo.click("#restore25")
+    check("Restore from zero stays paused",demo.evaluate("vid.volume===.5 && !vid.muted && vid.paused"))
+
     demo.click("#fsBtn")
     demo.click("#lock25")
     check("Lock fullscreen",not demo.is_visible("#fsExit"))
@@ -532,11 +566,46 @@ with local() as base, sync_playwright() as pw:
     leader.wait_for_function("!st.playing && st.pos>754")
     check("Shared manual clock",leader.inner_text("#manualClock")==guest.inner_text("#manualClock"))
     leader.route(base+"/search?*",lambda r:r.fulfill(json={"results":[{"source":"rutube","id":"a"*32,"title":"Выбор"}]}))
+    guest.route("https://rutube.ru/play/embed/**", lambda r:r.fulfill(content_type="text/html",body="""
+      <script>
+      window.commands=[];
+      onmessage=e=>commands.push(JSON.parse(e.data));
+      parent.postMessage({type:'player:ready'},'*');
+      </script>"""))
     leader.click("#manual summary")
     leader.click("#manualOther")
     leader.locator("#searchResults .sitem").first.click()
+    check("Other viewer unaffected by preview",guest.is_visible("#manual") and leader.is_visible("#preview26"))
+    leader.check("#carry26 input")
+    leader.click("#go26")
     guest.wait_for_function("kind==='rt'")
     check("Switch to synced player",not guest.is_visible("#manual") and leader.evaluate("kind==='rt'"))
+    check("Carry timestamp into another source",guest.evaluate("st.pos>750"))
+    guest.click("#remote")
+    guest.click("#sound25")
+    guest.locator("#volume25").press("Home")
+    guest.click("#restore25")
+    frame=guest.frame(url=lambda url:url.startswith("https://rutube.ru/play/embed/"))
+    frame.wait_for_function("commands.some(x=>x.type==='player:unMute')")
+    check("Rutube mute and restore",frame.evaluate("""commands.some(x=>x.type==='player:mute') &&
+        commands.some(x=>x.type==='player:setVolume' && x.data.volume===.5)"""))
+    guest.evaluate("""async ()=>{
+      window.YT={Player:class {
+        constructor(id,options){setTimeout(options.events.onReady,0);this.muted=true}
+        getCurrentTime(){return 0}
+        getDuration(){return 100}
+        pauseVideo(){}
+        playVideo(){}
+        seekTo(){}
+        setVolume(v){this.volume=v}
+        unMute(){this.muted=false}
+      }};
+      await setup('https://youtu.be/abcdefghijk');
+    }""")
+    guest.wait_for_function("ytOk")
+    guest.click("#sound25")
+    guest.click("#restore25")
+    check("YouTube unmutes at saved level",guest.evaluate("!yt.muted && yt.volume===50"))
     leader.close()
     guest.close()
     check("JS errors absent", not errors, errors)

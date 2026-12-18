@@ -286,7 +286,7 @@ app.get('/config', (req, res) => {
   res.set('Cache-Control', 'no-store');
   // Если Telegram не ответил при старте, имя бота подтягиваем позже (не чаще раза в 30 с)
   if (BOT_TOKEN && !botName && Date.now() - botNameAt > 30000) { botNameAt = Date.now(); refreshBotName(); }
-  res.json({ youtube: !!YT_KEY, tmdb: !!TMDB_KEY, link: APP_LINK, bot: botName, ice: httpUser(req) ? [...STUN, ...TURN] : STUN });
+  res.json({ cloud:!!(BOT_TOKEN && sbOn), youtube: !!YT_KEY, tmdb: !!TMDB_KEY, link: APP_LINK, bot: botName, ice: httpUser(req) ? [...STUN, ...TURN] : STUN });
 });
 
 // ---------- Бот ----------
@@ -347,6 +347,8 @@ const sbHead = String(SUPABASE_KEY || '').startsWith('sb_')
   ? { apikey: SUPABASE_KEY }
   : { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
 
+const {progressStore,publicVideo}=require('./progress');
+const progress=progressStore({table:sbTable,headers:sbHead,fetchT});
 let store = { watch: [], home: { url: '', pos: 0 }, bookmarks: {} };
 let storeLoaded = false;
 
@@ -637,6 +639,38 @@ io.on('connection', (s) => {
     io.to(m.to).emit('vsig', { from: s.id, data: m.data });
   });
   s.on('vleave', vleave);
+
+  s.on('resume:state',cb=>{
+    const room=rooms.get(s.roomId);
+    ack(cb)(room?{room:room.id,...stateOf(room)}:null);
+  });
+  let nextSave=0, nextRead=0;
+  s.on('progress',async (request,cb)=>{
+    const reply=ack(cb);
+    if(!BOT_TOKEN || !sbOn)return reply({error:'offline'});
+    const action=request?.action;
+    if(!['get','save','clear'].includes(action))return reply({error:'invalid'});
+    const now=Date.now();
+    let entry;
+    if(action==='save'){
+      const r=rooms.get(s.roomId);
+      if(!r || filmKey(r.url)!==request.film || !publicVideo(r.url))return reply({error:'unsupported'});
+      if(now<nextSave && !request.final)return reply({error:'busy'});
+      if(now<nextSave-8500)return reply({error:'busy'});
+      nextSave=now+10000;
+      const duration=Math.min(num(request.duration),86400);
+      const pos=Math.min(curPos(r),duration||86400);
+      entry={url:r.url,title:titleFor(r)||new URL(r.url).hostname,series:r.series||null,
+        pos,duration,done:!!duration && pos>=duration-1,updated:now};
+    }else{
+      if(now<nextRead && action==='get')return reply({error:'busy'});
+      nextRead=now+1500;
+    }
+    try{
+      const items=await progress(s.user.id,action,entry);
+      reply(action==='get'?{items}:{ok:true});
+    }catch{reply({error:'offline'});}
+  });
 
   s.on('ts', (cb) => typeof cb === 'function' && cb(Date.now()));
 
