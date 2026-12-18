@@ -83,7 +83,7 @@ function authApi(req, res, next) {
 
 // ---------- Поиск ----------
 require('./websites').install(app,authApi);
-const {createRutubeSearch} = require('./rutube');
+const {createRutubeSearch,directRutube} = require('./rutube');
 const rutubeLibrary=[
   {id:'73f45f5ab5f6f0c1738e17f4dbf75cd8',title:'Внешние отмели',year:'2020',
     description:'1 сезон 1 серия',duration:3208,author:'fozzep',
@@ -167,6 +167,19 @@ function seriesInfo(o){
   return {id:o.id,title:o.title.slice(0,100),season,episode};
 }
 app.get('/search', authApi, async (req, res) => {
+  if(req.query.source==='rutube' && req.query.mode==='direct'){
+    res.set('Cache-Control','no-store');
+    const q=req.query.q;
+    if(typeof q!=='string' || !q.length || q.length>500)return res.status(400).json({error:'Некорректный запрос'});
+    try{
+      return res.json({results:await directRutube(q,fetchT)});
+    }catch(e){
+      const timeout=e.name==='TimeoutError';
+      const reason=/^HTTP [0-9]{3}$/.test(e.message)?e.message:
+        e.message==='format'||e instanceof SyntaxError?'не удалось прочитать ответ':'нет ответа от сервиса';
+      return res.status(timeout?504:502).json({error:timeout?'Rutube не ответил вовремя.':'Ошибка Rutube · '+reason});
+    }
+  }
   const query = String(req.query.q || '').trim().slice(0, 100);
   if (query.length < 2) return res.json({ results: [] });
   const source = req.query.source || 'all';

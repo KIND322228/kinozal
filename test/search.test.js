@@ -216,3 +216,30 @@ test('Пустой ответ Rutube → веб-поиск, при успехе 
   assert.equal((await lookup('Пусто 928'))[0].via,'web');
   assert.equal(web,1);
 });
+
+const {directRutube}=require('../rutube');
+test('Вкладка Rutube сохраняет исходный запрос, дубли и первые семь позиций',async()=>{
+  const q='  «Ёж»  & + '+ 'ф'.repeat(120)+' ';
+  const rows=[video('Трейлер',3,5),video('Дубль',3),{...video('А',5),is_hidden:true},
+    {title:'Без ссылки'},video('Б',4),video('В',1),video('Г',6),video('За пределом',7)];
+  let calls=0;
+  const got=await directRutube(q,async url=>{
+    calls++;
+    assert.deepEqual([...new URL(url).searchParams],[['query',q]]);
+    return Response.json({results:rows});
+  });
+  assert.equal(calls,1);
+  assert.deepEqual(got.map(x=>x.title),rows.slice(0,7).map(x=>x.title));
+  assert.ok(got[3].unavailable);
+});
+test('Вкладка Rutube не дополняет короткую или пустую страницу и не скрывает ошибки',async()=>{
+  for(const rows of [[],[video('А',1)]]){
+    assert.equal((await directRutube('Я',async()=>Response.json({results:rows}))).length,rows.length);
+  }
+  for(const status of [403,429,503]){
+    let calls=0;
+    await assert.rejects(directRutube('Внешние отмели',async()=>{calls++;return {ok:false,status}}),new RegExp('HTTP '+status));
+    assert.equal(calls,1);
+  }
+  await assert.rejects(directRutube('Я',async()=>Response.json({})),/format/);
+});

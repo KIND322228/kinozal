@@ -1748,7 +1748,7 @@ $('backResults').onclick = ()=>{if(fromShelf25)doSearch();else backToSearch()};
 $('searchOpen').onclick = () => {
   $('searchPanel').classList.remove('hide');
   backToSearch();
-  $('suggestions').hidden=!!$('searchInput').value.trim();
+  $('suggestions').hidden=filter==='rutube'||!!$('searchInput').value.trim();
   $('searchInput').focus();
 };
 function closeSearch(){
@@ -1759,7 +1759,7 @@ function closeSearch(){
 }
 $('searchClose').onclick = closeSearch;
 $('searchInput').oninput = () => {
-  $('suggestions').hidden=!!$('searchInput').value.trim();
+  $('suggestions').hidden=filter==='rutube'||!!$('searchInput').value.trim();
   cancelSearch();
   backToSearch();
   $('searchResults').replaceChildren();
@@ -1907,11 +1907,35 @@ function videoLink(q){
     if(id && /^[\w-]{11}$/.test(id))return {source:'youtube',id,title:'Открыть видео YouTube'};
   }
 }
+async function directTab26(id,signal){
+  const root=$('searchResults'),q=$('searchInput').value;
+  root.replaceChildren();
+  $('suggestions').hidden=true;
+  if(!q)return;
+  const status=line(root,'p','Ищу на Rutube…');
+  try{
+    const res=await api('/search?'+new URLSearchParams({source:'rutube',mode:'direct',q}),signal);
+    const data=await res.json();
+    if(id!==searchSeq)return;
+    if(!res.ok){
+      status.textContent=res.status===401?'Откройте приложение через Telegram.':
+        res.status===429?'Слишком много запросов. Повторите позже.':
+        res.status>=500 && data.error?data.error:'Ошибка поиска · HTTP '+res.status;
+      return;
+    }
+    if(!Array.isArray(data.results))throw Error('format');
+    if(!data.results.length){status.textContent='Rutube не нашёл видео.';return;}
+    renderSearch(data.results.slice(0,7),root);
+  }catch{
+    if(id===searchSeq)status.textContent='Не удалось получить ответ Rutube.';
+  }
+}
 function doSearch(){
   cancelSearch();
   backToSearch();
   const id=searchSeq;
   searchController=new AbortController();
+  if(filter==='rutube')return directTab26(id,searchController.signal);
   const q=$('searchInput').value.replace(/[«»“”„"]/g,' ').replace(/\s+/g,' ').trim();
   const root=$('searchResults');
   root.replaceChildren();
@@ -2087,6 +2111,10 @@ function renderSearch(items,box) {
     }
     info.appendChild(t); info.appendChild(m); info.appendChild(sp);
     d.appendChild(info);
+    if(it.unavailable){
+      sp.textContent='Rutube · нет ссылки на видео';
+      d.setAttribute('aria-disabled','true');box.append(d);return;
+    }
     const addBtn = document.createElement('button');
     addBtn.className = 'ib';
     addBtn.appendChild(svgEl(SV.plus));

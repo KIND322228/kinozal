@@ -26,13 +26,13 @@ function numbers(text) {
 const norm = s => ordinal(s).toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
 
 const excluded=v=>v?.is_hidden || v?.is_deleted || v?.is_adult || v?.is_audio;
-function videoInfo(row) {
+function videoInfo(row, direct=false) {
     const v = row?.video || row;
-    if (!v || excluded(v)) return null;
+    if (!v || (!direct && excluded(v))) return null;
     const id = [v.id,v.video_id,v.pk,v.video_url,v.embed_url,v.url]
       .map(x => String(x || '').match(/(?:^|\/)([a-f0-9]{32})(?:[/?#]|$)/i)?.[1]?.toLowerCase()).find(Boolean);
     if (!id) return null;
-    const title = String(v.title || v.name || 'Видео').slice(0,240);
+    const title = String(v.title || v.name || 'Видео').slice(0,direct?undefined:240);
     const duration = Number(v.duration) || 0;
     const text = norm(title);
     const header=numbers(text);
@@ -285,3 +285,17 @@ function createRutubeSearch(fetchT,key='',library=[],seed=require('./rutube-cach
   };
 }
 module.exports.createRutubeSearch=createRutubeSearch;
+
+// Отдельная вкладка Rutube. Только первая страница, без кеша и резервных источников.
+async function directRutube(query,fetchT){
+  const res=await fetchT('https://rutube.ru/api/search/video/?query='+encodeURIComponent(query),
+    {headers:{Accept:'application/json'},redirect:'error'},12000);
+  if(!res.ok)throw Error('HTTP '+res.status);
+  const data=await res.json();
+  if(!Array.isArray(data?.results))throw Error('format');
+  return data.results.slice(0,7).map(row=>{
+    const video=row?.video || row;
+    return videoInfo(row,true)?.item || {source:'rutube',title:String(video?.title || 'Видео'),unavailable:true};
+  });
+}
+module.exports.directRutube=directRutube;
