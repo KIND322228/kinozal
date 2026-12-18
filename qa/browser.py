@@ -24,7 +24,7 @@ def local():
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     with tempfile.TemporaryDirectory() as td:
-        for f in ["server.js", "progress.js", "api-anything.js", "websites.js", "websites.json", "rutube.js", "rutube-cache.json", "youtube.js", "package.json"]:
+        for f in ["server.js", "progress.js", "api-anything.js", "websites.js", "websites.json", "rutube.js", "rutube-cache.json", "rutube-channels.json", "youtube.js", "package.json"]:
             shutil.copyfile(root / f, Path(td) / f)
         (Path(td) / "node_modules").symlink_to(
             root / "node_modules", target_is_directory=True
@@ -574,7 +574,7 @@ with local() as base, sync_playwright() as pw:
       </script>"""))
     leader.click("#manual summary")
     leader.click("#manualOther")
-    leader.locator("#searchResults .sitem").first.click()
+    leader.locator("#searchResults > div > .sitem").first.click()
     check("Other viewer unaffected by preview",guest.is_visible("#manual") and leader.is_visible("#preview26"))
     leader.check("#carry26 input")
     leader.click("#go26")

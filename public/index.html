@@ -1907,12 +1907,38 @@ function videoLink(q){
     if(id && /^[\w-]{11}$/.test(id))return {source:'youtube',id,title:'Открыть видео YouTube'};
   }
 }
+// The channel catalogue is independent of the live page and cannot overwrite it.
+function channelSection(box,q,signal){
+  const panel=line(box,'details','');
+  panel.className='channels27';panel.hidden=true;
+  const summary=line(panel,'summary','');
+  const list=line(panel,'div','');
+  const note=line(panel,'small','Отдельный каталог каналов. Доступность проверяется в плеере.');
+  let items=[],shown=0;
+  const next=button25(panel,'Показать ещё',()=>{
+    shown+=7;renderSearch(items.slice(0,shown),list);next.hidden=shown>=items.length;
+  });
+  api('/search?'+new URLSearchParams({source:'rutube',mode:'channels',q}),signal)
+    .then(res=>res.ok?res.json():null).then(data=>{
+      if(signal.aborted || !data?.results?.length)return;
+      items=data.results;
+      summary.textContent='Из каналов Rutube · '+items.length;
+      panel.hidden=false;panel.open=true;next.click();
+    }).catch(()=>{});
+}
 async function directTab26(id,signal){
   const root=$('searchResults'),q=$('searchInput').value;
   root.replaceChildren();
   $('suggestions').hidden=true;
   if(!q)return;
   const status=line(root,'p','Ищу на Rutube…');
+  const videos=line(root,'div','');
+  channelSection(root,q,signal);
+  const retry=()=>{
+    if(signal.aborted)return;
+    button25(root,'Повторить поиск',doSearch);
+    externalRutube(root,q);
+  };
   try{
     const res=await api('/search?'+new URLSearchParams({source:'rutube',mode:'direct',q}),signal);
     const data=await res.json();
@@ -1921,13 +1947,14 @@ async function directTab26(id,signal){
       status.textContent=res.status===401?'Откройте приложение через Telegram.':
         res.status===429?'Слишком много запросов. Повторите позже.':
         res.status>=500 && data.error?data.error:'Ошибка поиска · HTTP '+res.status;
-      return;
+      return retry();
     }
     if(!Array.isArray(data.results))throw Error('format');
     if(!data.results.length){status.textContent='Rutube не нашёл видео.';return;}
-    renderSearch(data.results.slice(0,7),root);
+    status.textContent='Поиск Rutube';
+    renderSearch(data.results.slice(0,7),videos);
   }catch{
-    if(id===searchSeq)status.textContent='Не удалось получить ответ Rutube.';
+    if(id===searchSeq){status.textContent='Не удалось получить ответ Rutube.';retry();}
   }
 }
 function doSearch(){
@@ -1969,7 +1996,7 @@ function doSearch(){
     line(block,'h3',source==='tmdb'?'Фильмы и сериалы':names[source]);
     const status=line(block,'p','Ищу…');
     const cards=line(block,'div','');
-    if(source==='rutube') externalRutube(block,q);
+    if(source==='rutube'){channelSection(block,q,searchController.signal);externalRutube(block,q);}
     if(source==='youtube') externalYouTube(block,q);
     requestResults(source,q,false,links=>{
       if(id!==searchSeq || source!=='rutube')return;

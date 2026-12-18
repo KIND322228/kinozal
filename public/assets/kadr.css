@@ -392,3 +392,9 @@ body.fs #room.manual:after{content:attr(data-cue);position:fixed;top:calc(10px +
 .sitem .pz:before{content:'';border-block:9px solid transparent;border-left:14px solid var(--accent);opacity:.85}
 .sitem .pz img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #searchPanel a[target="_blank"]:after{content:'';display:inline-block;width:7px;height:7px;border-top:2px solid currentColor;border-right:2px solid currentColor;margin-left:6px;vertical-align:1px}
+
+.channels27{margin:14px 0;padding:12px;border-radius:18px;background:var(--panel2)}
+.channels27 summary{font-weight:800;cursor:pointer;padding:6px;color:var(--accent)}
+.channels27 small{display:block;color:var(--muted);margin:10px 0;line-height:1.4}
+.channels27 .sitem{padding:9px}
+.channels27>button{width:100%;background:var(--panel)}

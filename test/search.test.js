@@ -243,3 +243,27 @@ test('Вкладка Rutube не дополняет короткую или пу
   }
   await assert.rejects(directRutube('Я',async()=>Response.json({})),/format/);
 });
+const {liveSearch,channelIndex}=require('../rutube');
+test('Резервная функция сохраняет запрос и первую страницу при 403',async()=>{
+  const text='  «Внешние отмели» 1 сезон & + ';
+  let count=0;
+  const search=liveSearch(async(url,opts)=>{
+    count++;
+    if(url.startsWith('https://rutube.ru/'))return {ok:false,status:403};
+    assert.equal(url,'https://test.supabase.co/functions/v1/rutube-search');
+    assert.deepEqual(JSON.parse(opts.body),{q:text});
+    return Response.json({results:Array.from({length:9},(_,i)=>video('Видео '+i,i))});
+  },'https://test.supabase.co','fixture');
+  const [a,b]=await Promise.all([search(text),search(text)]);
+  assert.deepEqual(a,b);assert.equal(count,2);assert.equal(a.length,7);
+  assert.equal(a[6].title,'Видео 6');
+});
+test('Каналы работают отдельно при 403 и не подменяют номера серий',async()=>{
+  const blocked=async()=>({ok:false,status:403});
+  const search=channelIndex(blocked);
+  assert.equal(search('Сталкер')[0].channel,25963146);
+  assert.deepEqual(search('Внешние отмели 1 сезон').map(x=>x.episode),[1,2,3,4,5,6,7,8,9,10]);
+  assert.equal(search('Внешние отмели S01E05')[0].episode,5);
+  assert.equal(search('Внешние отмели 1 сезон 20 серия').length,0);
+  await assert.rejects(liveSearch(blocked)('Сталкер'),/403/);
+});

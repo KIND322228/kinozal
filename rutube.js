@@ -299,3 +299,69 @@ async function directRutube(query,fetchT){
   });
 }
 module.exports.directRutube=directRutube;
+
+// Both hosts use the same search API. Forward only the query, never Telegram credentials.
+function liveSearch(fetchT,base,token){
+  const pending=new Map();
+  return q=>{
+    if(pending.has(q))return pending.get(q);
+    const task=directRutube(q,fetchT).catch(async err=>{
+      if(!base || !token || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(base) ||
+          /^HTTP (400|401|429)$/.test(err.message))throw err;
+      return directRutube(q,()=>fetchT(base.replace(/\/$/,'')+'/functions/v1/rutube-search',{
+        method:'POST',redirect:'error',headers:{'Content-Type':'application/json','x-search-token':token},
+        body:JSON.stringify({q})
+      },8500)).catch(()=>{throw err});
+    }).finally(()=>pending.delete(q));
+    pending.set(q,task);
+    return task;
+  };
+}
+
+function channelIndex(fetchT,extra=''){
+  const channels=new Map();
+  const add=(channel,v)=>{
+    const info=videoInfo(v);
+    if(!info || info.item.paid || info.item.duration<600)return;
+    const rows=channels.get(channel);
+    if(rows.size<500 || rows.has(info.item.id))rows.set(info.item.id,info);
+  };
+  for(const [channel,id,title,duration,thumbnail_url] of require('./rutube-channels.json')){
+    if(!channels.has(channel))channels.set(channel,new Map());
+    add(channel,{id,title,duration,thumbnail_url});
+  }
+  for(const id of extra.split(',').map(s=>s.trim()).filter(s=>/^\d{1,12}$/.test(s)).slice(0,8)){
+    if(!channels.has(+id))channels.set(+id,new Map());
+  }
+  let refreshAt=0;
+  async function refresh(){
+    if(Date.now()<refreshAt)return;
+    refreshAt=Date.now()+6*3600000;
+    for(const channel of channels.keys()){
+      try{
+        const res=await fetchT('https://rutube.ru/api/video/person/'+channel+'/?page=1&per_page=100',
+          {headers:{Accept:'application/json'},redirect:'error'},6000);
+        if(res.status===429)break;
+        if(!res.ok)continue;
+        for(const row of unpack(await res.json()).slice(0,100))add(channel,row);
+      }catch{} // Keep the last working snapshot.
+    }
+  }
+  return q=>{
+    void refresh();
+    const title=norm(baseTitle(q)),wanted=numbers(norm(q));
+    if(title.length<2)return [];
+    const matches=[];
+    for(const [channel,rows] of channels){
+      for(const row of rows.values()){
+        if(!(' '+row.text+' ').includes(' '+title+' '))continue;
+        if(wanted.season && row.season!==wanted.season)continue;
+        if(wanted.episode && row.episode!==wanted.episode)continue;
+        matches.push({...row.item,channel,season:row.season,episode:row.episode});
+      }
+    }
+    return matches.sort((a,b)=>(a.season||0)-(b.season||0)||(a.episode||0)-(b.episode||0)).slice(0,50);
+  };
+}
+module.exports.liveSearch=liveSearch;
+module.exports.channelIndex=channelIndex;

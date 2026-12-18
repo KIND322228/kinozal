@@ -83,12 +83,14 @@ function authApi(req, res, next) {
 
 // ---------- Поиск ----------
 require('./websites').install(app,authApi);
-const {createRutubeSearch,directRutube} = require('./rutube');
+const {createRutubeSearch,liveSearch,channelIndex} = require('./rutube');
 const rutubeLibrary=[
   {id:'73f45f5ab5f6f0c1738e17f4dbf75cd8',title:'Внешние отмели',year:'2020',
     description:'1 сезон 1 серия',duration:3208,author:'fozzep',
     thumbnail_url:'https://pic.rtbcdn.ru/video/2026-09-07/0f/4f/0f4f3b57085561b9b54929eadb0010c8.jpg'}
 ];
+const liveRutube=liveSearch(fetchT,process.env.SUPABASE_URL,process.env.RUTUBE_SEARCH_TOKEN);
+const channelVideos=channelIndex(fetchT,process.env.RUTUBE_CHANNEL_IDS);
 const findRutube=createRutubeSearch(fetchT,process.env.BRAVE_SEARCH_API_KEY?.trim(),rutubeLibrary);
 const TMDB_KEY = process.env.TMDB_KEY || '';
 const {searchYouTube,getYouTubeKey} = require('./youtube');
@@ -167,12 +169,13 @@ function seriesInfo(o){
   return {id:o.id,title:o.title.slice(0,100),season,episode};
 }
 app.get('/search', authApi, async (req, res) => {
-  if(req.query.source==='rutube' && req.query.mode==='direct'){
+  if(req.query.source==='rutube' && ['direct','channels'].includes(req.query.mode)){
     res.set('Cache-Control','no-store');
     const q=req.query.q;
     if(typeof q!=='string' || !q.length || q.length>500)return res.status(400).json({error:'Некорректный запрос'});
     try{
-      return res.json({results:await directRutube(q,fetchT)});
+      if(req.query.mode==='channels')return res.json({results:channelVideos(q)});
+      return res.json({results:await liveRutube(q)});
     }catch(e){
       const timeout=e.name==='TimeoutError';
       const reason=/^HTTP [0-9]{3}$/.test(e.message)?e.message:
@@ -233,7 +236,9 @@ app.get('/search', authApi, async (req, res) => {
         reserve=rutubeLibrary.filter(v=>v.title.toLowerCase()===title)
           .map(v=>({source:'rutube',type:'video',id:v.id,title:v.title,label:v.description,
             duration:v.duration,overview:v.author,poster:v.thumbnail_url,reserve:true,unverified:true}));
-        const page=await findRutube(query);
+        const page=process.env.RUTUBE_SEARCH_TOKEN
+          ? await liveRutube(query).catch(()=>findRutube(query))
+          : await findRutube(query);
         reserve=reserve.filter(v=>!page.some(x=>x.id===v.id));
         return page;
       }
