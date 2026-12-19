@@ -165,8 +165,6 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 #tl button{flex:none}
 #tlTimes{flex-wrap:wrap;gap:3px}
 @media(max-width:390px){#tl #drift25{display:none}}
-body.fs #fsCtl{top:calc(10px + env(safe-area-inset-top) + var(--tg-content-safe-area-inset-top,0px));bottom:auto}
-body.fs.chat #fsCtl{bottom:auto}
 #tlTrack{height:26px;cursor:pointer;position:relative;touch-action:none}
 #tlBar,#tlMarks{position:absolute;inset:11px 0;height:5px;border-radius:10px}
 #tlBar{background:var(--panel2)}
