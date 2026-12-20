@@ -100,7 +100,7 @@ function parseRutube(data, query, russian = false) {
     const info=videoInfo(row);
     if(!info) continue;
     const {item,text,season,episode}=info;
-    const {id,title,duration,tag}=item;
+    const {id,duration,tag}=item;
     if (/^\d+$/.test(core) && !text.split(' ').includes(core)) continue;
     const yearMatch=year && text.includes(year);
     if (wanted.season && season && wanted.season!==season) continue;
@@ -110,7 +110,7 @@ function parseRutube(data, query, russian = false) {
     if(wanted.episode && clip && !/трейлер|тизер|обзор|пересказ|реакция|отрывок|фрагмент|trailer/i.test(query)) continue;
     const match = words.filter(w => text.includes(w)).length / Math.max(1,words.length);
     if (words.length && match < 0.5) continue;
-    if (russian && (clip || (duration && duration<180) || (words.length && match===0))) continue;
+    if (russian && (clip || (duration && duration<180))) continue;
     const score = (yearMatch?12:0) + (seriesMatch?45:0) + Math.round(match*50) + (text.includes(core) ? 20 : 0)
       + (russian && tag ? 25 : 0) + (duration>=3600 ? 23 : duration>=2400 ? 14 : duration>=900 ? 8 : 0)
       + (text.startsWith(core) ? 8 : 0) + (info.official ? 6 : 0) + (wantsTrailer && /трейлер|тизер|trailer/i.test(text) ? 80 : clip ? -45 : 0);
@@ -135,7 +135,7 @@ async function loadRows(q, fetchT, mode='main', timeout=20000) {
     })();
     hit={task,until:Date.now()+120000};
     cache.set(key,hit);
-    task.then(rows=>{if(!rows.some(videoInfo) && cache.get(key)===hit) cache.delete(key);},()=>{if(cache.get(key)===hit) cache.delete(key);});
+    task.then(rows=>{if(!rows.some(row=>videoInfo(row)) && cache.get(key)===hit) cache.delete(key);},()=>{if(cache.get(key)===hit) cache.delete(key);});
   }
   return hit.task;
 }

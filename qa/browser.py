@@ -529,6 +529,36 @@ with local() as base, sync_playwright() as pw:
     demo.reload()
     demo.wait_for_selector("#continue25 button")
     check("Local progress after reload","0:10" in demo.inner_text("#continue25"))
+    demo.evaluate("""() => {
+        localStorage.setItem(key25+'preferences',JSON.stringify({voice:0,volume:2,auto:'broken'}));
+        localStorage.setItem(key25+'history',JSON.stringify([null, {}, ...recentFilms]));
+    }""")
+    demo.reload()
+    demo.wait_for_selector("#continue25 button")
+    check("Legacy and invalid preferences", demo.evaluate("prefs.auto && prefs.buffer && prefs.voice===0 && prefs.volume===1"))
+    demo.evaluate("""() => {
+        Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{
+          request:()=>new Promise(resolve=>window.grantScreen=()=>resolve({
+            release:()=>{window.releasedScreen=true},addEventListener:()=>{}
+          }))
+        }})
+    }""")
+    create(demo)
+    demo.wait_for_function("!!window.grantScreen")
+    demo.wait_for_function("document.getElementById('tDur').textContent==='0:40'")
+    check("Paused video duration",demo.evaluate("vid.paused"))
+    demo.evaluate("""() => {
+        const send=sock.emit.bind(sock);
+        sock.emit=(name,...args)=>{
+          if(name==='join')window.delayedJoin=()=>args[1]({ok:true,room:window.previousRoom});
+          else return send(name,...args);
+        };
+        window.previousRoom=room;
+        join(room.id);
+    }""")
+    leave(demo)
+    demo.evaluate("grantScreen(); delayedJoin()")
+    check("Delayed join and screen lock after exit",demo.evaluate("!room && !wl && window.releasedScreen"))
     demo.close()
     player_tab = tab(360, 760)
     player_tab.route(base+"/api/sites/lordfilm/film/1000", lambda r:r.fulfill(json={

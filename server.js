@@ -121,7 +121,7 @@ app.get('/evening',authApi,async (req,res)=>{
 });
 
 // Кэш каталога общий для зрителей. В ключах только тип раздела и номер записи.
-const catalogueCache = new Map();
+const catalogueCache = new Map(), cataloguePending = new Map();
 const shelves = { popular:'movie/popular', fresh:'movie/now_playing', series:'tv/top_rated' };
 function summary(m, type) {
   return {
@@ -141,13 +141,24 @@ app.get('/catalogue',authApi,async(req,res)=>{
   const type=route.startsWith('tv/')?'tv':'movie';
   const cached=catalogueCache.get(route);
   if(cached && cached.until>Date.now()) return res.json(cached.data);
+  let task=cataloguePending.get(route);
+  if(!task){
+    task=loadCatalogueEntry(route,type,detail).finally(()=>cataloguePending.delete(route));
+    cataloguePending.set(route,task);
+  }
   try {
+    const data=await task;
+    if(!data)return res.status(404).json({error:'missing'});
+    res.json(data);
+  } catch { if(cached) return res.json(cached.data); res.status(502).json({error:'tmdb'}); }
+});
+async function loadCatalogueEntry(route,type,detail){
     const params=new URLSearchParams({language:'ru-RU',api_key:TMDB_KEY});
     if(detail) params.set('append_to_response','credits,videos,recommendations');
     const reply=await fetchT('https://api.themoviedb.org/3/'+route+'?'+params);
     if(!reply.ok) throw Error();
     const m=await reply.json();
-    if(m.adult) return res.status(404).json({error:'missing'});
+    if(m.adult)return null;
     const rows=items=>(items || []).filter(x=>!x.adult && (x.name || x.title)).map(x=>summary(x,type));
     const data=detail ? {
       ...summary(m,type), genres:(m.genres||[]).map(g=>g.name),
@@ -156,11 +167,10 @@ app.get('/catalogue',authApi,async(req,res)=>{
       trailer:m.videos?.results?.find(x=>x.type==='Trailer' && x.site==='YouTube' && /^[\w-]{11}$/.test(x.key))?.key,
       related:rows(m.recommendations?.results).slice(0,6)
     } : {items:rows(m.results)};
-    if(catalogueCache.size>=120) catalogueCache.delete(catalogueCache.keys().next().value);
+    if(!catalogueCache.has(route) && catalogueCache.size>=120) catalogueCache.delete(catalogueCache.keys().next().value);
     catalogueCache.set(route,{data,until:Date.now()+3600000});
-    res.json(data);
-  } catch { if(cached) return res.json(cached.data); res.status(502).json({error:'tmdb'}); }
-});
+    return data;
+}
 
 function seriesInfo(o){
   if(!o || !Number.isSafeInteger(o.id) || o.id<=0 || typeof o.title!=='string') return null;
@@ -463,7 +473,7 @@ const validUrl = (u) => {
 const curPos = (r) => r.pos + (r.playing ? (Date.now() - r.at) / 1000 : 0);
 // Один человек с двумя сокетами (переподключение) считается один раз
 const members = (r) => [...new Map([...r.members.values()].map((u) => [u.id, u])).values()];
-const uniq = (r) => new Set(members(r).map((u) => u.id));
+const uniq = (r) => new Set(Array.from(r.members.values(), u => u.id));
 const readyInfo = (r) => ({ ids: [...r.ready], need: uniq(r).size });
 const num = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Number(x)) : 0);
 
@@ -798,9 +808,12 @@ io.on('connection', (s) => {
   // Восстановление списка из копии на телефоне, если на сервере пусто и Supabase не хранит данные
   s.on('wl:restore', (arr) => {
     if (!Array.isArray(arr)) return;
-    if ((sbOn && storeLoaded) || store.watch.length) return s.emit('wl', store.watch);
+    if (sbOn && !storeLoaded) return; // Ждём загрузки, чтобы не вернуть удалённые фильмы.
+    if (sbOn || store.watch.length) return s.emit('wl', store.watch);
+    const urls = new Set();
     for (const it of arr.slice(0, 200)) {
-      if (!it || !validUrl(it.url)) continue;
+      if (!it || !validUrl(it.url) || urls.has(it.url.trim())) continue;
+      urls.add(it.url.trim());
       const rate = {};
       if (it.rate && typeof it.rate === 'object') {
         for (const [k, v] of Object.entries(it.rate)) {
@@ -823,12 +836,14 @@ io.on('connection', (s) => {
   });
   s.on('wl:del', (id) => {
     if (typeof id !== 'string') return;
-    store.watch = store.watch.filter((x) => x.id !== id);
+    const index = store.watch.findIndex(x => x.id === id);
+    if (index < 0) return;
+    store.watch.splice(index, 1);
     wlSend();
   });
   s.on('wl:watched', (m) => {
     const x = m && wlFind(m.id);
-    if (x) {
+    if (x && x.watched !== !!m.v) {
       x.watched = !!m.v;
       wlSend();
     }

@@ -141,4 +141,11 @@ test('Кинозал', {timeout: 15000}, async t => {
     assert.equal(state.seek,true);
     assert.equal(state.pos,1.15);
   });
+  await t.test('Восстановление списка не дублирует ссылки с пробелами', async()=>{
+    const [item]=await a.ask('wl:get');
+    a.emit('wl:del',item.id);
+    a.emit('wl:restore',[{url},{url:' '+url+' '},{url:'invalid'}]);
+    const rows=await a.ask('wl:get');
+    assert.deepEqual(rows.map(x=>x.url),[url]);
+  });
 });

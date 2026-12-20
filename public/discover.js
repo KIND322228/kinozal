@@ -4,9 +4,16 @@ function read25(k,initial){
   try{return JSON.parse(localStorage.getItem(key25+k)) ?? initial;}catch{return initial;}
 }
 function store25(k,v){try{localStorage.setItem(key25+k,JSON.stringify(v));}catch{}}
-let recentFilms=read25('history',[]), prefs=read25('preferences',{audio:'Любая',auto:true,buffer:true,volume:1,voice:1});
-if(!Number.isFinite(prefs.volume)||prefs.volume<0||prefs.volume>1)prefs.volume=1;
-if(!Number.isFinite(prefs.voice)||prefs.voice<0||prefs.voice>1)prefs.voice=1;
+const savedHistory25=read25('history',[]);
+let recentFilms=Array.isArray(savedHistory25) ? savedHistory25.filter(f=>typeof f?.url==='string' && f.url).slice(0,40) : [];
+const prefs={audio:'Любая',auto:true,buffer:true,volume:1,voice:1,cloud:false};
+const savedPrefs25=read25('preferences',{});
+for(const key of Object.keys(prefs)){
+  const value=savedPrefs25[key];
+  if(typeof value!==typeof prefs[key])continue;
+  if(typeof value==='number' && (!Number.isFinite(value)||value<0||value>1))continue;
+  prefs[key]=value;
+}
 let page25='home', sections={}, genre25='', section25='popular', loading25=false;
 function button25(box,label,action,style='sec sm'){
   const b=line(box,'button',label);
@@ -53,7 +60,7 @@ async function loadCatalogue(){
     button25(h,'Все →',()=>{section25=key;genre25='';navigate25('catalog')});
     const row=line(shelves,'div','');row.className='movieRow';row25(row,sections[key].slice(0,8));
   }
-  catalog25();
+  if(page25==='catalog')catalog25();
 }
 function navigate25(page){
   if(page==='list'){wlShow();return;}
@@ -109,7 +116,8 @@ function history25(){
 }
 function saveProgress(ended=false,final=false){
   if(!room || !curUrl || !kind) return;
-  const d=duration(),pos=kind==='v'&&!vid?0:Math.max(0,vid && Number.isFinite(vid.currentTime) ? vid.currentTime : expected());
+  const d=duration() || recentFilms.find(f=>f.url===curUrl)?.duration || 0;
+  const pos=kind==='v'&&!vid ? 0 : Math.max(0,vid?.readyState && Number.isFinite(vid.currentTime) ? vid.currentTime : expected());
   const record={updated:Date.now(),title:room.title || fileLabel25(curUrl),url:curUrl,pos,duration:d,done:ended===true || (!!d && pos>=d-.3) || (!d && !st.playing && recentFilms.some(x=>x.url===curUrl && x.done && Math.abs(x.pos-pos)<1)),series:room.series};
   recentFilms=[record,...recentFilms.filter(f=>f.url!==curUrl)].slice(0,40);
   store25('history',recentFilms);
@@ -179,9 +187,9 @@ function updateEpisode(){
 }
 async function nextEpisode(auto){
   const current=room?.series;
-  if(!current || !can()) return;
-  const old=curUrl;
-  const valid=()=>room?.series===current && curUrl===old && can() && (!auto || !st.playing);
+  if(!current || !can() || (auto && (!prefs.auto || st.playing))) return;
+  const old=curUrl, version=generation;
+  const valid=()=>version===generation && room?.series===current && curUrl===old && can() && (!auto || !st.playing);
   const it={source:'tmdb',type:'tv',id:current.id,title:current.title};
   let s=current.season,e=current.episode+1;
   try{

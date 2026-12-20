@@ -70,7 +70,10 @@ async function start(t, options = {}) {
       if (options.delay) await wait(options.delay);
       if (options.fail) {res.statusCode=503;res.end('[]');return}
       payload=JSON.parse(buf).value;res.end('[]')
-    }else res.end(JSON.stringify([{value:payload}]))
+    }else {
+      if(options.readDelay)await wait(options.readDelay);
+      res.end(JSON.stringify([{value:payload}]));
+    }
   });
   const sbPort=await listen(sb);
   const placeholder=http.createServer();
@@ -97,7 +100,7 @@ async function start(t, options = {}) {
     await once(s,'hello');
     return (...args)=>s.timeout(2200).emitWithAck(...args);
   };
-  return {run,stop,snapshot:()=>payload}
+  return {run,stop,snapshot:()=>payload,emit:(...args)=>s.emit(...args),next:event=>once(s,event)}
 }
 for(const delay of [2200,300]){
   test('Список • перезапуск через '+delay+' мс после подтверждения добавления',{timeout:14000},async t=>{
@@ -140,4 +143,46 @@ test('YouTube • при сбое проверки видна пометка', a
     return {ok:true,json:async()=>({items:[{id:{videoId:'12345678901'},snippet:{title:'Проба'}}]})};
   });
   assert.equal(results[0].unverified,true);
+});
+
+test('Старая копия списка не заменяет данные во время загрузки Supabase', {timeout:8000}, async t=>{
+  const db=await start(t,{readDelay:700});
+  const ask=await db.run();
+  const loaded=db.next('wl');
+  db.emit('wl:restore',[{url:'https://example.org/removed.mp4'}]);
+  await loaded;
+  assert.deepEqual(await ask('wl:get'),[]);
+});
+
+test('Одновременные запросы каталога делят одну загрузку, после ошибки можно повторить', {timeout:8000}, async t=>{
+  const placeholder=http.createServer();
+  const port=await listen(placeholder);
+  await new Promise(resolve=>placeholder.close(resolve));
+  const child=spawn(process.execPath,['-e',`
+    let calls=0;
+    global.fetch=async()=>{
+      const n=++calls;
+      await new Promise(resolve=>setTimeout(resolve,150));
+      return n===1 ? new Response('',{status:503}) :
+        Response.json({results:[{id:n,title:'Кино'}]});
+    };
+    require('./server');
+  `],{cwd:root,env:{PORT:String(port),ALLOW_GUEST:'1',TMDB_KEY:'local-test'},stdio:['ignore','pipe','inherit']});
+  t.after(()=>child.kill());
+  await new Promise(resolve=>child.stdout.on('data',d=>{if(d.toString().includes('запущен'))resolve()}));
+  const load=()=>fetch('http://127.0.0.1:'+port+'/catalogue?section=popular');
+  assert.equal((await load()).status,502);
+  const get=async()=>(await (await load()).json()).items[0].id;
+  assert.deepEqual(await Promise.all([get(),get(),get()]),[2,2,2]);
+  assert.equal(await get(),2);
+});
+
+test('Rutube • пустой ответ со скрытыми роликами не остаётся в кеше',async()=>{
+  const {rutubeFirstPage}=require('../rutube');
+  const q='Повторная загрузка скрытых роликов';
+  let hidden=true;
+  const mock=async()=>ok([{...video(q,813),is_hidden:true},{...video(q,814),is_hidden:hidden}]);
+  assert.deepEqual(await rutubeFirstPage(q,mock),[]);
+  hidden=false;
+  assert.equal((await rutubeFirstPage(q,mock))[0]?.title,q);
 });

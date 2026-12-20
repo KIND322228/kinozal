@@ -626,7 +626,15 @@ function setNet(state) {
   $('offline').classList.toggle('hide', state === 'ok');
 }
 setNet('wait');
-sock.on('disconnect', () => {joined = false; setNet('off');});
+sock.on('disconnect', () => {
+  joined = false;
+  setNet('off');
+  if (voiceOn) {
+    ++voiceVersion;
+    [...peers.keys()].forEach(closePeer);
+    vmsg('Голосовая связь прервана. Ждём подключения…');
+  }
+});
 sock.io.on('reconnect_attempt', () => setNet('wait'));
 sock.on('connect_error', (e) => {
   if (e && e.message === 'forbidden') {
@@ -782,12 +790,15 @@ function resetPlayer() {
   clearTimeout(bufferTimer);
   generation++;
   if (vid) {
-    vid.onplay = vid.onpause = vid.onended = vid.onseeked = vid.onerror = vid.onloadedmetadata = null;
+    vid.ondurationchange = vid.onwaiting = vid.onplaying = vid.onplay = vid.onpause = vid.onended = vid.onseeked = vid.onerror = vid.onloadedmetadata = null;
     vid.pause();
     vid.removeAttribute('src');
     vid.load();
   }
+  if (hls) { hls.destroy(); hls = null; }
   if (yt?.destroy) yt.destroy();
+  yt = null; ytOk = false; vid = null; rt = null; kind = ''; stuck = 0;
+  $('player').replaceChildren();
   drift = 0;
   adOn = false;
   $('tap').classList.add('hide');
@@ -795,9 +806,7 @@ function resetPlayer() {
 async function setup(url) {
   resetPlayer();
   const current = generation;
-  curUrl = url; yt = null; ytOk = false; vid = null; rt = null; stuck = 0; kind = '';
-  if (hls) { hls.destroy(); hls = null; }
-  $('player').innerHTML = ''; $('tap').classList.add('hide');
+  curUrl = url;
   if (!url) {
     ph('<b>Что посмотрим?</b><button id="pickInRoom">Выбрать фильм</button>');
     $('pickInRoom').onclick=()=>$('searchOpen').click();
@@ -835,7 +844,7 @@ async function setup(url) {
     yt = new YT.Player('ytp', {
       videoId: id, playerVars: { playsinline: 1, start: p0 },
       events: {
-        onReady: () => { if (current !== generation) return; ytOk = true; ready26(); movieVolume25(false); apply(expected(), st.playing); },
+        onReady: () => { if (current !== generation) return; ytOk = true; ready26(); movieVolume25(false); apply(expected(), st.playing); tlTick(); },
         onStateChange: e => current === generation && ytEvt(e),
         onError: (e) => current === generation && issue26('YouTube не может показать это видео (код ' + e.data + '). Возможно, автор запретил встраивание.')
       },
@@ -865,7 +874,8 @@ async function setup(url) {
     vid.onseeked = () => { lastEvt = Date.now(); if (Math.abs(vid.currentTime - expected()) > (st.playing ? 1.5 : .08)) send('seek'); };
     vid.onended = finishPlayback;
     media25(vid);
-    vid.onloadedmetadata = () => {ready26();apply(expected(), st.playing)};
+    vid.ondurationchange = tlTick;
+    vid.onloadedmetadata = () => { ready26(); apply(expected(), st.playing); tlTick(); };
   }
 }
 
@@ -929,7 +939,7 @@ function apply(p, pl, seek = false) {
     if (pl) media.play().catch(() => {
       if (vid === media && st.playing) { stuck = 9; $('tap').classList.remove('hide'); }
     });
-    else media.pause();
+    else { media.playbackRate = 1; media.pause(); }
   }
 }
 
@@ -960,13 +970,12 @@ setInterval(() => {
   const pl = kind === 'yt' ? yst === 1 : !vid.paused && !vid.ended;
   const bf = kind === 'yt' ? yst === 3 : vid.readyState < 3;
   const exp = expected(), d = now() - exp;
-  if (st.playing && !pl && !bf) { if (++stuck >= 2) $('tap').classList.remove('hide'); apply(exp, true); return; }
-  if (!st.playing && pl) { apply(exp, false); return; }
+  if (!pl && !bf) { if (++stuck >= 2) $('tap').classList.remove('hide'); apply(exp, true); return; }
   if (pl) { stuck = 0; $('tap').classList.add('hide'); }
   if (Math.abs(d) <= 2.5) drift = 0;
   if (Math.abs(d) > 2.5 && !bf && can()) { if (++drift >= 2) { drift = 0; send('seek'); } }
   else if (Math.abs(d) > 1.5 && !bf) { drift = 0; apply(exp, st.playing); }
-  else if (kind === 'v' && st.playing && !bf) vid.playbackRate = Math.abs(d) > 0.3 ? (d > 0 ? 0.95 : 1.05) : 1;
+  else if (kind === 'v' && !bf) vid.playbackRate = Math.abs(d) > 0.3 ? (d > 0 ? 0.95 : 1.05) : 1;
 }, 1000);
 
 $('tap').onclick = () => { stuck = 0; $('tap').classList.add('hide'); apply(expected(), st.playing); };
@@ -1030,7 +1039,7 @@ function tlTick() {
   const key = bmData.map(b => b.t).join(',') + ':' + Math.round(d);
   if (key !== marksKey) { marksKey = key; renderMarks(d); }
 }
-setInterval(tlTick, 500);
+setInterval(() => { if (!document.hidden && room && (st.playing || (ytOk && $('tDur').textContent==='--:--'))) tlTick(); }, 500);
 
 /* ---------- 7. КОМНАТА: вход и выход, участники, готовность, полный экран ---------- */
 // Последний зал. Не храним в этой записи ссылку, название или содержимое чата.
@@ -1100,11 +1109,12 @@ function renderQueue(){
     const values=Object.values(it.rate||{});
     return values.length ? values.reduce((a,b)=>a+b,0)/values.length : 0;
   };
-  const pending=wlData.filter(i=>!i.watched).reverse().sort((a,b)=>score(b)-score(a));
+  const pending=wlData.filter(i=>!i.watched).reverse()
+    .map(item=>({item,rating:score(item)})).sort((a,b)=>b.rating-a.rating);
   $('queue').hidden=!pending.length;
   const list=$('queueList');
   list.replaceChildren();
-  for(const item of pending.slice(0,5)){
+  for(const {item,rating} of pending.slice(0,5)){
     const b=line(list,'button','');
     const icon=line(b,'span','');
     icon.className='poster';
@@ -1116,7 +1126,7 @@ function renderQueue(){
     }else fallback();
     const info=line(b,'span','');
     line(info,'b',item.title);
-    line(info,'small',(score(item)?'★ '+score(item).toFixed(1)+' · ':'')+item.by);
+    line(info,'small',(rating?'★ '+rating.toFixed(1)+' · ':'')+item.by);
     const arrow=$('allSaved').querySelector('svg').cloneNode(true); b.append(arrow);
     b.onclick=()=>playItem(item);
   }
@@ -1124,8 +1134,11 @@ function renderQueue(){
 $('allSaved').onclick=()=>$('wlOpen').click();
 $('searchInRoom').onclick=()=>{ $('nv').classList.add('hide'); $('searchOpen').click(); };
 
+let joinRequest = 0;
 function join(id) {
+  const request = ++joinRequest;
   sock.emit('join', id, (r) => {
+    if (request !== joinRequest) return;
     if (!r || !r.ok) {
       try{sessionStorage.removeItem(key25+'active')}catch{}
       if(lastRoom?.id===id) removeRecent();
@@ -1163,17 +1176,21 @@ function enter(r) {
   joined = true;
   if(!room) panelMode(true);
   $('roomLabel').textContent=r.id==='home'?'Общий зал':'Личный зал';
-  keepAwake();
   const first = !room;
   room = r;
+  ++previewId;
+  keepAwake();
   try{sessionStorage.setItem(key25+'active',r.id)}catch{}
   setFilm(r);
   $('recent').hidden=true;
   $('home').classList.add('hide'); $('room').classList.remove('hide');
-  $('chat').innerHTML = ''; r.chat.forEach(addMsg);
+  const history=document.createDocumentFragment();
+  for (const message of r.chat.slice(-200)) history.append(messageNode(message));
+  $('chat').replaceChildren(history);
+  $('chat').scrollTop = 1e9;
   $('roomCode').textContent = r.id==='home' ? 'Общий зал' : 'Код '+r.id;
   setMembers(r);
-  sock.emit('bm:get', (d) => { bmData = d || []; });
+  sock.emit('bm:get', (d) => { if (room === r) { bmData = d || []; tlTick(); } });
   updateReady(r.ready);
   st = { pos: r.pos, at: r.at, playing: r.playing, v: r.v };
   if (!first && voiceOn) reconnectVoice();
@@ -1249,6 +1266,7 @@ function ask(msg, yes) {
   if (confirm(msg)) yes();
 }
 function doLeave(notify = true) {
+  ++joinRequest;
   try{sessionStorage.removeItem(key25+'active')}catch{}
   saveProgress(false,true);stopNext();history25();
   if(locked25)$('lock25').click();
@@ -1265,9 +1283,8 @@ function doLeave(notify = true) {
   $('float').replaceChildren();
   if (voiceOn || requesting) leaveVoice(); // микрофон не должен остаться включённым
   if (notify && sock.connected) sock.emit('leave');
-  if (hls) { hls.destroy(); hls = null; }
-  room = null; kind = ''; curUrl = ''; yt = null; ytOk = false; vid = null; rt = null;
-  $('player').innerHTML = ''; $('chat').innerHTML = '';
+  room = null; curUrl = '';
+  $('chat').replaceChildren();
   bmData = []; $('tlMarks').innerHTML = ''; marksKey = '';
   $('room').classList.add('hide');
   $('home').classList.remove('hide');
@@ -1284,13 +1301,16 @@ $('force').onclick = () => {
   sock.emit('forceSync');
 };
 
-let wl = null;
+let wl = null, wakePending = false;
 async function keepAwake() {
+  if (!room || !navigator.wakeLock || wl || wakePending || document.hidden) return;
+  wakePending = true;
   try {
-    if (!navigator.wakeLock || wl || document.visibilityState !== 'visible') return;
-    wl = await navigator.wakeLock.request('screen');
-    wl.addEventListener('release', () => { wl = null; });
-  } catch (e) { wl = null; }
+    const lock = await navigator.wakeLock.request('screen');
+    if (!room || document.hidden) { await lock.release(); return; }
+    wl = lock;
+    lock.addEventListener('release', () => { if (wl === lock) wl = null; }, {once:true});
+  } catch {} finally { wakePending = false; }
 }
 document.addEventListener('visibilitychange', () => { if (room) keepAwake(); });
 
@@ -1366,7 +1386,7 @@ $('fsChat').onclick = () => {
 };
 
 /* ---------- 8. ЧАТ И РЕАКЦИИ ---------- */
-function addMsg(m) {
+function messageNode(m) {
   const p = document.createElement('p');
   const mine = m.uid === me;
   p.className = mine ? 'me' : 'other';
@@ -1374,12 +1394,13 @@ function addMsg(m) {
   b.textContent = mine ? 'Вы' : m.name;
   p.appendChild(b);
   p.appendChild(document.createTextNode(m.text));
-  $('chat').appendChild(p);
-  while ($('chat').childElementCount > 200) $('chat').firstElementChild.remove(); // не копим тысячи сообщений в DOM
-  $('chat').scrollTop = 1e9;
+  return p;
 }
 sock.on('chat', (m) => {
-  addMsg(m);
+  if (!room) return;
+  $('chat').appendChild(messageNode(m));
+  while ($('chat').childElementCount > 200) $('chat').firstElementChild.remove(); // не копим тысячи сообщений в DOM
+  $('chat').scrollTop = 1e9;
   if (m.uid !== me) { buzz(); if (fs && !document.body.classList.contains('chat')) floatMsg(m); }
 });
 let draft = null;
@@ -1466,7 +1487,7 @@ function mkPeer(id) {
   const a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a);
   const o = { pc, a, q: [] }; peers.set(id, o);
   if (mic) mic.getTracks().forEach((t) => pc.addTrack(t, mic));
-  pc.onicecandidate = (e) => e.candidate && sock.emit('vsig', { to: id, data: { c: e.candidate } });
+  pc.onicecandidate = (e) => e.candidate && peers.get(id) === o && sock.connected && sock.emit('vsig', { to: id, data: { c: e.candidate } });
   a.onplaying = () => { o.playing = true; o.blocked = false; voiceStatus(); };
   a.onpause = () => {
     if (!a.srcObject) return;
@@ -1486,17 +1507,20 @@ function mkPeer(id) {
 }
 function closePeer(id) {
   const o = peers.get(id); if (!o) return;
+  o.pc.ontrack = o.pc.onicecandidate = o.pc.oniceconnectionstatechange = null;
+  o.a.onpause = o.a.onplaying = null;
   peers.delete(id); o.a.srcObject = null; o.pc.close(); o.a.remove(); voiceStatus();
 }
 const flush = async (o) => { for (const c of o.q) await o.pc.addIceCandidate(c).catch(() => {}); o.q = []; };
 async function callPeer(id) {
+  if (peers.has(id)) return;
   const o = mkPeer(id);
   if (!mic) o.pc.addTransceiver('audio', { direction: 'recvonly' });
   await o.pc.setLocalDescription(await o.pc.createOffer());
-  sock.emit('vsig', { to: id, data: { d: o.pc.localDescription } });
+  if (peers.get(id) === o) sock.emit('vsig', { to: id, data: { d: o.pc.localDescription } });
 }
-sock.on('vsig', async ({ from, data }) => {
-  if (!voiceOn || !data) return;
+async function receiveVoice({ from, data }) {
+  if (!voiceOn || !joined || !data) return;
   let o = peers.get(from);
   if (data.d) {
     if (data.d.type === 'offer') {
@@ -1504,11 +1528,17 @@ sock.on('vsig', async ({ from, data }) => {
       o = mkPeer(from);
       await o.pc.setRemoteDescription(data.d); await flush(o);
       await o.pc.setLocalDescription(await o.pc.createAnswer());
-      sock.emit('vsig', { to: from, data: { d: o.pc.localDescription } });
+      if (peers.get(from) === o) sock.emit('vsig', { to: from, data: { d: o.pc.localDescription } });
     } else if (o) { await o.pc.setRemoteDescription(data.d); await flush(o); }
   } else if (data.c && o) {
     if (o.pc.remoteDescription) o.pc.addIceCandidate(data.c).catch(() => {}); else o.q.push(data.c);
   }
+}
+sock.on('vsig', message => {
+  const version = voiceVersion;
+  receiveVoice(message).catch(() => {
+    if (version === voiceVersion && peers.has(message.from)) vmsg('Ошибка голосовой связи. Перезайдите в голосовой чат.');
+  });
 });
 sock.on('vleft', closePeer);
 
@@ -1517,22 +1547,27 @@ function voiceUi() {
   $('micTxt').textContent = voiceOn ? 'Выйти' : 'Голос';
   const u = $('muteBtn');
   u.classList.toggle('hide', !voiceOn || !mic);
-  const on = mic && mic.getAudioTracks()[0]?.readyState === "live" && mic.getAudioTracks()[0].enabled;
+  const track = mic?.getAudioTracks()[0];
+  const on = track?.readyState === 'live' && track.enabled && !track.muted;
   u.classList.toggle('off', !on);
   u.setAttribute('aria-label', on ? 'Микрофон включён' : 'Микрофон выключен');
   u.innerHTML = ''; u.appendChild(svgEl(on ? SV.mic : SV.micOff));
 }
 let voiceVersion = 0, requesting = false;
 function reconnectVoice() {
-  const version = voiceVersion;
+  if (!joined || !sock.connected) return;
+  const version = ++voiceVersion;
   [...peers.keys()].forEach(closePeer);
   sock.emit('vjoin', ids => {
     if (version !== voiceVersion || !voiceOn) return;
-    ids.forEach(id => callPeer(id).catch(() => vmsg('Ошибка вызова')));
+    voiceStatus();
+    ids.forEach(id => callPeer(id).catch(() => {
+      if (version === voiceVersion && peers.has(id)) vmsg('Ошибка вызова');
+    }));
   });
 }
 async function joinVoice() {
-  if (requesting || !room || !sock.connected) return;
+  if (requesting || !joined || !room || !sock.connected) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { vmsg('Голос не поддерживается в этом окне'); return; }
   const version = ++voiceVersion;
   requesting = true;
@@ -1575,7 +1610,7 @@ function addVoiceButtons() {
   m.innerHTML='<svg class="i phIcon" aria-hidden="true"><use href="#iMic"/></svg>'; const mt = document.createElement('span'); mt.id = 'micTxt'; m.appendChild(mt);
   const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'hide';
   m.onclick = () => (voiceOn || requesting ? leaveVoice() : joinVoice());
-  u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); voiceStatus(); } };
+  u.onclick = () => { const t = mic?.getAudioTracks()[0]; if (t?.readyState === 'ended') { leaveVoice(); return joinVoice(); } if (t) { t.enabled = !t.enabled; voiceUi(); voiceStatus(); } };
   $('voiceSlot').appendChild(m); $('react').appendChild(u); voiceUi();
 }
 addVoiceButtons();
@@ -1624,6 +1659,7 @@ $('wlPending').onclick = () => {
 };
 function wlRender() {
   if (!room) renderQueue();
+  if (page25 === 'profile') $('profileInfo').textContent = recentFilms.length+' в истории · '+wlData.length+' в общем списке';
   const count=wlData.filter(it=>!it.watched).length;
   $('badge').hidden=!count;
   $('badge').textContent=count;
@@ -1759,7 +1795,8 @@ $('bmBtn').onclick = () => {
   $('momentTime').textContent=fmt(momentAt);
   $('momentFilm').textContent=$('roomLabel').textContent;
   $('bmPanel').classList.remove('hide');
-  sock.emit('bm:get', (d) => { bmData = d; bmRender(); });
+  const current = room;
+  sock.emit('bm:get', (d) => { if (room === current && room) { bmData = d; bmRender(); } });
 };
 $('bmClose').onclick = () => $('bmPanel').classList.add('hide');
 $('bmAdd').onclick = () => {
@@ -1809,7 +1846,6 @@ $('searchInput').oninput = () => {
   cancelSearch();
   backToSearch();
   $('searchResults').replaceChildren();
-  clearTimeout(searchTimer);
   searchTimer=setTimeout(doSearch,550);
 };
 $('searchInput').onkeydown = e => {
