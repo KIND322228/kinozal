@@ -6,6 +6,7 @@ function read25(k,initial){
 function store25(k,v){try{localStorage.setItem(key25+k,JSON.stringify(v));}catch{}}
 let recentFilms=read25('history',[]), prefs=read25('preferences',{audio:'Любая',auto:true,buffer:true,volume:1,voice:1});
 if(!Number.isFinite(prefs.volume)||prefs.volume<0||prefs.volume>1)prefs.volume=1;
+if(!Number.isFinite(prefs.voice)||prefs.voice<0||prefs.voice>1)prefs.voice=1;
 let page25='home', sections={}, genre25='', section25='popular', loading25=false;
 function button25(box,label,action,style='sec sm'){
   const b=line(box,'button',label);
@@ -286,7 +287,8 @@ $('sound25').onclick=()=>{
     slider.oninput=()=>{
       if(k==='volume'){setMovieVolume25(Number(slider.value));inspectAudio26();return;}
       prefs.voice=Number(slider.value);store25('preferences',prefs);
-      peers.forEach(o=>{if(o.gain)o.gain.gain.value=prefs.voice});
+      peers.forEach(setVoiceVolume);
+      voiceStatus();
     };
   }
   inspectAudio26();

@@ -1423,29 +1423,70 @@ sock.on('react', (e) => {
 });
 
 /* ---------- 9. ГОЛОС (WebRTC) ---------- */
-let mic = null, voiceOn = false, actx = null;
+let mic = null, voiceOn = false;
 const vmsg = (t) => { $('vstat').textContent = t || ''; };
 const peers = new Map();
 const iceList = () => cfg.ice || [{ urls: 'stun:stun.l.google.com:19302' }];
+function voiceStatus() {
+  if (!voiceOn) return;
+  const t = mic?.getAudioTracks()[0];
+  const local = !t ? 'Нет доступа к микрофону. Вы только слушаете.'
+    : t.readyState === 'ended' ? 'Микрофон отключён. Перезайдите в голосовой чат.'
+    : !t.enabled ? 'Микрофон выключен.' : t.muted ? 'Микрофон временно недоступен.' : '';
+  const list = [...peers.values()];
+  let status = 'Ждём собеседника…';
+  if (list.some(o => o.pc.iceConnectionState === 'failed')) status = 'Не удалось соединиться. Перезайдите в голосовой чат.';
+  else if (list.some(o => o.pc.iceConnectionState === 'disconnected')) status = 'Связь прервалась…';
+  else if (list.some(o => o.blocked)) status = 'Воспроизведение остановлено.';
+  else if (!prefs.voice) status = 'Громкость голосов на нуле.';
+  else if (list.some(o => o.playing && o.track?.readyState === 'live' && !o.track.muted &&
+    ['connected','completed'].includes(o.pc.iceConnectionState))) status = 'Воспроизведение голоса активно';
+  else if (list.length) status = 'Ждём аудиопоток…';
+  vmsg([local,status].filter(Boolean).join(' '));
+  if (list.some(o => o.blocked)) {
+    const retry = document.createElement('button');
+    retry.className = 'sec sm'; retry.textContent = 'Включить звук';
+    retry.onclick = () => list.filter(o => o.blocked).forEach(playVoice);
+    $('vstat').append(' ',retry);
+  }
+}
+function setVoiceVolume(o) {
+  o.a.volume = prefs.voice;
+  o.a.muted = prefs.voice === 0;
+}
+function playVoice(o) {
+  if (!o.a.srcObject) return;
+  o.a.play().catch(() => {
+    if (!o.a.srcObject || !o.a.paused) return;
+    o.blocked = true; o.playing = false; voiceStatus();
+  });
+}
 function mkPeer(id) {
   const pc = new RTCPeerConnection({ iceServers: iceList() });
   const a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a);
   const o = { pc, a, q: [] }; peers.set(id, o);
   if (mic) mic.getTracks().forEach((t) => pc.addTrack(t, mic));
   pc.onicecandidate = (e) => e.candidate && sock.emit('vsig', { to: id, data: { c: e.candidate } });
-  pc.ontrack = (e) => {
-    a.srcObject = e.streams[0]; a.muted = true; a.play().catch(() => {});
-    try { if (actx) { actx.resume(); o.src = actx.createMediaStreamSource(e.streams[0]); o.gain=actx.createGain(); o.gain.gain.value=prefs.voice; o.src.connect(o.gain); o.gain.connect(actx.destination); } } catch (x) { vmsg('Ошибка звука: ' + x.name); }
+  a.onplaying = () => { o.playing = true; o.blocked = false; voiceStatus(); };
+  a.onpause = () => {
+    if (!a.srcObject) return;
+    o.playing = false; o.blocked = true; voiceStatus();
   };
-  pc.oniceconnectionstatechange = () => {
-    const s = pc.iceConnectionState;
-    vmsg(s === 'connected' || s === 'completed' ? 'Голос: соединено ✅' : s === 'failed' ? 'Голос: не удалось соединиться (нужен TURN)' : 'Голос: ' + s + '…');
+  pc.ontrack = ({track}) => {
+    if (track.kind !== 'audio') return;
+    o.track = track;
+    track.onmute = track.onunmute = track.onended = voiceStatus;
+    a.srcObject = new MediaStream([track]);
+    setVoiceVolume(o);
+    playVoice(o);
   };
+  pc.oniceconnectionstatechange = voiceStatus;
+  voiceStatus();
   return o;
 }
 function closePeer(id) {
   const o = peers.get(id); if (!o) return;
-  o.src?.disconnect(); o.a.srcObject = null; o.pc.close(); o.a.remove(); peers.delete(id);
+  peers.delete(id); o.a.srcObject = null; o.pc.close(); o.a.remove(); voiceStatus();
 }
 const flush = async (o) => { for (const c of o.q) await o.pc.addIceCandidate(c).catch(() => {}); o.q = []; };
 async function callPeer(id) {
@@ -1476,7 +1517,7 @@ function voiceUi() {
   $('micTxt').textContent = voiceOn ? 'Выйти' : 'Голос';
   const u = $('muteBtn');
   u.classList.toggle('hide', !voiceOn || !mic);
-  const on = mic && mic.getAudioTracks()[0] && mic.getAudioTracks()[0].enabled;
+  const on = mic && mic.getAudioTracks()[0]?.readyState === "live" && mic.getAudioTracks()[0].enabled;
   u.classList.toggle('off', !on);
   u.setAttribute('aria-label', on ? 'Микрофон включён' : 'Микрофон выключен');
   u.innerHTML = ''; u.appendChild(svgEl(on ? SV.mic : SV.micOff));
@@ -1498,7 +1539,6 @@ async function joinVoice() {
   $('micTxt').textContent = 'Отмена';
   let req;
   try {
-    actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume();
     vmsg('Запрашиваю микрофон…');
     req = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     let timer;
@@ -1508,6 +1548,10 @@ async function joinVoice() {
     const stream = await Promise.race([req, timeout]).finally(() => clearTimeout(timer));
     if (version !== voiceVersion) { stream.getTracks().forEach(t => t.stop()); return; }
     mic = stream;
+    const track = mic.getAudioTracks()[0];
+    if (track) track.onmute = track.onunmute = track.onended = () => {
+      if (mic === stream) { voiceUi(); voiceStatus(); }
+    };
   } catch (e) {
     if (req) req.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
     if (version !== voiceVersion) return;
@@ -1516,7 +1560,7 @@ async function joinVoice() {
   }
   requesting = false;
   voiceOn = true; voiceUi();
-  if (mic) vmsg('Микрофон включён, жду собеседника…');
+  voiceStatus();
   reconnectVoice();
 }
 function leaveVoice() {
@@ -1524,18 +1568,20 @@ function leaveVoice() {
   voiceOn = false; if (sock.connected) sock.emit('vleave');
   [...peers.keys()].forEach(closePeer);
   if (mic) mic.getTracks().forEach((t) => t.stop());
-  mic = null; if (actx) { actx.close().catch(() => {}); actx = null; } vmsg(''); voiceUi();
+  mic = null; vmsg(''); voiceUi();
 }
 function addVoiceButtons() {
   const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'tile';
   m.innerHTML='<svg class="i phIcon" aria-hidden="true"><use href="#iMic"/></svg>'; const mt = document.createElement('span'); mt.id = 'micTxt'; m.appendChild(mt);
   const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'hide';
   m.onclick = () => (voiceOn || requesting ? leaveVoice() : joinVoice());
-  u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); } };
+  u.onclick = () => { const t = mic && mic.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; voiceUi(); voiceStatus(); } };
   $('voiceSlot').appendChild(m); $('react').appendChild(u); voiceUi();
 }
 addVoiceButtons();
-$('vstat').onclick = () => { if (actx) actx.resume(); peers.forEach((o) => o.a.play().catch(() => {})); };
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && voiceOn) peers.forEach(o => { if (o.a.paused) playVoice(o); });
+});
 
 /* ---------- 10. «ПОСМОТРИМ ВМЕСТЕ» ---------- */
 let wlData = [];
