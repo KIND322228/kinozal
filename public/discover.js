@@ -296,6 +296,7 @@ $('sound25').onclick=()=>{
       if(k==='volume'){setMovieVolume25(Number(slider.value));inspectAudio26();return;}
       prefs.voice=Number(slider.value);store25('preferences',prefs);
       peers.forEach(setVoiceVolume);
+      if(relayAudio)relayAudio.gain.gain.value=prefs.voice;
       voiceStatus();
     };
   }

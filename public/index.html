@@ -134,6 +134,12 @@ body.fs:not(.chat) #float { display: block; }
 .siteFilm .meta,.siteFilm .title{display:block}
 .siteFilm + div{margin:10px 0 16px;padding:4px 10px 10px;border-left:3px solid var(--accent)}
 .siteFilm + div > div{margin-top:8px;font-size:14px}
+#vstat[hidden]{display:none!important}
+#voiceActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+#voiceActions button{font-size:12px;padding:0 10px;min-height:36px}
+#relayDialog{max-width:min(360px,92vw);background:var(--panel);color:var(--text);border:0;border-radius:22px;padding:20px}
+#relayDialog::backdrop{background:#0009}
+body.fs.chat #vstat:not([hidden]){display:block}
 </style>
 <link rel="stylesheet" href="assets/kadr.css">
 </head>
@@ -315,7 +321,14 @@ body.fs:not(.chat) #float { display: block; }
     <div id="nv" class="hide"><input id="nvu" aria-label="Новая ссылка" placeholder="Новая ссылка на видео"><button id="searchInRoom" class="ib" aria-label="Найти фильм"><svg class="i phIcon" aria-hidden="true"><use href="#iSearch"/></svg></button><button id="nvb">Загрузить</button></div>
     <div id="chat" role="log"></div>
     <div id="react"></div>
-    <div id="vstat"></div>
+    <div id="vstat" hidden><div id="voiceInfo" role="status"></div><div id="voiceActions"></div></div>
+    <dialog id="relayDialog" aria-label="Голос через сервер">
+      <h3>Голос через сервер</h3>
+      <p>Если друг друга не слышно, оба выберите этот режим. Звук проходит через сервер «Кинозала» без сквозного шифрования. Приложение не сохраняет разговор.</p>
+      <p>До 4 участников. Расход трафика выше. Видео продолжит идти в том же плеере.</p>
+      <button id="relayCancel" class="sec sm">Отмена</button>
+      <button id="relayAccept" class="sm">Подключиться</button>
+    </dialog>
     <div id="chatHint" role="status"></div>
     <div id="send"><input id="msg" maxlength="300" aria-label="Сообщение" placeholder="Написать сообщение…"><button id="sendBtn" aria-label="Отправить"><svg class="i phIcon" aria-hidden="true"><use href="#iSend"/></svg></button></div>
   </div>
@@ -631,7 +644,7 @@ sock.on('disconnect', () => {
   setNet('off');
   if (voiceOn) {
     ++voiceVersion;
-    [...peers.keys()].forEach(closePeer);
+    resetVoiceLinks();
     vmsg('Голосовая связь прервана. Ждём подключения…');
   }
 });
@@ -1172,6 +1185,7 @@ $('joinBtn').onclick = () => {
 function enter(r) {
   if(!room)navigate25('home');
   sheet.close();
+  if (room && room.id !== r.id && (voiceOn || requesting)) leaveVoice();
   if (room?.id !== r.id) clearComposer();
   joined = true;
   if(!room) panelMode(true);
@@ -1334,6 +1348,7 @@ function setFs(on) {
   syncBackButton();
 }
 function closeTopLayer() {
+  if($('relayDialog').open)return $('relayDialog').close();
   if($('preview26').open)return $('preview26').close();
   if(sheet.open) return sheet.close();
   for(const id of ['search','bm','wl']){
@@ -1441,181 +1456,6 @@ $('msg').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) sendMsg(); 
 sock.on('react', (e) => {
   const s = document.createElement('span'); s.className = 'fly'; s.textContent = e;
   s.style.left = 10 + Math.random() * 75 + '%'; $('room').appendChild(s); setTimeout(() => s.remove(), 2600);
-});
-
-/* ---------- 9. ГОЛОС (WebRTC) ---------- */
-let mic = null, voiceOn = false;
-const vmsg = (t) => { $('vstat').textContent = t || ''; };
-const peers = new Map();
-const iceList = () => cfg.ice || [{ urls: 'stun:stun.l.google.com:19302' }];
-function voiceStatus() {
-  if (!voiceOn) return;
-  const t = mic?.getAudioTracks()[0];
-  const local = !t ? 'Нет доступа к микрофону. Вы только слушаете.'
-    : t.readyState === 'ended' ? 'Микрофон отключён. Перезайдите в голосовой чат.'
-    : !t.enabled ? 'Микрофон выключен.' : t.muted ? 'Микрофон временно недоступен.' : '';
-  const list = [...peers.values()];
-  let status = 'Ждём собеседника…';
-  if (list.some(o => o.pc.iceConnectionState === 'failed')) status = 'Не удалось соединиться. Перезайдите в голосовой чат.';
-  else if (list.some(o => o.pc.iceConnectionState === 'disconnected')) status = 'Связь прервалась…';
-  else if (list.some(o => o.blocked)) status = 'Воспроизведение остановлено.';
-  else if (!prefs.voice) status = 'Громкость голосов на нуле.';
-  else if (list.some(o => o.playing && o.track?.readyState === 'live' && !o.track.muted &&
-    ['connected','completed'].includes(o.pc.iceConnectionState))) status = 'Воспроизведение голоса активно';
-  else if (list.length) status = 'Ждём аудиопоток…';
-  vmsg([local,status].filter(Boolean).join(' '));
-  if (list.some(o => o.blocked)) {
-    const retry = document.createElement('button');
-    retry.className = 'sec sm'; retry.textContent = 'Включить звук';
-    retry.onclick = () => list.filter(o => o.blocked).forEach(playVoice);
-    $('vstat').append(' ',retry);
-  }
-}
-function setVoiceVolume(o) {
-  o.a.volume = prefs.voice;
-  o.a.muted = prefs.voice === 0;
-}
-function playVoice(o) {
-  if (!o.a.srcObject) return;
-  o.a.play().catch(() => {
-    if (!o.a.srcObject || !o.a.paused) return;
-    o.blocked = true; o.playing = false; voiceStatus();
-  });
-}
-function mkPeer(id) {
-  const pc = new RTCPeerConnection({ iceServers: iceList() });
-  const a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a);
-  const o = { pc, a, q: [] }; peers.set(id, o);
-  if (mic) mic.getTracks().forEach((t) => pc.addTrack(t, mic));
-  pc.onicecandidate = (e) => e.candidate && peers.get(id) === o && sock.connected && sock.emit('vsig', { to: id, data: { c: e.candidate } });
-  a.onplaying = () => { o.playing = true; o.blocked = false; voiceStatus(); };
-  a.onpause = () => {
-    if (!a.srcObject) return;
-    o.playing = false; o.blocked = true; voiceStatus();
-  };
-  pc.ontrack = ({track}) => {
-    if (track.kind !== 'audio') return;
-    o.track = track;
-    track.onmute = track.onunmute = track.onended = voiceStatus;
-    a.srcObject = new MediaStream([track]);
-    setVoiceVolume(o);
-    playVoice(o);
-  };
-  pc.oniceconnectionstatechange = voiceStatus;
-  voiceStatus();
-  return o;
-}
-function closePeer(id) {
-  const o = peers.get(id); if (!o) return;
-  o.pc.ontrack = o.pc.onicecandidate = o.pc.oniceconnectionstatechange = null;
-  o.a.onpause = o.a.onplaying = null;
-  peers.delete(id); o.a.srcObject = null; o.pc.close(); o.a.remove(); voiceStatus();
-}
-const flush = async (o) => { for (const c of o.q) await o.pc.addIceCandidate(c).catch(() => {}); o.q = []; };
-async function callPeer(id) {
-  if (peers.has(id)) return;
-  const o = mkPeer(id);
-  if (!mic) o.pc.addTransceiver('audio', { direction: 'recvonly' });
-  await o.pc.setLocalDescription(await o.pc.createOffer());
-  if (peers.get(id) === o) sock.emit('vsig', { to: id, data: { d: o.pc.localDescription } });
-}
-async function receiveVoice({ from, data }) {
-  if (!voiceOn || !joined || !data) return;
-  let o = peers.get(from);
-  if (data.d) {
-    if (data.d.type === 'offer') {
-      if (o) closePeer(from);
-      o = mkPeer(from);
-      await o.pc.setRemoteDescription(data.d); await flush(o);
-      await o.pc.setLocalDescription(await o.pc.createAnswer());
-      if (peers.get(from) === o) sock.emit('vsig', { to: from, data: { d: o.pc.localDescription } });
-    } else if (o) { await o.pc.setRemoteDescription(data.d); await flush(o); }
-  } else if (data.c && o) {
-    if (o.pc.remoteDescription) o.pc.addIceCandidate(data.c).catch(() => {}); else o.q.push(data.c);
-  }
-}
-sock.on('vsig', message => {
-  const version = voiceVersion;
-  receiveVoice(message).catch(() => {
-    if (version === voiceVersion && peers.has(message.from)) vmsg('Ошибка голосовой связи. Перезайдите в голосовой чат.');
-  });
-});
-sock.on('vleft', closePeer);
-
-function voiceUi() {
-  $('micBtn').classList.toggle('on', voiceOn);
-  $('micTxt').textContent = voiceOn ? 'Выйти' : 'Голос';
-  const u = $('muteBtn');
-  u.classList.toggle('hide', !voiceOn || !mic);
-  const track = mic?.getAudioTracks()[0];
-  const on = track?.readyState === 'live' && track.enabled && !track.muted;
-  u.classList.toggle('off', !on);
-  u.setAttribute('aria-label', on ? 'Микрофон включён' : 'Микрофон выключен');
-  u.innerHTML = ''; u.appendChild(svgEl(on ? SV.mic : SV.micOff));
-}
-let voiceVersion = 0, requesting = false;
-function reconnectVoice() {
-  if (!joined || !sock.connected) return;
-  const version = ++voiceVersion;
-  [...peers.keys()].forEach(closePeer);
-  sock.emit('vjoin', ids => {
-    if (version !== voiceVersion || !voiceOn) return;
-    voiceStatus();
-    ids.forEach(id => callPeer(id).catch(() => {
-      if (version === voiceVersion && peers.has(id)) vmsg('Ошибка вызова');
-    }));
-  });
-}
-async function joinVoice() {
-  if (requesting || !joined || !room || !sock.connected) return;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { vmsg('Голос не поддерживается в этом окне'); return; }
-  const version = ++voiceVersion;
-  requesting = true;
-  $('micTxt').textContent = 'Отмена';
-  let req;
-  try {
-    vmsg('Запрашиваю микрофон…');
-    req = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    let timer;
-    const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('нет ответа 10 сек')), 10000);
-    });
-    const stream = await Promise.race([req, timeout]).finally(() => clearTimeout(timer));
-    if (version !== voiceVersion) { stream.getTracks().forEach(t => t.stop()); return; }
-    mic = stream;
-    const track = mic.getAudioTracks()[0];
-    if (track) track.onmute = track.onunmute = track.onended = () => {
-      if (mic === stream) { voiceUi(); voiceStatus(); }
-    };
-  } catch (e) {
-    if (req) req.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
-    if (version !== voiceVersion) return;
-    mic = null;
-    vmsg('Микрофон не включился. Вы только слушаете.');
-  }
-  requesting = false;
-  voiceOn = true; voiceUi();
-  voiceStatus();
-  reconnectVoice();
-}
-function leaveVoice() {
-  voiceVersion++; requesting = false;
-  voiceOn = false; if (sock.connected) sock.emit('vleave');
-  [...peers.keys()].forEach(closePeer);
-  if (mic) mic.getTracks().forEach((t) => t.stop());
-  mic = null; vmsg(''); voiceUi();
-}
-function addVoiceButtons() {
-  const m = document.createElement('button'); m.id = 'micBtn'; m.className = 'tile';
-  m.innerHTML='<svg class="i phIcon" aria-hidden="true"><use href="#iMic"/></svg>'; const mt = document.createElement('span'); mt.id = 'micTxt'; m.appendChild(mt);
-  const u = document.createElement('button'); u.id = 'muteBtn'; u.className = 'hide';
-  m.onclick = () => (voiceOn || requesting ? leaveVoice() : joinVoice());
-  u.onclick = () => { const t = mic?.getAudioTracks()[0]; if (t?.readyState === 'ended') { leaveVoice(); return joinVoice(); } if (t) { t.enabled = !t.enabled; voiceUi(); voiceStatus(); } };
-  $('voiceSlot').appendChild(m); $('react').appendChild(u); voiceUi();
-}
-addVoiceButtons();
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && voiceOn) peers.forEach(o => { if (o.a.paused) playVoice(o); });
 });
 
 /* ---------- 10. «ПОСМОТРИМ ВМЕСТЕ» ---------- */
@@ -2395,6 +2235,7 @@ for (const [field, action] of [['url','create'],['code','joinBtn'],['wlUrl','wlA
   $(field).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $(action).click(); };
 }
 </script>
+<script src="voice.js"></script>
 <script src="discover.js"></script>
 </body>
 </html>

@@ -638,6 +638,57 @@ with local() as base, sync_playwright() as pw:
     check("YouTube unmutes at saved level",guest.evaluate("!yt.muted && yt.volume===50"))
     leader.close()
     guest.close()
+    # Two distinct tones, no WebRTC and no microphone permission required.
+    alice, bob = tab(360, 760), tab(390, 844)
+    code = create(alice)
+    bob.click("#openJoin")
+    bob.fill("#code", code)
+    bob.click("#joinBtn")
+    ready(bob)
+    for p, frequency in [(alice, 440), (bob, 870)]:
+        p.evaluate("""freq => {
+          window.RTCPeerConnection = undefined;
+          navigator.mediaDevices.getUserMedia = async () => {
+            const ctx=window.testCtx=new AudioContext(), osc=ctx.createOscillator();
+            const out=ctx.createMediaStreamDestination();
+            osc.frequency.value=freq; osc.connect(out); osc.start();
+            await ctx.resume();
+            return out.stream;
+          };
+        }""", frequency)
+        p.click("#micBtn")
+        p.get_by_text("Через сервер", exact=True).click()
+        check("Relay requires confirmation", p.evaluate("!relayMode && !relayAudio"))
+        p.click("#relayAccept")
+    for p, expected_hz in [(alice, 870), (bob, 440)]:
+        p.wait_for_function("relayPeers.size===1 && !![...relayPeers.values()][0].sound")
+        p.evaluate("""() => {
+          const {ctx,gain}=relayAudio, probe=ctx.createAnalyser();
+          gain.connect(probe);
+          window.voicePeak=()=>{
+            const bins=new Float32Array(probe.frequencyBinCount);
+            probe.getFloatFrequencyData(bins);
+            return bins.indexOf(Math.max(...bins))*ctx.sampleRate/probe.fftSize;
+          };
+        }""")
+        p.wait_for_function("f=>Math.abs(voicePeak()-f)<35", arg=expected_hz)
+        check("Received remote voice tone", p.evaluate("!peers.size"), expected_hz)
+    alice.click("#muteBtn")
+    bob.wait_for_timeout(500)
+    tick = bob.evaluate("[...relayPeers.values()][0].received")
+    bob.wait_for_timeout(400)
+    check("Relay mute stops frames", tick == bob.evaluate("[...relayPeers.values()][0].received"))
+    alice.click("#muteBtn")
+    bob.wait_for_function("t=>[...relayPeers.values()][0].received>t", arg=tick)
+    alice.evaluate("sock.disconnect(); void 0")
+    bob.wait_for_function("!relayPeers.size")
+    alice.evaluate("sock.connect(); void 0")
+    for p in (alice, bob):
+        p.wait_for_function("relayPeers.size===1 && !![...relayPeers.values()][0].sound")
+    for p in (alice, bob):
+        p.click("#micBtn")
+        check("Relay released", p.evaluate("!mic && !relayAudio && !relayPeers.size && !voiceOn"))
+        p.close()
     check("JS errors absent", not errors, errors)
     print("Failed checks:", len(issues))
     b.close()

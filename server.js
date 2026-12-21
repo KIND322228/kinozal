@@ -596,7 +596,7 @@ io.on('connection', (s) => {
   let bucket = 0;
   let bucketAt = Date.now();
   s.use((packet, next) => {
-    if (packet[0] === 'vsig') return next();
+    if (packet[0] === 'vsig' || packet[0] === 'vpcm') return next();
     const t = Date.now();
     if (t - bucketAt > 10000) { bucket = 0; bucketAt = t; }
     if (++bucket > 150) return; // лишнее молча отбрасываем
@@ -604,7 +604,14 @@ io.on('connection', (s) => {
   });
 
   // Голос
+  // Only users who explicitly selected relay mode receive live audio.
+  const notifyRelay = r => {
+    const ids = [...(r.relay || [])];
+    for (const id of ids) io.to(id).emit('vgroup', ids);
+    for (const id of r.voice || []) io.to(id).emit('vavailable', ids.length);
+  };
   const vleaveIn = (r) => {
+    if (r?.relay?.delete(s.id)) notifyRelay(r);
     if (r && r.voice && r.voice.delete(s.id)) s.to(r.id).emit('vleft', s.id);
   };
   const vleave = () => vleaveIn(rooms.get(s.roomId));
@@ -656,10 +663,12 @@ io.on('connection', (s) => {
   s.on('vjoin', (cb) => {
     const r = rooms.get(s.roomId);
     if (!r || typeof cb !== 'function') return;
+    if (r.relay?.delete(s.id)) notifyRelay(r);
     r.voice = r.voice || new Set();
     const others = [...r.voice].filter((id) => id !== s.id);
     r.voice.add(s.id);
     cb(others);
+    s.emit('vavailable', r.relay?.size || 0);
   });
   s.on('vsig', (m) => {
     const r = rooms.get(s.roomId);
@@ -667,6 +676,29 @@ io.on('connection', (s) => {
     io.to(m.to).emit('vsig', { from: s.id, data: m.data });
   });
   s.on('vleave', vleave);
+  s.on('vrelay', cb => {
+    const r = rooms.get(s.roomId);
+    if (!r || typeof cb !== 'function') return;
+    r.relay ??= new Set();
+    if (!r.relay.has(s.id) && r.relay.size >= 4) return cb(false);
+    if (r.voice?.delete(s.id)) s.to(r.id).emit('vleft', s.id);
+    r.relay.add(s.id);
+    cb(true);
+    notifyRelay(r);
+  });
+  let frameStart = 0, frames = 0;
+  s.on('vpcm', frame => {
+    const r = rooms.get(s.roomId);
+    if (!r?.relay?.has(s.id) || r.relay.size < 2) return;
+    const time = Date.now();
+    if (time - frameStart >= 1000) { frameStart = time; frames = 0; }
+    // 40 ms of 16 kHz mono PCM16, sent as one volatile Socket.IO packet.
+    if (++frames > 32 || typeof frame !== 'string' || frame.length !== 1708 ||
+        !/^[A-Za-z0-9+/]{1707}=$/.test(frame)) return;
+    for (const id of r.relay) {
+      if (id !== s.id) io.to(id).volatile.emit('vpcm', s.id, frame);
+    }
+  });
 
   s.on('resume:state',cb=>{
     const room=rooms.get(s.roomId);
