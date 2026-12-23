@@ -109,19 +109,58 @@ test('API Anything дополняет карточку публичным iframe
       '<iframe src="https://rutube.ru/play/embed/11111111111111111111111111111111/?p=private"></iframe></body></html>';
   });
   const a=await get('/lordfilm/film/123');
-  assert.equal(a.headers.get('x-kadr-parser'),'api-anything+scrape-it');
+  assert.equal(a.headers.get('x-kadr-parser'),'api-anything+node-html-parser');
   const data=await a.json();
   assert.equal(data.title,'Кино');
   assert.deepEqual(data.results.map(x=>[x.source,x.id]),[['youtube','abcdefghijk'],['rutube','0123456789abcdef0123456789abcdef']]);
   assert.equal((await get('/lordfilm/film/123')).status,200);
   assert.equal(count,1);
 });
-test('Scrape-It работает независимо при отключённом API Anything',async t=>{
+test('node-html-parser работает независимо при отключённом API Anything',async t=>{
   const before=process.env.KADR_API_ANYTHING;
   process.env.KADR_API_ANYTHING='0';
   t.after(()=>{if(before===undefined)delete process.env.KADR_API_ANYTHING;else process.env.KADR_API_ANYTHING=before;});
   const get=await appFor(t,()=>'<html><body><h1>Кино</h1><div class="modal-video-player__tab" data-tab-src="https://www.youtube.com/embed/abcdefghijk"></div></body></html>');
   const r=await get('/mosfilm/film/test');
-  assert.equal(r.headers.get('x-kadr-parser'),'scrape-it');
+  assert.equal(r.headers.get('x-kadr-parser'),'node-html-parser');
   assert.equal((await r.json()).results[0].id,'abcdefghijk');
+});
+
+test('Вложенность и размер HTML ограничены, после отказа повтор работает',async t=>{
+  const meta='<meta property="og:title" content="Кино 🎬 &amp; музыка">';
+  const samples=[
+    '<div>'.repeat(129)+meta+'</div>'.repeat(129),
+    '<br>'.repeat(25000)+'x<br>'.repeat(15000)+meta,
+    '<br>'.repeat(50001)+meta,
+    meta+' '.repeat(3000000),
+    '<div>'.repeat(20)+meta+'</div>'.repeat(20)
+  ];
+  const get=await appFor(t,()=>samples.shift());
+  const path='/preview/youtube/abcdefghijk';
+  for(let i=0;i<4;i++){
+    const r=await get(path);
+    assert.equal(r.status,502);
+    assert.deepEqual(await r.json(),{error:'site_unavailable'});
+  }
+  const ok=await get(path);
+  assert.equal(ok.status,200);
+  assert.equal((await ok.json()).title,'Кино 🎬 & музыка');
+  assert.equal(samples.length,0);
+});
+
+test('Неисправный UTF-8 в HTML не мешает чтению следующих метаданных',async t=>{
+  const get=await appFor(t,()=>Buffer.concat([
+    Buffer.from('<p>'),Buffer.from([0xed,0xb0,0x80]),
+    Buffer.from('</p><meta property="og:title" content="Кадр 🎥">')
+  ]));
+  const response=await get('/preview/youtube/abcdefghijk');
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).title,'Кадр 🎥');
+});
+
+test('Слишком глубокий каталог не передаётся обработчикам выдачи',async t=>{
+  const get=await appFor(t,()=>'<section>'.repeat(130)+'Кино'+'</section>'.repeat(130));
+  const response=await get('/mosfilm/search?q=film');
+  assert.equal(response.status,502);
+  assert.equal(response.headers.get('x-kadr-parser'),null);
 });

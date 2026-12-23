@@ -1,6 +1,6 @@
 'use strict';
 
-const {scrapeHTML}=require('scrape-it');
+const {parse:parseHTML}=require('node-html-parser');
 const sites=require('./websites.json');
 const {extract}=require('./api-anything');
 const clean=(s,n=180)=>String(s || '').replace(/\s+/g,' ').trim().slice(0,n);
@@ -18,9 +18,35 @@ function page(site,slug){
   if(!/^[a-z0-9_-]{1,160}$/i.test(slug))return '';
   return site.origin+site.pagePrefix+slug+'/';
 }
-function catalog(html,site,key,rows){
-  const legacy=scrapeHTML(html,{items:{listItem:site.listItem,data:site.fields}}).items;
-  const items=rows.concat(legacy);
+// Bound work before selectors or API Anything traverse the same untrusted page.
+function documentOf(html){
+  let marks=0;
+  for(let i=0;i<html.length;i++){
+    if(html.charCodeAt(i)===60 && ++marks>50000)throw Error('markup');
+  }
+  const root=parseHTML(html);
+  const stack=[[root,0]];
+  let count=0;
+  while(stack.length){
+    const [node,depth]=stack.pop();
+    if(depth>128 || ++count>50000)throw Error('complexity');
+    for(const child of node.childNodes)stack.push([child,depth+1]);
+  }
+  return root;
+}
+
+// Only fields from websites.json or the fixed Open Graph list below.
+function fields(root,map){
+  const data={};
+  for(const [key,field] of Object.entries(map)){
+    if(typeof field==='string')data[key]=root.querySelector(field)?.text;
+    else data[key]=(field.selector?root.querySelector(field.selector):root)?.getAttribute(field.attr);
+  }
+  return data;
+}
+function catalog(root,site,key,rows){
+  const cards=root.querySelectorAll(site.listItem).map(node=>fields(node,site.fields));
+  const items=rows.concat(cards);
   const found=new Map();
   for(const row of items){
     const link=localLink(row.url,site);
@@ -62,13 +88,11 @@ function publicPlayer(src){
     }
   }catch{}
 }
-function details(html,site,extra={}){
-  const data=site.external?scrapeHTML(html,site.metadata):scrapeHTML(html,{
-    title:site.heading,players:{listItem:site.player,data:{url:{attr:site.playerAttr}}}
-  });
+function details(root,site,extra={}){
+  const data=fields(root,site.metadata || {title:site.heading});
   const title=clean(extra.title || data.title || extra.openTitle);
   const items=new Map();
-  const links=(data.players || []).map(x=>x.url);
+  const links=site.player?root.querySelectorAll(site.player).map(node=>node.getAttribute(site.playerAttr)):[];
   for(const field of ['tabs','youtube','youtubePrivateMode','rutube','vk','lazyYouTube','lazyRutube']){
     if(Array.isArray(extra[field]))links.push(...extra[field]);
   }
@@ -83,8 +107,8 @@ function details(html,site,extra={}){
   return {title,genre:clean(extra.category || data.category,50),
     year:clean(extra.year || data.year).match(/\d{4}/)?.[0] || '',results};
 }
-function preview(html,source,id){
-  const data=scrapeHTML(html,{title:{selector:'meta[property="og:title"]',attr:'content'},
+function preview(root,source,id){
+  const data=fields(root,{title:{selector:'meta[property="og:title"]',attr:'content'},
     description:{selector:'meta[property="og:description"]',attr:'content'},
     poster:{selector:'meta[property="og:image"]',attr:'content'}});
   if(!clean(data.title))throw Error('metadata');
@@ -113,8 +137,9 @@ function install(app,auth,fetcher=fetch){
       if(active>=8)return res.status(503).json({error:'busy'});
       active++;
       const task=htmlOf(url,fetcher,body).then(async html=>{
+        const root=documentOf(html);
         const rows=operation?await extract(...operation,url,body,html):[];
-        return {parser:rows.length?'api-anything+scrape-it':'scrape-it',data:parse(html,rows)};
+        return {parser:rows.length?'api-anything+node-html-parser':'node-html-parser',data:parse(root,rows)};
       }).finally(()=>{active--;});
       if(cache.size>=100)cache.delete(cache.keys().next().value);
       entry={task,until:Date.now()+180000};
@@ -132,7 +157,7 @@ function install(app,auth,fetcher=fetch){
     const {source,id}=req.params;
     const url=videoTarget(source,id);
     if(!url || source==='vk')return invalid(res);
-    return send(res,url,html=>preview(html,source,id));
+    return send(res,url,root=>preview(root,source,id));
   });
   app.get('/api/sites/:site/search',auth,(req,res)=>{
     const key=req.params.site;
@@ -142,14 +167,14 @@ function install(app,auth,fetcher=fetch){
     const url=new URL(site.search,site.origin);
     const form=site.method==='POST'?new URLSearchParams(site.form):undefined;
     (form || url.searchParams).set(site.parameter,q);
-    return send(res,url.href,(html,rows)=>({results:catalog(html,site,key,rows)}),form,[key,'search',{q}]);
+    return send(res,url.href,(root,rows)=>({results:catalog(root,site,key,rows)}),form,[key,'search',{q}]);
   });
   app.get('/api/sites/:site/film/:slug',auth,(req,res)=>{
     const key=req.params.site;
     if(!Object.hasOwn(sites,key))return invalid(res);
     const site=sites[key],url=page(site,req.params.slug);
     if(!url)return invalid(res);
-    return send(res,url,(html,rows)=>details(html,site,rows[0]),undefined,[key,'film',{slug:req.params.slug}]);
+    return send(res,url,(root,rows)=>details(root,site,rows[0]),undefined,[key,'film',{slug:req.params.slug}]);
   });
 }
 module.exports={install};
