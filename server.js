@@ -179,7 +179,7 @@ function seriesInfo(o){
   return {id:o.id,title:o.title.slice(0,100),season,episode};
 }
 app.get('/search', authApi, async (req, res) => {
-  if(req.query.source==='rutube' && ['direct','channels'].includes(req.query.mode)){
+  if(req.query.source==='rutube' && (req.query.ru!=='1' || ['direct','channels'].includes(req.query.mode))){
     res.set('Cache-Control','no-store');
     const q=req.query.q;
     if(typeof q!=='string' || !q.length || q.length>500)return res.status(400).json({error:'Некорректный запрос'});
@@ -199,7 +199,7 @@ app.get('/search', authApi, async (req, res) => {
   const russian = req.query.ru === '1';
   const enc = encodeURIComponent(query);
   const warn = [];
-  let reserve=[];
+  const rawQuery=req.query.q;
 
   const tmdb = async () => {
     if (!TMDB_KEY) { warn.push('TMDB_KEY не задан'); return []; }
@@ -241,16 +241,8 @@ app.get('/search', authApi, async (req, res) => {
   const rutube = async () => {
     try {
       if(!russian){
-        // Keep public bookmarks separate from the provider's ordered page.
-        const title=query.toLowerCase().replace(/\s+/g,' ').trim();
-        reserve=rutubeLibrary.filter(v=>v.title.toLowerCase()===title)
-          .map(v=>({source:'rutube',type:'video',id:v.id,title:v.title,label:v.description,
-            duration:v.duration,overview:v.author,poster:v.thumbnail_url,reserve:true,unverified:true}));
-        const page=process.env.RUTUBE_SEARCH_TOKEN
-          ? await liveRutube(query).catch(()=>findRutube(query))
-          : await findRutube(query);
-        reserve=reserve.filter(v=>!page.some(x=>x.id===v.id));
-        return page;
+        if(typeof rawQuery!=='string' || rawQuery.length>500)throw Error('format');
+        return await liveRutube(rawQuery);
       }
       return await findRutube(query,true);
     } catch (e) {
@@ -270,7 +262,7 @@ app.get('/search', authApi, async (req, res) => {
     source==='all' || source==='rutube' ? rutube() : [],
     source==='all' || source==='youtube' ? youtube() : []
   ]);
-  res.set('Cache-Control','no-store').json({ results: [...a, ...b, ...c], warn, ...(reserve.length?{reserve}:{}) });
+  res.set('Cache-Control','no-store').json({ results: [...a, ...b, ...c], warn });
 });
 
 app.get('/tmdb/seasons', authApi, async (req, res) => {
@@ -292,7 +284,8 @@ app.get('/tmdb/seasons', authApi, async (req, res) => {
 
 app.get('/health', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ ok: true, version: require('./package.json').version, uptime: Math.round(process.uptime()), ts: Date.now() });
+  const sha=process.env.RENDER_GIT_COMMIT;
+  res.json({ ok: true, version: require('./package.json').version, commit: /^[a-f0-9]{40}$/i.test(sha || '') ? sha : null, uptime: Math.round(process.uptime()), ts: Date.now() });
 });
 
 let botName = '';

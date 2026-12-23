@@ -244,12 +244,12 @@ test('Вкладка Rutube не дополняет короткую или пу
   await assert.rejects(directRutube('Я',async()=>Response.json({})),/format/);
 });
 const {liveSearch,channelIndex}=require('../rutube');
-test('Резервная функция сохраняет запрос и первую страницу при 403',async()=>{
+test('Резервная функция сохраняет запрос и первую страницу при 503',async()=>{
   const text='  «Внешние отмели» 1 сезон & + ';
   let count=0;
   const search=liveSearch(async(url,opts)=>{
     count++;
-    if(url.startsWith('https://rutube.ru/'))return {ok:false,status:403};
+    if(url.startsWith('https://rutube.ru/'))return {ok:false,status:503};
     assert.equal(url,'https://test.supabase.co/functions/v1/rutube-search');
     assert.deepEqual(JSON.parse(opts.body),{q:text});
     return Response.json({results:Array.from({length:9},(_,i)=>video('Видео '+i,i))});

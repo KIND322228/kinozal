@@ -145,6 +145,9 @@ with local() as base, sync_playwright() as pw:
         p.wait_for_timeout(400)
         return p
 
+    from scenarios import regressions
+    regressions(tab, base, create, check)
+    if os.getenv("FOCUSED"): sys.exit(bool(issues))
     a = tab(390, 844)
     print("Chromium", b.version)
     res = a.evaluate(
@@ -617,6 +620,7 @@ with local() as base, sync_playwright() as pw:
     guest.click("#restore25")
     frame=guest.frame(url=lambda url:url.startswith("https://rutube.ru/play/embed/"))
     frame.wait_for_function("commands.some(x=>x.type==='player:unMute')")
+    check("Rutube readiness reapplies shared position",frame.evaluate("commands.some(x=>x.type==='player:setCurrentTime' && x.data.time>750)"))
     check("Rutube mute and restore",frame.evaluate("""commands.some(x=>x.type==='player:mute') &&
         commands.some(x=>x.type==='player:setVolume' && x.data.volume===.5)"""))
     guest.evaluate("""async ()=>{

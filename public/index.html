@@ -641,6 +641,7 @@ function setNet(state) {
 setNet('wait');
 sock.on('disconnect', () => {
   joined = false;
+  if (requesting) leaveVoice(); // Never activate a delayed grant after a disconnect.
   setNet('off');
   if (voiceOn) {
     ++voiceVersion;
@@ -915,7 +916,13 @@ window.addEventListener('message', (e) => {
   if (kind !== 'rt' || !rt || e.source !== rt.contentWindow || e.origin!=='https://rutube.ru') return;
   let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
   if (!m || !m.type) return;
-  if (m.type === 'player:ready') movieVolume25(false);
+  if (m.type === 'player:ready') {
+    movieVolume25(false);
+    // Commands sent while the iframe was loading may have been lost.
+    rtTime = expected();
+    rtCmd('player:setCurrentTime', { time: rtTime });
+    apply(rtTime, st.playing);
+  }
   if(['player:ready','player:playStart','player:currentTime'].includes(m.type))ready26();
   if(m.type==='player:error')issue26('Rutube не смог открыть видео.');
   if (m.type === 'player:rollState') adOn = !!(m.data && m.data.state === 'play');
@@ -1714,12 +1721,11 @@ function externalRutube(box,q){
   a.target='_blank'; a.rel='noopener noreferrer';
   a.onclick=e=>{ if(tg.openLink){try{tg.openLink(a.href);e.preventDefault();}catch{}} };
 }
-async function requestResults(source,q,ru=false,onReserve){
+async function requestResults(source,q,ru=false){
   const signal=(ru?seasonController:searchController)?.signal;
   const path='/search?'+new URLSearchParams({source,q,ru:ru?'1':'0'});
   const cached=searchCache26.get(path);
   if(cached && cached.until>Date.now()){
-    if(cached.reserve?.length)onReserve?.(cached.reserve);
     return cached.results.map(x=>({...x}));
   }
   const res=await api(path,signal);
@@ -1727,11 +1733,10 @@ async function requestResults(source,q,ru=false,onReserve){
   if(res.status===429) throw Error('Слишком много запросов. Повторите через минуту.');
   if(!res.ok) throw Error('Ошибка сервера '+res.status);
   const data=await res.json();
-  if(data.reserve?.length)onReserve?.(data.reserve);
   if(data.warn?.length && !data.results?.length) throw Error(data.warn.join('. '));
   if(data.results?.length && !data.warn?.length){
     if(searchCache26.size>=32)searchCache26.delete(searchCache26.keys().next().value);
-    searchCache26.set(path,{until:Date.now()+60000,reserve:data.reserve,results:data.results.map(x=>({...x}))});
+    searchCache26.set(path,{until:Date.now()+60000,results:data.results.map(x=>({...x}))});
   }
   return data.results || [];
 }
@@ -1845,21 +1850,18 @@ function channelSection(box,q,signal){
       if(signal.aborted || !data?.results?.length)return;
       items=data.results;
       summary.textContent='Из каналов Rutube · '+items.length;
-      panel.hidden=false;panel.open=true;next.click();
+      panel.hidden=false;next.click();
     }).catch(()=>{});
 }
-async function directTab26(id,signal){
-  const root=$('searchResults'),q=$('searchInput').value;
-  root.replaceChildren();
-  $('suggestions').hidden=true;
-  if(!q)return;
+async function directTab26(id,signal,root,q){
+  if(!q.trim())return;
   const status=line(root,'p','Ищу на Rutube…');
   const videos=line(root,'div','');
+  externalRutube(root,q);
   channelSection(root,q,signal);
   const retry=()=>{
     if(signal.aborted)return;
     button25(root,'Повторить поиск',doSearch);
-    externalRutube(root,q);
   };
   try{
     const res=await api('/search?'+new URLSearchParams({source:'rutube',mode:'direct',q}),signal);
@@ -1872,8 +1874,8 @@ async function directTab26(id,signal){
       return retry();
     }
     if(!Array.isArray(data.results))throw Error('format');
-    if(!data.results.length){status.textContent='Rutube не нашёл видео.';return;}
-    status.textContent='Поиск Rutube';
+    if(!data.results.length){status.textContent='API Rutube не нашёл видео.';return;}
+    status.textContent='Результаты API Rutube · на сайте порядок может отличаться';
     renderSearch(data.results.slice(0,7),videos);
   }catch{
     if(id===searchSeq){status.textContent='Не удалось получить ответ Rutube.';retry();}
@@ -1884,13 +1886,14 @@ function doSearch(){
   backToSearch();
   const id=searchSeq;
   searchController=new AbortController();
-  if(filter==='rutube')return directTab26(id,searchController.signal);
+  const raw=$('searchInput').value;
   const q=$('searchInput').value.replace(/[«»“”„"]/g,' ').replace(/\s+/g,' ').trim();
   const root=$('searchResults');
   root.replaceChildren();
-  $('suggestions').hidden=!!q;
+  $('suggestions').hidden=filter==='rutube'||!!q;
+  if(filter==='rutube')return directTab26(id,searchController.signal,root,raw);
   if(!q) return;
-  if(q.length<2) return line(root,'p','Введите минимум два символа.');
+  if(q.length<2 && filter!=='all') return line(root,'p','Введите минимум два символа.');
   if(lordPage(q)){
     const slug=new URL(q).pathname.split('/')[1];
     const label=line(root,'h3','ЛордФильм');
@@ -1916,23 +1919,17 @@ function doSearch(){
   for(const source of sources){
     const block=line(root,'section','');
     line(block,'h3',source==='tmdb'?'Фильмы и сериалы':names[source]);
+    if(source==='rutube'){
+      directTab26(id,searchController.signal,block,raw);
+      continue;
+    }
     const status=line(block,'p','Ищу…');
     const cards=line(block,'div','');
-    if(source==='rutube'){channelSection(block,q,searchController.signal);externalRutube(block,q);}
     if(source==='youtube') externalYouTube(block,q);
-    requestResults(source,q,false,links=>{
-      if(id!==searchSeq || source!=='rutube')return;
-      line(block,'h4','Из сохранённых ссылок');
-      renderSearch(links,line(block,'div',''));
-    }).then(items=>{
+    requestResults(source,q).then(items=>{
       if(id!==searchSeq) return;
-      status.textContent=items.length?'':source==='rutube'?'Rutube не вернул доступных видео. Попробуйте поиск на сайте.':'Совпадений нет.';
-      if(items[0]?.via==='web')status.textContent='Видео Rutube из поиска Brave';
-      else if(items[0]?.via==='cache')status.textContent='Сохранённая выдача Rutube. Доступность видео могла измениться.';
-      else if(items[0]?.searchTerm)status.textContent='Результаты по запросу «'+items[0].searchTerm+'»';
-      else if(items.length)status.remove();
-      else if(source==='rutube')button25(block,'Повторить поиск',doSearch);
-      if(source==='rutube')return renderSearch(items.slice(0,7),cards);
+      if(items.length)status.remove();
+      else status.textContent='Совпадений нет.';
       renderSearch(items.slice(0,filter==='all'?4:15),cards);
       if(filter==='all' && items.length>4){
         const more=line(block,'button','Все результаты · '+items.length);

@@ -307,7 +307,7 @@ function liveSearch(fetchT,base,token){
     if(pending.has(q))return pending.get(q);
     const task=directRutube(q,fetchT).catch(async err=>{
       if(!base || !token || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(base) ||
-          /^HTTP (400|401|429)$/.test(err.message))throw err;
+          !/^HTTP 5[0-9]{2}$/.test(err.message))throw err;
       return directRutube(q,()=>fetchT(base.replace(/\/$/,'')+'/functions/v1/rutube-search',{
         method:'POST',redirect:'error',headers:{'Content-Type':'application/json','x-search-token':token},
         body:JSON.stringify({q})

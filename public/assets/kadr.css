@@ -349,7 +349,7 @@ body.fs #room.manual:after{content:attr(data-cue);position:fixed;top:calc(10px +
 .sitem{border:1px solid var(--line);border-radius:19px;gap:10px}
 .sitem .title{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
 .sitem .src{padding:4px 8px;line-height:1.45}
-#sources{overflow-x:auto;scrollbar-width:none;gap:6px}
+#sources{overflow-x:auto;scrollbar-width:none;gap:6px;flex-wrap:wrap}
 #sources button{border-radius:14px;font-size:13px;flex-shrink:0;height:41px;padding:0 10px}
 #sources button[aria-pressed=true]{background:var(--primary);color:white}
 #searchResults>section{padding:12px 0}
