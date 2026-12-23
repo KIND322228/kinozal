@@ -1,5 +1,10 @@
 @font-face{font-family:Manrope;src:url(manrope-latin-wght-normal.woff2);font-weight:200 800;font-display:swap}
 @font-face{font-family:Manrope;src:url(manrope-cyrillic-wght-normal.woff2);font-weight:200 800;font-display:swap;unicode-range:U+0400-045F,U+0490-0491,U+2116}
+/* Telegram's system inset overlaps the browser inset. Its content controls are additional. */
+:root{
+ --safe-top:calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));
+ --safe-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px));
+}
 :root{--bg:#f7f7fb;--panel:white;--panel2:#eeeef6;--tint:#e9eaff;--text:#181932;--muted:#656981;--accent:#4146ef;--accent-soft:var(--accent);--primary:#4146ef;--ink:white;--peach:#bf4b29;--line:#18193212;--r:24px;--pad:clamp(15px,5vw,26px);--ease:cubic-bezier(.2,.8,.2,1);color-scheme:light}
 .dark{color-scheme:dark;--bg:#171924;--panel:#232539;--panel2:#30334c;--text:#f4f4ff;--muted:#b6b9cf;--tint:#363764;--accent:#b4bcff;--peach:#ffc485;--line:#ffffff16}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -18,7 +23,7 @@ button.sm{font-size:14px;height:44px}
 .phIcon,.i.f{fill:currentColor;stroke:none}
 .ib{width:44px;height:44px;padding:0;flex:none;border-radius:50%;display:grid;place-items:center}
 h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
-#home{width:min(100%,560px);margin:0 auto;overflow-y:auto;overflow-x:hidden;flex:1;padding:calc(10px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));scrollbar-width:none}
+#home{width:min(100%,560px);margin:0 auto;overflow-y:auto;overflow-x:hidden;flex:1;padding:calc(10px + var(--safe-top)) 0 calc(24px + var(--safe-bottom));scrollbar-width:none}
 .mast,.shelfTop,.sheetHead,#mainTab,#presence,#searchOpen,.launch,.actions span,.shelfTop button,.railNav,.form button,.tabs,.filters,#momentTitle{display:flex;align-items:center}
 .mast,.shelfTop,.lobby{padding-inline:var(--pad)}
 .mast{gap:9px;height:58px;margin-bottom:12px}
@@ -87,7 +92,7 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 #queueList .poster{width:44px;height:57px;flex:none;display:grid;place-items:center;color:var(--accent);border-radius:10px;background:var(--tint);overflow:hidden}
 #queueList img{height:57px;width:44px;object-fit:cover}
 #queueList button>svg{width:17px;color:var(--muted)}
-#setupSheet{color:var(--text);background:var(--panel);border:none;border-radius:30px 30px 0 0;margin:auto auto 0;padding:18px 22px calc(22px + env(safe-area-inset-bottom));width:min(100%,500px)}
+#setupSheet{color:var(--text);background:var(--panel);border:none;border-radius:30px 30px 0 0;margin:auto auto 0;padding:18px 22px calc(22px + var(--safe-bottom));width:min(100%,500px)}
 #setupSheet:before{content:'';display:block;margin:-6px auto 10px;width:42px;height:5px;border-radius:10px;background:var(--panel2)}
 #setupSheet::backdrop{background:#14162b66;backdrop-filter:blur(7px)}
 #hint{font-size:13px;color:var(--muted);text-align:center}
@@ -96,7 +101,7 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 .tabs button[aria-pressed=true]{background:var(--panel);color:var(--text)}
 .form,.card-form{display:grid;gap:10px}
 .form button{gap:10px;justify-content:center}
-.panel{padding-inline:max(var(--pad),calc((100% - 540px)/2));padding-bottom:calc(36px + env(safe-area-inset-bottom))}
+.panel{padding-inline:max(var(--pad),calc((100% - 540px)/2));padding-bottom:calc(36px + var(--safe-bottom))}
 .panel-head{font-size:27px;letter-spacing:-1.3px;margin-bottom:8px}
 .panel-head b{font-weight:800}
 #quick{margin-top:14px;display:grid;gap:10px}
@@ -135,7 +140,7 @@ h2,h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-1px}
 
 /* Зал */
 #room,#side{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
-#room{width:min(100%,660px);margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#room{width:min(100%,660px);margin:auto;padding:var(--safe-top) 0 var(--safe-bottom)}
 #topbar,#who,#net,#react,#send,#nv,.roomTabs,.roomTabs button,#tiles{display:flex;align-items:center;gap:8px}
 #topbar{padding:10px 14px}
 #leave,#invite,#sendBtn{border-radius:50%;background:var(--panel);color:var(--text);flex:none}
@@ -216,7 +221,7 @@ body.fs.chat #side{background:var(--bg);padding-top:12px}
 #fsTransport{display:none}
 body.fs #room:not(.nosync) #fsTransport:not(.faded){
   display:flex;flex-direction:column;position:fixed;z-index:39;
-  left:50%;transform:translateX(-50%);bottom:calc(79px + env(safe-area-inset-bottom) + var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px));
+  left:50%;transform:translateX(-50%);bottom:calc(79px + var(--safe-bottom));
   width:min(440px,94vw);padding:2px 12px 6px;background:var(--bg);border-radius:24px;
   box-shadow:0 6px 24px #11133035;
 }
@@ -249,12 +254,12 @@ body.fs #room:not(.nosync) #fsTransport:not(.faded){
 @media(max-width:365px){.shelfTop h2{font-size:19px}}
 
 /* Каталог и профиль */
-#home,.page25{padding-bottom:calc(102px + env(safe-area-inset-bottom))}
-#dock25{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(560px,100%);background:var(--panel);display:grid;grid-template-columns:repeat(4,1fr);padding:7px 4px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -4px 26px var(--line);border-radius:24px 24px 0 0;z-index:76}
+#home,.page25{padding-bottom:calc(102px + var(--safe-bottom))}
+#dock25{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(560px,100%);background:var(--panel);display:grid;grid-template-columns:repeat(4,1fr);padding:7px 4px calc(7px + var(--safe-bottom));box-shadow:0 -4px 26px var(--line);border-radius:24px 24px 0 0;z-index:76}
 #dock25 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font-size:clamp(10px,2.9vw,13px);background:none;color:var(--muted);height:56px}
 #dock25 button[aria-current=page]{color:var(--accent);background:var(--tint)}
 body:has(#room:not(.hide)) :is(#dock25,.page25),[hidden]{display:none!important}
-.page25{z-index:74;padding-top:calc(24px + env(safe-area-inset-top))}
+.page25{z-index:74;padding-top:calc(24px + var(--safe-top))}
 .page25 h2{font-size:32px;letter-spacing:-1.3px;margin:0 0 18px}
 #catSearch{width:100%;margin-bottom:18px}
 #catTabs,#genres25,.movieRow{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
@@ -290,7 +295,7 @@ body:has(#room:not(.hide)) :is(#dock25,.page25),[hidden]{display:none!important}
 .actions25 iframe{position:static;width:100%;height:auto;aspect-ratio:16/9;border:0;border-radius:18px}
 .remote25 button{flex:1;font-size:13px;padding:0 5px}
 .talking .remote25,body.fs :is(.remote25,#episode25){display:none}
-#next25{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:95%;background:var(--panel);color:var(--text);padding:10px 12px;border-radius:22px;z-index:60;box-shadow:0 8px 26px #0003;font-size:14px}
+#next25{position:fixed;top:calc(14px + var(--safe-top));left:50%;transform:translateX(-50%);width:max-content;max-width:95%;background:var(--panel);color:var(--text);padding:10px 12px;border-radius:22px;z-index:60;box-shadow:0 8px 26px #0003;font-size:14px}
 #fsCtl #lock25{width:auto;border-radius:24px;padding:0 12px;font-size:13px}
 body.locked25 #fsCtl button:not(#lock25),body.locked25 #fsTransport,body.locked25 #side{display:none!important}
 body.locked25 #left{pointer-events:none}
@@ -317,7 +322,7 @@ body.locked25 #left{pointer-events:none}
  body:not(.fs) #room.manual #left{height:40dvh;aspect-ratio:auto}
 }
 body.fs #room.manual #manual{display:none}
-body.fs #room.manual:after{content:attr(data-cue);position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:39;border-radius:20px;background:#121225db;color:white;font-size:13px;padding:8px 12px;pointer-events:none}
+body.fs #room.manual:after{content:attr(data-cue);position:fixed;top:calc(10px + var(--safe-top));left:12px;z-index:39;border-radius:20px;background:#121225db;color:white;font-size:13px;padding:8px 12px;pointer-events:none}
 
 /* Кадр 2.6 */
 :root{--bg:#f6f5fb;--panel:#fff;--panel2:#eeecf7;--primary:#6541dc;--text:#211b37;--accent:#5d38cf;--accent-soft:var(--accent);--muted:#69627f;--tint:#eee8ff;--line:#29146014}
@@ -342,7 +347,7 @@ body.fs #room.manual:after{content:attr(data-cue);position:fixed;top:calc(10px +
 .cover{border-radius:17px;aspect-ratio:.716;box-shadow:0 8px 18px -12px #10062288}
 .cover:not([data-art]){background:radial-gradient(circle at 68% 28%,#ffdfa8 0 12%,transparent 12.5%),linear-gradient(145deg,transparent 43%,#2017413d 43% 59%,#140d333d 59%),linear-gradient(168deg,hsl(var(--h) 54% 65%),#292039 90%)}
 .cover>span{text-shadow:0 2px 8px #0005;font-size:clamp(15px,4.1vw,21px)}
-#dock25{width:min(94%,530px);bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border:1px solid var(--line);border-radius:25px;box-shadow:0 10px 38px #15093024}
+#dock25{width:min(94%,530px);bottom:calc(10px + var(--safe-bottom));padding:6px;border:1px solid var(--line);border-radius:25px;box-shadow:0 10px 38px #15093024}
 #dock25 button{height:51px;border-radius:19px}
 #dock25 button[aria-current=page]{background:var(--primary);color:white}
 #dock25 button .i{height:20px}
@@ -373,7 +378,10 @@ body.fs #room.manual:after{content:attr(data-cue);position:fixed;top:calc(10px +
 #error26 button{padding-inline:10px}
 #mix25 button+button{margin-top:10px}
 @media(max-width:365px){.actions button,.actions button+button{gap:5px;padding:6px}.actions span svg:first-child{width:30px;height:30px}.launch{padding:0 10px;font-size:12px}#refreshFilms{font-size:12px}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){
+ *{scroll-behavior:auto!important;transition:none!important}
+ .panel,.fly{animation:none}
+}
 #quick button:after{content:'';border-top:2px solid currentColor;border-right:2px solid currentColor;width:8px;height:8px;transform:rotate(45deg);justify-self:center}
 .cover[data-scene]:before,.cover[data-scene]:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
 .cover[data-scene="0"]:before{background:#251d49;clip-path:polygon(0 60%,16% 36%,24% 43%,40% 29%,70% 61%,90% 39%,100% 58%,100% 100%,0 100%)}

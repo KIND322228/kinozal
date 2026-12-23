@@ -16,9 +16,9 @@
   text-shadow: 0 0 60px rgba(184,168,255,.45);
 }
 #count::after { content: "Все готовы. Начинаем вместе"; margin-top: 12px; font-size: 16px; font-weight: 600; color: var(--accent-soft); text-shadow: none; }
-#offline { position: fixed; z-index: 60; top: 0; left: 0; right: 0; padding: 10px; padding-top: calc(10px + env(safe-area-inset-top)); text-align: center; font-size: 14px; font-weight: 600; background: var(--peach); color: var(--ink); }
+#offline { position: fixed; z-index: 60; top: 0; left: 0; right: 0; padding: 10px; padding-top: calc(10px + var(--safe-top)); text-align: center; font-size: 14px; font-weight: 600; background: var(--peach); color: var(--ink); }
 .fly { position: fixed; z-index: 50; bottom: 110px; font-size: 26px; animation: fly 2.5s cubic-bezier(.25,.8,.25,1) forwards; pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
-#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: calc(24px + env(safe-area-inset-bottom)); max-width: calc(100% - 188px); overflow-wrap:anywhere; pointer-events: none; }
+#float { display: none; position: fixed; z-index: 35; left: 14px; bottom: calc(24px + var(--safe-bottom)); max-width: calc(100% - 188px); overflow-wrap:anywhere; pointer-events: none; }
 #float p { margin: 5px 0; padding: 8px 14px; border-radius: 16px; background: rgba(21,19,28,.85); font-size: 14px; animation: fade 6.5s forwards; }
 
 /* заглушки в плеере */
@@ -27,7 +27,7 @@
 /* ---------- 7. Панели: список, закладки, поиск ---------- */
 .panel {
   position: fixed; inset: 0; z-index: 80; overflow-y: auto;
-  padding: 8px 16px 32px; padding-top: calc(8px + env(safe-area-inset-top));
+  padding: 8px 16px 32px; padding-top: calc(8px + var(--safe-top));
   background: var(--bg); animation: panelIn .32s var(--ease);
 }
 #bmPanel { z-index: 85; }
@@ -99,9 +99,9 @@ body.fs #tiles, body.fs #nv, body.fs #vstat { display: none; }
 }
 /* Кнопки чата и выхода из полного экрана: правый нижний угол, подальше от кнопок Telegram сверху */
 #fsCtl { display: none; position: fixed; z-index: 40; gap: 8px;
-  right: calc(14px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom) + var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)); }
+  right: calc(14px + env(safe-area-inset-right)); bottom: calc(20px + var(--safe-bottom)); }
 body.fs.chat #fsCtl { bottom: calc(44% + 10px); }
-@media (orientation: landscape) { body.fs.chat #fsCtl { bottom: calc(20px + env(safe-area-inset-bottom)); right: calc(36% + 14px); } }
+@media (orientation: landscape) { body.fs.chat #fsCtl { bottom: calc(20px + var(--safe-bottom)); right: calc(36% + 14px); } }
 body.fs #fsCtl { display: flex; }
 #fsCtl button { width: 44px; height: 44px; padding: 0; background: rgba(21,19,28,.85); color: var(--text); display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 body.fs:not(.chat) #float { display: block; }
@@ -186,7 +186,7 @@ body.fs.chat #vstat:not([hidden]){display:block}
   </header>
   <div class="lobby">
     <button id="searchOpen"><svg class="i phIcon" aria-hidden="true"><use href="#iSearch"/></svg> <span>Фильм, сериал или видео</span><svg class="i phIcon" aria-hidden="true"><use href="#iArrowRight"/></svg></button>
-    <button id="homeBtn" aria-label="Войти в общий зал">
+    <button id="homeBtn">
       <span class="mascots"></span>
       <strong>Смотрим<br>вместе<span>?</span></strong>
       <span class="launch"><svg class="i phIcon" aria-hidden="true"><use href="#iPlay"/></svg> В общий зал</span>
@@ -438,7 +438,8 @@ function panelMode(chat){
 }
 $('talk').onclick=()=>panelMode(true);
 $('remote').onclick=()=>panelMode(false);
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+if(!reducedMotion.matches){
   import('./assets/auto.js').then(({default:animate})=>{
     animate($('chat'),{duration:180});
     animate($('bmList'),{duration:170});
@@ -455,7 +456,7 @@ $('openCreate').onclick=()=>openSetup(false);
 $('openJoin').onclick=()=>openSetup(true);
 $('closeSheet').onclick=()=>sheet.close();
 sheet.onclick=e=>{if(e.target===sheet && e.clientY<sheet.getBoundingClientRect().top)sheet.close()};
-$('mainTab').onclick=()=>$('home').scrollTo({top:0,behavior:'smooth'});
+$('mainTab').onclick=()=>$('home').scrollTo({top:0,behavior:reducedMotion.matches?'instant':'smooth'});
 const localFilms = [
   ['Ла-Ла Ленд',2016,'Мюзикл'], ['Марсианин',2015,'Фантастика'],
   ['Невероятная жизнь Уолтера Митти',2013,'Приключения'],
@@ -536,7 +537,7 @@ $('refreshFilms').onclick=()=>{
   offset=(offset+6)%pool.length;
   try {localStorage.setItem('kadr:evening',JSON.stringify({day,offset}));} catch {}
   drawFilms();
-  $('refreshFilms').querySelector('svg').animate?.([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:350});
+  if(!reducedMotion.matches)$('refreshFilms').querySelector('svg').animate?.([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:350});
 };
 $('browse').onclick=()=>{
   const picks=document.querySelectorAll('[data-title]');
@@ -544,7 +545,7 @@ $('browse').onclick=()=>{
 };
 drawFilms();
 if(window.EmblaCarousel){
-  const rail=carousel=EmblaCarousel($('rail'),{align:'start',containScroll:'trimSnaps',duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:22});
+  const rail=carousel=EmblaCarousel($('rail'),{align:'start',containScroll:'trimSnaps',duration:22,breakpoints:{'(prefers-reduced-motion: reduce)':{duration:0}}});
   const update=()=>{
     $('railLeft').disabled=!rail.canScrollPrev();
     $('railRight').disabled=!rail.canScrollNext();

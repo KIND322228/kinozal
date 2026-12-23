@@ -25,6 +25,8 @@ function row25(target,items){
 const genres25={28:'Боевик',35:'Комедия',18:'Драма',878:'Фантастика',53:'Триллер',16:'Анимация',12:'Приключения',9648:'Детектив',10749:'Мелодрама',80:'Криминал',10765:'Фантастика'};
 function catalog25(){
   const tabs=$('catTabs'), filters=$('genres25');
+  const active=document.activeElement;
+  const focusedGroup=[tabs,filters].find(group=>group.contains(active));
   tabs.replaceChildren();filters.replaceChildren();
   for(const [key,name] of Object.entries({popular:'Популярное',fresh:'Новинки',series:'Сериалы'})){
     if(!sections[key]?.length && key!=='popular') continue;
@@ -35,6 +37,7 @@ function catalog25(){
   const options=['',...new Set(films.flatMap(tags))];
   if(!options.includes(genre25)) genre25='';
   for(const g of options) button25(filters,g||'Все жанры',()=>{genre25=g;catalog25()}).setAttribute('aria-pressed',genre25===g);
+  focusedGroup?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
   row25($('catGrid'),films.filter(f=>!genre25 || tags(f).includes(genre25)));
   $('catalogHint').textContent=loading25?'Обновляем каталог…':sections.popular?'Подборки TMDB':'Локальная подборка · поиск доступен выше';
 }
@@ -150,7 +153,7 @@ async function detail25(it){
     if(f.overview)line(box,'p',f.overview);
     if(f.cast?.length)line(box,'small','В ролях · '+f.cast.join(', '));
     const actions=line(box,'div','');actions.className='actions25';
-    button25(actions,'Смотреть вместе',()=>$('seasonTitle').scrollIntoView({block:'start',behavior:'smooth'}),'sm');
+    button25(actions,'Смотреть вместе',()=>$('seasonTitle').scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'}),'sm');
     if(f.trailer) button25(actions,'Трейлер',()=>{
       const frame=mkIframe('https://www.youtube.com/embed/'+f.trailer);
       frame.title='Трейлер';actions.replaceChildren(frame);

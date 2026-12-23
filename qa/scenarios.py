@@ -7,6 +7,30 @@ def regressions(tab, base, create, check):
             enumerate(["Трейлер", "Серия", "Серия", "Обзор", "Фильм", "Эпизод", "Клип", "Восьмой"])]
     for width in (320, 360, 414):
         page = tab(width, 720)
+        page.emulate_media(reduced_motion="reduce")
+        page.evaluate("""() => {
+          const css=document.documentElement.style;
+          css.setProperty('--tg-safe-area-inset-top','24px');
+          css.setProperty('--tg-content-safe-area-inset-top','38px');
+          css.setProperty('--tg-safe-area-inset-bottom','20px');
+          css.setProperty('--tg-content-safe-area-inset-bottom','10px');
+        }""")
+        check(f"Telegram inset simulation {width}",page.evaluate("""
+          mainTab.getBoundingClientRect().top>=62 &&
+          innerHeight-dock25.getBoundingClientRect().bottom>=30 &&
+          document.documentElement.scrollWidth<=innerWidth"""))
+        check(f"Visible hall label {width}", page.get_by_role("button",name="Смотрим вместе? В общий зал").count()==1)
+        page.click('#refreshFilms')
+        page.click('[data-page=catalog]')
+        check(f"Reduced motion {width}",page.evaluate("""
+          !refreshFilms.getAnimations({subtree:true}).length &&
+          getComputedStyle(catalog).animationName==='none'"""))
+        page.locator('#genres25 button').last.focus()
+        page.keyboard.press("Enter")
+        check(f"Keyboard genre {width}",page.evaluate("""
+          document.activeElement.matches('#genres25 [aria-pressed=true]') &&
+          document.activeElement.getBoundingClientRect().right<=innerWidth"""))
+        page.click('[data-page=home]')
         requests = []
         response = {"results": rows}
 
